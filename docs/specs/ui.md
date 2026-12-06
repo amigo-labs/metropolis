@@ -82,23 +82,48 @@ contract, not a detail. It survives the graphical HUD as a hidden element and
 **must not be reformatted** casually — a change there is a tooling change and
 belongs in the same commit as the harness updates it forces.
 
-### The in-match HUD is the original's
+### The in-match HUD is the original's layout, built from HTML
 
-`render/hud/` draws Future Cop: L.A.P.D.'s Precinct Assault HUD from the RE's
+`render/hud/` lays Future Cop: L.A.P.D.'s Precinct Assault HUD out from the RE's
 `hud.json` (`bun run gen:presentation`): the radar top left, the camera caption
-under it, the armour gauge, the FUTURE COP badge and the three weapon icons with
-their magazine counts bottom left, the score and tanks/jets plates and the
-opponent's row top right, the opponent's (or the Sky Captain's) gauge, badge and
-`L%02d` level bottom right, the lock beam and reticle over the view. Its art is the
-original's atlas page 11, its text font 3 in the original's text colours.
+under it, the armour gauge, the badge and the three weapon icons with their
+magazine counts bottom left, the score and tanks/jets plates and the opponent's
+row top right, the opponent's (or the Sky Captain's) gauge, badge and `L%02d`
+level bottom right, the lock beam and reticle over the view. Its rules — what is
+shown, where, in which colour, on which clock bit it blinks — are the original's
+(`hudRules.ts`).
+
+**Sharp at any size (owner decision).** The original draws all of it from
+bitmaps at 640 x 480; scaled to a modern window those are coarse blocks. So the
+HUD is built from HTML (`hudDom.ts`) and rasterised at the display's own pixels:
+
+- **Text** — the scores, the tanks/jets counts, the magazine counts, the level
+  and the camera caption — is DOM text in the cockpit face (Saira
+  SemiCondensed, `ui/cockpit.css`) in the original's text colours, at the
+  original's pens; the bitmap font 3 no longer draws the HUD (it still draws the
+  map screen's marks and the results page).
+- **Plates and gauges** are boxes: the half-alpha plates, the gauge's backing,
+  its fill (the colour ramp under an edge-to-centre gradient, the two Gouraud
+  quads) and its five ticks.
+- **The badge** is Metropolis' own: a gold shield reading METRO / POLIS, pure
+  HTML and CSS, in the place and size of the original's FUTURE COP badge.
+- **The weapon icons and the lock reticle stay the original's bitmaps** (atlas
+  page 11, the arena's reticle), drawn in whole display pixels per texel.
+- **The radar** stays a canvas — it is redrawn every frame — backed by the
+  display's pixels, so its tick, arrows and blips are as fine as the screen; its
+  disc is the original's texture, smoothed.
+
+Nothing here allocates in the frame loop: every colour, class and length string
+is built at construction, a number is written digit by digit into text nodes
+that exist from the start, and an element is written only when its value changes.
 
 **Layout.** The original lays it out on a 640 x 480 screen. Metropolis scales that
 by `s = min(width / 640, height / 480)`, the 4:3 box that fits, and anchors the
 left half of the 640 space to the left edge and the right half to the right edge
 (likewise top and bottom), so a wide window keeps the HUD's height and moves its
 two columns out with the view instead of stretching it (`hudLayout.ts`). Each
-group is a canvas drawn at a whole multiple of the original's pixels with
-smoothing off.
+corner's block is a group of elements placed in 640 units and scaled by `s`
+about the corner it hangs on.
 
 There is no centre crosshair (the original has none: the gun fires at the lock),
 no objective ticker and no breach banner; those were Metropolis' own.

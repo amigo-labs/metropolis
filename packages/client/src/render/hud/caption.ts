@@ -1,15 +1,16 @@
 // The camera caption: the chase camera's name, for 900 ticks after a Camera Key
 // press and at the view's construct, pen at text (2, 60) — (4, 120) at 640 x 480
 // — in text colour 8 (RE camera.json caption; draw.c:1396-1398). Raw DOM, one
-// canvas, redrawn only when the name changes; shown and hidden by class.
+// line of text (hudDom.ts), rewritten only when the name changes; shown and
+// hidden by its visibility.
 
+import "../../ui/cockpit.css";
 import "./hud.css";
-import { CAMERA_CAPTION, CAMERA_NAMES, FONT3_HEIGHT } from "../fcopPresentation.generated";
-import { type BitmapFont, drawText, hudFont, textWidth } from "./bitmapText";
-import { type HudCanvas, hudCanvas } from "./hudLayout";
+import { CAMERA_CAPTION, CAMERA_NAMES } from "../fcopPresentation.generated";
+import { hudBox, hudGroup, TEXT_CSS } from "./hudDom";
 
 export interface CameraCaption {
-  /** Shows camera `name` while `visible`; draws only on a change. */
+  /** Shows camera `name` while `visible`; writes only on a change. */
   update(name: number, visible: boolean): void;
   /** Re-places the caption for a viewport (CSS px). */
   layout(vw: number, vh: number): void;
@@ -20,33 +21,28 @@ export function createCameraCaption(parent: HTMLElement = document.body): Camera
   const root = document.createElement("div");
   root.className = "mhud mhud-caption";
   parent.appendChild(root);
-  const font: BitmapFont = hudFont();
-  let width = 0;
-  for (const n of CAMERA_NAMES) width = Math.max(width, textWidth(n));
   const x = CAMERA_CAPTION.text320[0] * 2;
   const y = CAMERA_CAPTION.text320[1] * 2;
-  const canvas: HudCanvas = hudCanvas(root, x, y, width + 4, FONT3_HEIGHT + 6);
+  const group = hudGroup(root, x, y, 300, 20);
+  const el = hudBox(group, "mhud-t mhud-t--caption", x, y);
+  el.style.color = TEXT_CSS[CAMERA_CAPTION.colour];
+  el.style.visibility = "hidden";
+  const text = document.createTextNode("");
+  el.appendChild(text);
   let drawn = -1;
   let shown = false;
-  let fontWasReady = false;
-  canvas.el.style.visibility = "hidden";
   return {
     update(name, visible) {
       if (visible !== shown) {
         shown = visible;
-        canvas.el.style.visibility = visible ? "visible" : "hidden";
+        el.style.visibility = visible ? "visible" : "hidden";
       }
-      if (!visible) return;
-      if (name === drawn && !canvas.dirty && fontWasReady === font.ready) return;
-      fontWasReady = font.ready;
+      if (!visible || name === drawn) return;
       drawn = name;
-      canvas.dirty = false;
-      canvas.clear();
-      // The pen sits at the canvas origin; the glyphs' own offsets do the rest.
-      drawText(canvas.ctx, font, CAMERA_NAMES[name] ?? "", 0, 0, CAMERA_CAPTION.colour);
+      text.data = CAMERA_NAMES[name] ?? "";
     },
     layout(vw, vh) {
-      canvas.place(vw, vh);
+      group.place(vw, vh);
     },
     destroy() {
       root.remove();

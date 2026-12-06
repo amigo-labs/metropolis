@@ -38,7 +38,7 @@
 // carry the item marker while standing (MATCH_PICKUPS). The type-96 Props are
 // no actors (RE game/actor/load.c:68) and carry none.
 //
-// Raw DOM: one canvas in the 640 space, redrawn every frame (the heading turns
+// Raw DOM: one canvas in the 640 space at the display's own pixels, redrawn every frame (the heading turns
 // every frame) without allocating: colours are strings built once.
 
 import {
@@ -590,7 +590,7 @@ export function createRadar(
   online = false,
 ): Radar {
   const page = hudPage11();
-  const canvas: HudCanvas = hudCanvas(parent, 0, 0, AREA, AREA);
+  const canvas: HudCanvas = hudCanvas(parent, 0, 0, AREA, AREA, true);
   const arena = ARENA_PRESENTATION[mapId] ?? EMPTY_ARENA;
   let map: MapData | null = null;
   try {

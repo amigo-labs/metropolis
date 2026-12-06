@@ -17,7 +17,9 @@
 // Each element is its own canvas, drawn in 640 units at an integer multiple of
 // the original's pixels (`k` = s rounded, at least 1) with smoothing off, so the
 // font and the atlas texels scale as crisp blocks; CSS takes the last non-integer
-// step. Raw DOM, written on layout and on change only (docs/specs/ui.md §1).
+// step. A `sharp` canvas (the radar) is backed by the display's own pixels
+// instead and drawn smoothed, so its lines and blips are as fine as the screen.
+// Raw DOM, written on layout and on change only (docs/specs/ui.md §1).
 
 export const HUD_W = 640;
 export const HUD_H = 480;
@@ -88,10 +90,10 @@ export function hudCanvas(
   y: number,
   w: number,
   h: number,
-  className = "",
+  sharp = false,
 ): HudCanvas {
   const el = document.createElement("canvas");
-  el.className = `mhud-c ${className}`.trim();
+  el.className = sharp ? "mhud-c mhud-c--sharp" : "mhud-c";
   el.width = w;
   el.height = h;
   parent.appendChild(el);
@@ -112,15 +114,19 @@ export function hudCanvas(
       st.top = `${Math.round(scratch.top)}px`;
       st.width = `${Math.round(scratch.width)}px`;
       st.height = `${Math.round(scratch.height)}px`;
-      const k = pixelMultiple(hudScale(vw, vh));
-      if (k !== c.k || el.width !== w * k) {
-        c.k = k;
-        el.width = w * k;
-        el.height = h * k;
+      // Sharp: one backing pixel per device pixel (the scale is then whatever
+      // the rounded width makes it); else a whole multiple of the original's.
+      const px = sharp
+        ? Math.max(w, Math.round(scratch.width * (globalThis.devicePixelRatio || 1)))
+        : w * pixelMultiple(hudScale(vw, vh));
+      if (el.width !== px) {
+        c.k = px / w;
+        el.width = px;
+        el.height = Math.round(h * c.k);
         c.dirty = true;
       }
       ctx.setTransform(c.k, 0, 0, c.k, 0, 0);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = sharp;
     },
     clear() {
       ctx.setTransform(c.k, 0, 0, c.k, 0, 0);
