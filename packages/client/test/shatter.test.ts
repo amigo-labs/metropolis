@@ -6,11 +6,13 @@ import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { killPush } from "../src/audio/cues";
 import { EffectChain, fxArenaFor, makeRaiseAt } from "../src/effects/chain";
+import { FACE_ATTRIBUTE } from "../src/render/fcopModel";
 import { createFx, createFxPoses } from "../src/render/fx";
 import { POSE_STRIDE } from "../src/render/fx/common";
 import {
   FACE_REF_BASE,
   shatterFaceCount,
+  shatterFaceTable,
   shatterFall,
   shatterMagnitude,
 } from "../src/render/fx/shatter";
@@ -71,6 +73,7 @@ function rig(geometry: THREE.BufferGeometry) {
     for (let k = 0; k < n; k++) fx.update(1 / 30, camera, 1 / 30);
   };
   return {
+    scene,
     fx,
     poses,
     at,
@@ -82,6 +85,80 @@ function rig(geometry: THREE.BufferGeometry) {
     },
   };
 }
+
+/**
+ * `quads` unit quads side by side in the xz plane, each two triangles with one
+ * `_fcop_face`, then `tris` lone triangles: a unit model as gen:units builds it.
+ */
+function facedModel(quads: number, tris: number): THREE.BufferGeometry {
+  const position: number[] = [];
+  const face: number[] = [];
+  for (let q = 0; q < quads; q++) {
+    const x = q * 2;
+    // obj_mesh.py's split: (3, 1, 0) then (1, 3, 2).
+    const c = [
+      [x, 1, 0],
+      [x + 1, 1, 0],
+      [x + 1, 1, 1],
+      [x, 1, 1],
+    ];
+    for (const k of [3, 1, 0, 1, 3, 2]) position.push(...c[k]);
+    for (let k = 0; k < 6; k++) face.push(q);
+  }
+  for (let t = 0; t < tris; t++) {
+    const x = (quads + t) * 2;
+    position.push(x, 1, 0, x + 1, 1, 0, x, 1, 1);
+    for (let k = 0; k < 3; k++) face.push(quads + t);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(position), 3));
+  g.setAttribute(FACE_ATTRIBUTE, new THREE.BufferAttribute(new Uint16Array(face), 1));
+  return g;
+}
+
+describe("primitives", () => {
+  test("a model's triangles are grouped by `_fcop_face`: a quad is one primitive", () => {
+    const table = shatterFaceTable(facedModel(3, 2));
+    expect(table?.count).toBe(5);
+    expect([...(table?.first ?? [])]).toEqual([0, 2, 4, 6, 7]);
+    expect([...(table?.second ?? [])]).toEqual([1, 3, 5, -1, -1]);
+    expect(shatterFaceTable(new THREE.SphereGeometry(1, 16, 8))).toBeNull();
+  });
+
+  test("Mp 0:159 on 12 quads and 20 triangles: 20 primitives leave, a quad as its two triangles on one record", () => {
+    const r = rig(facedModel(12, 20));
+    r.chain.raise(0, 159, r.at);
+    const flying = r.fx.debugCounts().shatter;
+    // 20 primitives of 32, each quad among them two triangles.
+    expect(flying).toBeGreaterThanOrEqual(20);
+    expect(flying).toBeLessThanOrEqual(32);
+    // The reference effect still rides the first six primitives, not twelve triangles.
+    expect(r.fx.debugCounts().particles).toBe(6);
+    r.setGround(1000);
+    r.frames(8);
+    expect(r.fx.debugCounts().shatter).toBe(0);
+    // The pool gave out 20 records and took 20 back: the same ten reaps as 20 triangles.
+    expect(r.installs("0:4")).toBe(10);
+  });
+
+  test("a quad flies as one rigid face about its four-corner mean", () => {
+    const r = rig(facedModel(1, 0));
+    r.chain.raise(0, 159, r.at);
+    expect(r.fx.debugCounts().shatter).toBe(2);
+    r.frames(3);
+    const mesh = r.scene.children.find(
+      (c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry.drawRange.count === 6,
+    ) as THREE.Mesh;
+    const p = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const at = (i: number) => new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i));
+    // The shared corners (1 and 3) still coincide, and the edges keep their length.
+    expect(at(1).distanceTo(at(3))).toBeLessThan(1e-5);
+    expect(at(0).distanceTo(at(4))).toBeLessThan(1e-5);
+    expect(at(2).distanceTo(at(1))).toBeCloseTo(1, 4);
+    expect(at(5).distanceTo(at(0))).toBeCloseTo(1, 4);
+    expect(at(2).distanceTo(at(5))).toBeCloseTo(Math.SQRT2, 4);
+  });
+});
 
 describe("faces", () => {
   test("Mp 0:159: 20 faces from the pool, six carry 172 riding them, about half reap 4", () => {

@@ -319,6 +319,10 @@ forever as a debug render mode (`?render=greybox`).
   targets), and `render/fcopModel.ts` shades them as the original does, unlit
   by three's lights (`fcop-fidelity.md` G13). Anything without the attribute
   keeps `flatShading: true` under the scene's lights.
+  A unit's vertices also carry the primitive their triangle was split from
+  (`_FCOP_FACE`: the Cobj's 3DQL index, a quad's two triangles the same one;
+  gen:paunits' `fcop-units/faces.json`), which the faces shatter flies a quad
+  whole by (`fcop-fidelity.md` E7).
 
 ## 5. Audio
 

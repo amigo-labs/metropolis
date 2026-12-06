@@ -54,7 +54,7 @@ import { Flashes } from "./fx/flashes";
 import { Nodes } from "./fx/nodes";
 import { PARTICLE_ATLAS_URL, Particles } from "./fx/particles";
 import { Ribbons } from "./fx/ribbons";
-import { FACE_REFS, Shatter, type ShatterSource } from "./fx/shatter";
+import { FACE_REFS, SHATTER_KINDS, Shatter, type ShatterSource } from "./fx/shatter";
 import { Shells } from "./fx/shells";
 import type { ShatterSkeletonSource } from "./fx/skeletonShatter";
 
@@ -473,6 +473,12 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
     reset,
     begin(mapId: string): void {
       reset();
+      // Each unit model's primitives, built here rather than at its first death
+      // (a model that loads later builds its own then, once).
+      for (let a = 0; options.shatter && a < SHATTER_KINDS; a++) {
+        const model = options.shatter(a, 0);
+        if (model) shatter.prepare(model.geometry);
+      }
       ribbons.setTrailRow(FX_ARENAS[mapId]?.trailRow ?? FX_ARENAS["la-cantina"]?.trailRow ?? 0);
     },
     get atlasReady() {

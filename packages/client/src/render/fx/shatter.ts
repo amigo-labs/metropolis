@@ -32,7 +32,10 @@
 //
 // Drawn with the dying unit's own mesh and material (main.ts hands the greybox
 // bucket's) and its side's texture offset (0x004381e8). Metropolis' meshes are
-// triangles, so a quad of the original flies as its two triangles. The killer's
+// triangles; a unit's carry each vertex's primitive (`_fcop_face`, gen:paunits
+// and gen:units: the 3DQL index), so a quad of the original is picked, counted
+// and flown as one face, its two triangles sharing one record. A model without
+// the attribute (the greybox) flies triangle by triangle. The killer's
 // push (`mission_record_spawn_push` 0x00437aa0) since EV_KILL_PUSH: a death by
 // a missile-class round's contact hands its record the round's heading times
 // its damage word (RaiseAt.push*, x16 wu/s), added to every face's roll. Not
@@ -61,7 +64,7 @@ import {
   TURN,
   WORLD_UNITS_PER_METRE,
 } from "../../effects/records";
-import { HIT_ATTRIBUTE, LIGHT_ATTRIBUTE } from "../fcopModel";
+import { FACE_ATTRIBUTE, HIT_ATTRIBUTE, LIGHT_ATTRIBUTE } from "../fcopModel";
 import { TEAM_UV_ATTR, TEAM_UV_MASK } from "../teamUv";
 import { type FxPoses, POSE_STRIDE, prepareMesh } from "./common";
 import {
@@ -94,7 +97,9 @@ const FACES_MAX = 50;
 const RECORD_POOL = 200;
 /** Triangles in flight per archetype at once: faces plus whole objects. */
 const TRIS_PER_KIND = 512;
-const KINDS = 9;
+/** The archetypes a shatter can draw. */
+export const SHATTER_KINDS = 9;
+const KINDS = SHATTER_KINDS;
 /** A model's triangles the pick can walk (the scratch is preallocated). */
 const PICK_MAX = 16384;
 /** Whole objects and shatter instances in flight at once. */
@@ -162,9 +167,45 @@ interface Kind {
   readonly scale: Float32Array;
   /** 1 for a triangle of a whole object (its group's state), 0 a face of the pool. */
   readonly whole: Uint8Array;
+  /** 1 for a quad's second triangle: its first holds the record, the reference and the reap. */
+  readonly twin: Uint8Array;
   /** Its place in the ground test's eight-frame round (stable as faces are swapped out). */
   readonly seq: Uint8Array;
   count: number;
+}
+
+/** A model's primitives: each one's first triangle and its second (-1 a triangle's). */
+interface FaceTable {
+  readonly first: Int32Array;
+  readonly second: Int32Array;
+  readonly count: number;
+}
+
+/**
+ * The primitives of a model that carries `_fcop_face`: its triangles grouped by
+ * the attribute, a quad's two under one entry, in the order they are met. Null
+ * without the attribute.
+ */
+export function shatterFaceTable(g: THREE.BufferGeometry): FaceTable | null {
+  const face = g.getAttribute(FACE_ATTRIBUTE) as THREE.BufferAttribute | undefined;
+  const position = g.getAttribute("position") as THREE.BufferAttribute | undefined;
+  if (!face || !position) return null;
+  const index = g.getIndex();
+  const tris = Math.floor((index ? index.count : position.count) / 3);
+  const first = new Int32Array(tris);
+  const second = new Int32Array(tris).fill(-1);
+  const seen = new Map<number, number>();
+  let count = 0;
+  for (let t = 0; t < tris; t++) {
+    const id = face.getX(index ? index.getX(t * 3) : t * 3);
+    const at = seen.get(id);
+    if (at !== undefined && second[at] < 0) second[at] = t;
+    else {
+      seen.set(id, count);
+      first[count++] = t;
+    }
+  }
+  return { first: first.subarray(0, count), second: second.subarray(0, count), count };
 }
 
 const rot = new THREE.Matrix3();
@@ -215,6 +256,8 @@ export class Shatter {
   private nextRef = 0;
   private seq = 0;
   private readonly pick = new Int32Array(PICK_MAX);
+  /** Each model's primitives, built the first time it is met (`prepare`). */
+  private readonly tables = new WeakMap<THREE.BufferGeometry, FaceTable | null>();
   // --- instances: the reap's bank and id, the reference, whole objects' state ---
   private readonly instLive = new Uint8Array(INSTANCES);
   private readonly instBank = new Uint8Array(INSTANCES);
@@ -299,6 +342,7 @@ export class Shatter {
         ref: new Int16Array(f),
         scale: new Float32Array(f),
         whole: new Uint8Array(f),
+        twin: new Uint8Array(f),
         seq: new Uint8Array(f),
         count: 0,
       });
@@ -332,9 +376,12 @@ export class Shatter {
     const tris = Math.floor((index ? index.count : position.count) / 3);
     if (tris === 0) return false;
     const whole = (rec.shatterFlags & SHATTER_WHOLE) !== 0;
+    // The filler counts and picks primitives (0x004388a0); a whole object is every triangle.
+    const table = whole ? null : this.prepare(g);
+    const prims = table ? table.count : tris;
     const n = whole
       ? Math.min(tris, TRIS_PER_KIND - kind.count)
-      : shatterFaceCount(rec.count, tris, RECORD_POOL - this.out);
+      : shatterFaceCount(rec.count, prims, RECORD_POOL - this.out);
     if (n <= 0) return false;
     const inst = this.freeInstance();
     if (inst < 0) return false;
@@ -379,8 +426,8 @@ export class Shatter {
     const wSpinY = draw(rec.spinLo, rec.spinHi) * SPIN_RAD_S;
     const wSpinX = draw(rec.spinLo, rec.spinHi) * SPIN_RAD_S;
 
-    // n distinct triangles (a partial shuffle), or every one for a whole object.
-    const pickable = tris < PICK_MAX ? tris : PICK_MAX;
+    // n distinct primitives (a partial shuffle), or every triangle for a whole object.
+    const pickable = prims < PICK_MAX ? prims : PICK_MAX;
     for (let t = 0; t < pickable; t++) this.pick[t] = t;
     const c = Math.cos(-at.yaw);
     const s = Math.sin(-at.yaw);
@@ -392,7 +439,6 @@ export class Shatter {
     const peers = rec.peeredFaces === PEER_ALL ? n : rec.peeredFaces;
     for (let m = 0; m < n; m++) {
       const f = kind.count;
-      if (f >= TRIS_PER_KIND) break;
       let t = m;
       if (!whole) {
         const r = m + Math.floor(Math.random() * (pickable - m));
@@ -400,54 +446,54 @@ export class Shatter {
         this.pick[r] = this.pick[m];
         this.pick[m] = t;
       }
-      kind.count++;
-      this.instTris[inst]++;
-      let mx = 0;
-      let my = 0;
-      let mz = 0;
-      for (let k = 0; k < 3; k++) {
-        const vi = index ? index.getX(t * 3 + k) : t * 3 + k;
-        // The model's frame (+X forward) turned by the raiser's yaw, as the
-        // instance matrix main.ts writes turns it.
-        const lx = position.getX(vi);
-        const ly = position.getY(vi);
-        const lz = position.getZ(vi);
-        const wx = lx * c + lz * s;
-        const wz = -lx * s + lz * c;
-        kind.local[f * 9 + k * 3] = wx;
-        kind.local[f * 9 + k * 3 + 1] = ly;
-        kind.local[f * 9 + k * 3 + 2] = wz;
-        // The four-corner mean: a triangle weighs corner 0 twice.
-        const w = k === 0 ? 0.5 : 0.25;
-        mx += wx * w;
-        my += ly * w;
-        mz += wz * w;
-        const o = (f * 3 + k) * 3;
-        const o2 = (f * 3 + k) * 2;
-        kind.uv[o2] = uv ? uv.getX(vi) : 0;
-        kind.uv[o2 + 1] = uv ? uv.getY(vi) : 0;
-        // The normal turned with the face (the lit materials shade by it).
-        const nx = normal ? normal.getX(vi) : 0;
-        const nz = normal ? normal.getZ(vi) : 0;
-        kind.normal[o] = nx * c + nz * s;
-        kind.normal[o + 1] = normal ? normal.getY(vi) : 1;
-        kind.normal[o + 2] = -nx * s + nz * c;
-        const l4 = (f * 3 + k) * 4;
-        if (light) {
-          kind.light[l4] = light.getX(vi);
-          kind.light[l4 + 1] = light.getY(vi);
-          kind.light[l4 + 2] = light.getZ(vi);
-          kind.light[l4 + 3] = light.getW(vi);
-        } else kind.light.set(UNLIT, l4);
-        kind.colour[o] = colour ? colour.getX(vi) : 1;
-        kind.colour[o + 1] = colour ? colour.getY(vi) : 1;
-        kind.colour[o + 2] = colour ? colour.getZ(vi) : 1;
-        kind.teamMask[f * 3 + k] = mask ? mask.getX(vi) : 1;
-        kind.teamUv[o2] = src.teamU;
-        kind.teamUv[o2 + 1] = src.teamV;
+      // A quad's second triangle rides in the next slot with the same state.
+      const t2 = table ? table.second[t] : -1;
+      if (table) t = table.first[t];
+      const span = t2 >= 0 ? 2 : 1;
+      if (f + span > TRIS_PER_KIND) break;
+      kind.count += span;
+      this.instTris[inst] += span;
+      for (let h = 0; h < span; h++) {
+        const slot = f + h;
+        const tri = h === 0 ? t : t2;
+        for (let k = 0; k < 3; k++) {
+          const vi = index ? index.getX(tri * 3 + k) : tri * 3 + k;
+          // The model's frame (+X forward) turned by the raiser's yaw, as the
+          // instance matrix main.ts writes turns it.
+          const lx = position.getX(vi);
+          const ly = position.getY(vi);
+          const lz = position.getZ(vi);
+          kind.local[slot * 9 + k * 3] = lx * c + lz * s;
+          kind.local[slot * 9 + k * 3 + 1] = ly;
+          kind.local[slot * 9 + k * 3 + 2] = -lx * s + lz * c;
+          const o = (slot * 3 + k) * 3;
+          const o2 = (slot * 3 + k) * 2;
+          kind.uv[o2] = uv ? uv.getX(vi) : 0;
+          kind.uv[o2 + 1] = uv ? uv.getY(vi) : 0;
+          // The normal turned with the face (the lit materials shade by it).
+          const nx = normal ? normal.getX(vi) : 0;
+          const nz = normal ? normal.getZ(vi) : 0;
+          kind.normal[o] = nx * c + nz * s;
+          kind.normal[o + 1] = normal ? normal.getY(vi) : 1;
+          kind.normal[o + 2] = -nx * s + nz * c;
+          const l4 = (slot * 3 + k) * 4;
+          if (light) {
+            kind.light[l4] = light.getX(vi);
+            kind.light[l4 + 1] = light.getY(vi);
+            kind.light[l4 + 2] = light.getZ(vi);
+            kind.light[l4 + 3] = light.getW(vi);
+          } else kind.light.set(UNLIT, l4);
+          kind.colour[o] = colour ? colour.getX(vi) : 1;
+          kind.colour[o + 1] = colour ? colour.getY(vi) : 1;
+          kind.colour[o + 2] = colour ? colour.getZ(vi) : 1;
+          kind.teamMask[slot * 3 + k] = mask ? mask.getX(vi) : 1;
+          kind.teamUv[o2] = src.teamU;
+          kind.teamUv[o2 + 1] = src.teamV;
+        }
+        kind.inst[slot] = inst;
+        kind.whole[slot] = whole ? 1 : 0;
+        kind.twin[slot] = h;
       }
-      kind.inst[f] = inst;
-      kind.whole[f] = whole ? 1 : 0;
       kind.seq[f] = this.seq++ & 7;
       if (whole) {
         // One rigid body about the model's origin: every triangle the same state.
@@ -463,10 +509,43 @@ export class Shatter {
         kind.ref[f] = -1;
         kind.scale[f] = 0;
       } else {
-        for (let k = 0; k < 3; k++) {
-          kind.local[f * 9 + k * 3] -= mx;
-          kind.local[f * 9 + k * 3 + 1] -= my;
-          kind.local[f * 9 + k * 3 + 2] -= mz;
+        // The four-corner mean: a triangle weighs corner 0 twice, a quad takes
+        // its first triangle's three corners and the second's one that is new.
+        const l = kind.local;
+        const a = f * 9;
+        let mx: number;
+        let my: number;
+        let mz: number;
+        if (span === 1) {
+          mx = l[a] * 0.5 + l[a + 3] * 0.25 + l[a + 6] * 0.25;
+          my = l[a + 1] * 0.5 + l[a + 4] * 0.25 + l[a + 7] * 0.25;
+          mz = l[a + 2] * 0.5 + l[a + 5] * 0.25 + l[a + 8] * 0.25;
+        } else {
+          mx = l[a] + l[a + 3] + l[a + 6];
+          my = l[a + 1] + l[a + 4] + l[a + 7];
+          mz = l[a + 2] + l[a + 5] + l[a + 8];
+          let corners = 3;
+          for (let k = 0; k < 3; k++) {
+            const b = a + 9 + k * 3;
+            let shared = false;
+            for (let j = 0; j < 3; j++) {
+              const q = a + j * 3;
+              if (l[b] === l[q] && l[b + 1] === l[q + 1] && l[b + 2] === l[q + 2]) shared = true;
+            }
+            if (shared) continue;
+            mx += l[b];
+            my += l[b + 1];
+            mz += l[b + 2];
+            corners++;
+          }
+          mx /= corners;
+          my /= corners;
+          mz /= corners;
+        }
+        for (let k = 0; k < span * 3; k++) {
+          l[a + k * 3] -= mx;
+          l[a + k * 3 + 1] -= my;
+          l[a + k * 3 + 2] -= mz;
         }
         kind.cx[f] = at.x + mx;
         kind.cy[f] = originY + my;
@@ -506,6 +585,25 @@ export class Shatter {
       kind.angX[f] = 0;
       kind.timer[f] =
         Number.isFinite(life) && !whole ? life + Math.floor(Math.random() * 256) : life;
+      if (span === 2) {
+        // The quad's other half: the same record's state, no reference of its own.
+        const g2 = f + 1;
+        kind.seq[g2] = kind.seq[f];
+        kind.cx[g2] = kind.cx[f];
+        kind.cy[g2] = kind.cy[f];
+        kind.cz[g2] = kind.cz[f];
+        kind.vx[g2] = kind.vx[f];
+        kind.vy[g2] = kind.vy[f];
+        kind.vz[g2] = kind.vz[f];
+        kind.fall[g2] = kind.fall[f];
+        kind.spinY[g2] = kind.spinY[f];
+        kind.spinX[g2] = kind.spinX[f];
+        kind.angY[g2] = 0;
+        kind.angX[g2] = 0;
+        kind.timer[g2] = kind.timer[f];
+        kind.scale[g2] = kind.scale[f];
+        kind.ref[g2] = -1;
+      }
       if (kind.ref[f] >= 0) this.raiseOn(bank, rec.effectOnReference, kind.ref[f], f, kind);
     }
     if (whole && this.instRef[inst] >= 0) {
@@ -513,6 +611,20 @@ export class Shatter {
     }
     if (this.instTris[inst] === 0) this.instLive[inst] = 0;
     return true;
+  }
+
+  /**
+   * A model's primitives (`shatterFaceTable`), kept per geometry. main.ts calls
+   * it for every unit model as a match is set up, so no table is built in the
+   * frame loop; a model first met at a raise builds its own there, once.
+   */
+  prepare(g: THREE.BufferGeometry): FaceTable | null {
+    let table = this.tables.get(g);
+    if (table === undefined) {
+      table = shatterFaceTable(g);
+      this.tables.set(g, table);
+    }
+    return table;
   }
 
   reset(): void {
@@ -629,7 +741,7 @@ export class Shatter {
   private giveBack(kind: Kind, f: number): void {
     const inst = kind.inst[f];
     this.dropRef(kind.ref[f]);
-    if (kind.whole[f] === 0) {
+    if (kind.whole[f] === 0 && kind.twin[f] === 0) {
       // 0x00438010: the count goes down first; bits 2 or 3 of what is left raise.
       this.out--;
       if ((this.out & 3) > 1 && this.instReap[inst] !== 0) {
@@ -777,6 +889,7 @@ export class Shatter {
       kind.ref[f] = kind.ref[last];
       kind.scale[f] = kind.scale[last];
       kind.whole[f] = kind.whole[last];
+      kind.twin[f] = kind.twin[last];
       kind.seq[f] = kind.seq[last];
     }
     kind.count = last;
