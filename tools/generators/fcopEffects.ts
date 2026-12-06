@@ -288,6 +288,7 @@ function visual(r: RawRecord): Record<string, unknown> {
         rgb: rgb(f.rgb),
         fadeTicks: num(f.fade_ticks),
         amplitude: num(f.amplitude),
+        drift: num(f.word_14),
         endHalfWidth: num(f.end_half_width),
         linkFlags: num(f.link_flags),
       };

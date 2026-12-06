@@ -20,6 +20,7 @@ import {
   FXF_DIE_WITH_REFERENCE,
   type Fx87,
   type Fx88,
+  LINK_DRIFT_PER_TICK,
   LINK_FAR_NO_WIDTH,
   placementScale,
   ramp16Ticks,
@@ -398,6 +399,10 @@ export class Ribbons {
   private readonly spx = new Float32Array(LINKS * LINK_POINTS);
   private readonly spy = new Float32Array(LINKS * LINK_POINTS);
   private readonly spz = new Float32Array(LINKS * LINK_POINTS);
+  /** Per point: its drift, metres an engine tick (the original's `strand->offsets`). */
+  private readonly svx = new Float32Array(LINKS * LINK_POINTS);
+  private readonly svy = new Float32Array(LINKS * LINK_POINTS);
+  private readonly svz = new Float32Array(LINKS * LINK_POINTS);
 
   // tracers
   tracers = 0;
@@ -831,6 +836,11 @@ export class Ribbons {
     let lz = 0;
     let scale = 1;
     const decay = 1 / count;
+    // 0x0043de2c: each interior point keeps its lateral offset times the rate
+    // as a velocity, which the tick spends (`driftLinks`).
+    const rate = rec.drift * LINK_DRIFT_PER_TICK;
+    this.svx[o] = this.svy[o] = this.svz[o] = 0;
+    this.svx[o + count] = this.svy[o + count] = this.svz[o + count] = 0;
     for (let k = 1; k < count; k++) {
       const pl = (Math.floor(Math.random() * 5) - 2) * 0.5 * unit;
       const pt = (Math.floor(Math.random() * 5) - 2) * 0.5 * unit;
@@ -842,6 +852,9 @@ export class Ribbons {
       this.spx[o + k] = x0 + dx * along + lx * scale;
       this.spy[o + k] = y0 + dy * along + ly * scale;
       this.spz[o + k] = z0 + dz * along + lz * scale;
+      this.svx[o + k] = lx * scale * rate;
+      this.svy[o + k] = ly * scale * rate;
+      this.svz[o + k] = lz * scale * rate;
       scale -= decay;
     }
     this.sLaid[i * 10 + s] = this.lAge[i];
@@ -868,7 +881,27 @@ export class Ribbons {
         this.lay(i, this.lNext[i], rec);
         this.lNext[i] = (this.lNext[i] + 1) % strands;
       }
+      if (rec.drift !== 0) this.driftLink(i, dt, rec, strands);
       i++;
+    }
+  }
+
+  /**
+   * `cact_effect_link_tick` 0x0043d644..0x0043d6a2: every interior point moves
+   * by its stored offset each frame, behind the relay, so a strand laid this
+   * frame drifts in it too. The two ends never move. At the shipped rate of
+   * -4096 a jag is back on its chord after 128 engine ticks and goes on
+   * through to the other side until the strand is laid again.
+   */
+  private driftLink(i: number, dt: number, rec: Fx88, strands: number): void {
+    const count = Math.min(32, Math.max(1, rec.segments));
+    for (let s = 0; s < strands; s++) {
+      const o = (i * 10 + s) * 33;
+      for (let k = 1; k < count; k++) {
+        this.spx[o + k] += this.svx[o + k] * dt;
+        this.spy[o + k] += this.svy[o + k] * dt;
+        this.spz[o + k] += this.svz[o + k] * dt;
+      }
     }
   }
 
@@ -893,6 +926,9 @@ export class Ribbons {
         this.spx[a + k] = this.spx[b + k];
         this.spy[a + k] = this.spy[b + k];
         this.spz[a + k] = this.spz[b + k];
+        this.svx[a + k] = this.svx[b + k];
+        this.svy[a + k] = this.svy[b + k];
+        this.svz[a + k] = this.svz[b + k];
       }
     }
     this.lrec[last] = null;

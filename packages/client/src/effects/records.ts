@@ -144,12 +144,20 @@ export interface Fx88 extends FxHeader {
   /** ramp16 raw. */
   readonly fadeTicks: number;
   readonly amplitude: number;
+  /** The strands' drift rate (record +0x42), 4096 = 1.0; 0 for none. */
+  readonly drift: number;
   /** Both ends' half-width, x16; the far end's is 0 with LINK_FAR_NO_WIDTH. */
   readonly endHalfWidth: number;
   readonly linkFlags: number;
 }
 
 export const LINK_FAR_NO_WIDTH = 0x08;
+/**
+ * A strand point's drift an engine tick, per unit of its lateral offset and of
+ * the record's rate: the lay stores `((offset >> 4) * rate) >> 12` (0x0043de2c)
+ * and the tick adds `(stored * delta) >> 3` (0x0043d644), so `rate / 4096 / 128`.
+ */
+export const LINK_DRIFT_PER_TICK = 1 / (4096 * 128);
 
 /** Type 89: a screen-facing disc or star. */
 export interface Fx89 extends FxHeader {

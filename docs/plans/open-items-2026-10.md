@@ -235,7 +235,8 @@ not answered yet.
 20. ~~**Type 88 `word_14`**~~ **Answered** (RE M3-EH, M3-OP).
     - It is the strands' drift rate, read by the link's tick at 0x0043d61d.
     - The docs and the export were stale and are corrected.
-    - Metropolis' strands do not drift yet (E5).
+    - **Done** ("Drift the type-88 strands back across their chord"): Metropolis'
+      strands drift at the record's rate (E5).
 21. ~~**Gun slot code order.**~~ **Done** (RE M3-OQ; "Send the loadout as the
     original's codes", protocol 5).
     - **Cause:** there was no disagreement in the game. The RE export wrote
