@@ -1329,7 +1329,7 @@
 //     No golden stands a respawned mech on an enemy floor: every golden's
 //     hashes hold, re-recorded for the header.
 // v90: the original's five weapons Precinct Assault never offers, each behind
-//     its own bit of the "Spielregeln" switch (the owner's decision;
+//     its own bit of the "Game rules" switch (the owner's decision;
 //     fcop-fidelity.md W5): SimOptions.extraWeapons (weapons.ts EXTRA_WEAPON_*,
 //     0 by default, the original's PA), the host's online and the preferences'
 //     solo. Appended to their slots so every index holds: Riot Shield (Gun 4),

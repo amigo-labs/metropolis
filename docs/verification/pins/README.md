@@ -11,7 +11,7 @@ camera pose itself after a fix, instead of asking you to fly back.
    browser downloads the files as `pin-<id>-*`)
 3. Menu → **Fly** (or `?play=1&cam=fly&map=<id>`)
 4. Aim the center crosshair → **P**
-5. Modal: **Was ist das Problem?** → Enter
+5. Modal: **What is the problem?** → Enter
 6. Chat: `/verify-pin` (or "schau den letzten Pin an")
 
 ### Hotkeys

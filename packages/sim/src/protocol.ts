@@ -85,7 +85,7 @@ export interface MatchConfig {
    */
   readonly loadouts: readonly Loadout[];
   /**
-   * The owner's "Spielregeln" (since protocol 4; a Metropolis decision, not
+   * The owner's "Game rules" (since protocol 4; a Metropolis decision, not
    * the original's): a u8 mask of the extra weapons the loadout columns offer,
    * bit 0 Riot Shield, 1 K-9 Drone, 2 Grenade Launcher, 3 Fusion Torpedo,
    * 4 Plasma Flare -- the five entries the original's Precinct Assault never
@@ -132,7 +132,7 @@ export const LOBBY_P1_READY = 0x10;
 export const LOBBY_P2_READY = 0x15;
 
 /**
- * Host -> joiner: the "Spielregeln" extra-weapons mask. Not the original's:
+ * Host -> joiner: the "Game rules" extra-weapons mask. Not the original's:
  * the owner's game rules (MatchConfig.extraWeapons), given an id past the
  * original's 0x09..0x18 so it can never be taken for one of them.
  */

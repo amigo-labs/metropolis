@@ -90,7 +90,7 @@ export function buildModeQuery(
   if (choice.mode !== "online" && choice.mode !== "p2p" && d !== DIFFICULTY_NORMAL) {
     query += `&difficulty=${DIFFICULTY_PARAM[d]}`;
   }
-  // The "Spielregeln" extra-weapons mask (omitted when 0, the default);
+  // The "Game rules" extra-weapons mask (omitted when 0, the default);
   // online the host's lobby sets it.
   const extra = Math.trunc(extraWeapons) & 0x1f;
   if (extra !== 0 && choice.mode !== "online" && choice.mode !== "p2p") {
@@ -99,7 +99,7 @@ export function buildModeQuery(
   return query;
 }
 
-/** Parse ?extra=<mask>, the "Spielregeln" extra weapons (0 when absent or bad). */
+/** Parse ?extra=<mask>, the "Game rules" extra weapons (0 when absent or bad). */
 export function extraFromParams(params: URLSearchParams): number {
   const v = Number(params.get("extra") ?? 0);
   return Number.isInteger(v) && v >= 0 ? v & 0x1f : 0;

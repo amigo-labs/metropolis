@@ -1,4 +1,4 @@
-// Tiny DOM modal for the verification pin: "Was ist das Problem?"
+// Tiny DOM modal for the verification pin: "What is the problem?"
 // Debug-only UI — allocates freely, not on the frame loop.
 
 export interface PinModalHandle {
@@ -65,12 +65,12 @@ export function createPinModal(): PinModalHandle {
 
       const label = document.createElement("div");
       label.style.cssText = "color:#9aabbd;font-size:13px";
-      label.textContent = "Was ist das Problem?";
+      label.textContent = "What is the problem?";
 
       const ta = document.createElement("textarea");
       ta.style.cssText = TA_CSS;
       ta.placeholder =
-        "z.B. Turret sitzt 1 Zelle zu weit links · Mesh schwebt über dem Pad · Lane schneidet die Wand";
+        "e.g. turret sits 1 cell too far left · mesh floats above the pad · lane cuts through the wall";
       ta.rows = 4;
 
       const row = document.createElement("div");
@@ -79,12 +79,12 @@ export function createPinModal(): PinModalHandle {
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";
       cancelBtn.style.cssText = BTN_CSS;
-      cancelBtn.textContent = "Esc · Abbrechen";
+      cancelBtn.textContent = "Esc · Cancel";
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
       saveBtn.style.cssText = PRIMARY_CSS;
-      saveBtn.textContent = "Enter · Speichern";
+      saveBtn.textContent = "Enter · Save";
 
       const submit = (): void => {
         const notes = ta.value.trim();

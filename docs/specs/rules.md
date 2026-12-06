@@ -189,7 +189,7 @@ Design pillars, in priority order:
   | Special | Mortar Launcher 0x20, Pop-Up Mines 0x22, Shockwave Generator 0x23 |
   The original's other five — Riot Shield 0x05, Fusion Torpedo 0x14, K-9 Drone
   0x15, Plasma Flare 0x21, Grenade Launcher 0x24 — Precinct Assault never
-  offers; Metropolis offers each behind its own "Spielregeln" switch (below).
+  offers; Metropolis offers each behind its own "Game rules" switch (below).
 - **The extra weapons** (SIM_VERSION 90; the owner's decision,
   `fcop-fidelity.md` W5, F23): `SimOptions.extraWeapons`, a bit each —
   0 Riot Shield, 1 K-9 Drone, 2 Grenade Launcher, 3 Fusion Torpedo, 4 Plasma

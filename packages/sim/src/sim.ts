@@ -487,7 +487,7 @@ export interface SimOptions {
    */
   difficulties?: readonly number[];
   /**
-   * The "Spielregeln" switch for the original's five weapons Precinct Assault
+   * The "Game rules" switch for the original's five weapons Precinct Assault
    * never offers, a bit each (weapons.ts EXTRA_WEAPON_*: 0 Riot Shield, 1 K-9
    * Drone, 2 Grenade Launcher, 3 Fusion Torpedo, 4 Plasma Flare). 0 by default,
    * the original's PA: a loadout naming a weapon whose bit is clear is refused

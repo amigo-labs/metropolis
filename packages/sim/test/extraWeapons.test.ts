@@ -175,7 +175,7 @@ function powerSlot(sim: SimState, w: WeaponDef): void {
   sim.burstLeft[w.slot] = w.b.rounds;
 }
 
-describe("the Spielregeln switch (SimOptions.extraWeapons)", () => {
+describe("the game rules switch (SimOptions.extraWeapons)", () => {
   const PICKS: readonly [number, WeaponDef][] = [
     [EXTRA_WEAPON_RIOT_SHIELD, RIOT],
     [EXTRA_WEAPON_K9_DRONE, K9],

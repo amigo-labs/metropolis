@@ -1,6 +1,6 @@
 // Avatar loadout catalog — Future Cop Precinct Assault's ten weapons (four
 // Guns, three Heavies, three Specials; rules.md §2, SIM_VERSION 26), then the
-// original's other five, each behind its own bit of the "Spielregeln" switch
+// original's other five, each behind its own bit of the "Game rules" switch
 // `SimOptions.extraWeapons` (SIM_VERSION 90, the owner's decision; all off by
 // default, which is the original's PA): Riot Shield after the Guns, K-9 Drone
 // and Fusion Torpedo after the Heavies, Grenade Launcher and Plasma Flare
@@ -54,7 +54,7 @@ export const PROJ_TORPEDO = 17;
 /** The Plasma Flare's kept shell (kind 4; block B 0x14 bursts into four). */
 export const PROJ_PLASMA = 18;
 
-// The "Spielregeln" bits of SimOptions.extraWeapons: each of the original's
+// The "Game rules" bits of SimOptions.extraWeapons: each of the original's
 // five weapons Precinct Assault never offers, switched on separately (the
 // owner's decision; the original's PA has all five off).
 export const EXTRA_WEAPON_RIOT_SHIELD = 1 << 0;
