@@ -45,6 +45,7 @@ import {
   WALK_RADIAL,
   WALK_SUBTRACTIVE,
 } from "../../effects/records";
+import { uploadUsed } from "../upload";
 import { FX_OUTPUT, type FxPoses, type FxView, makeAnchors, placeAnchor } from "./common";
 
 /** Sixteenths of a world unit to metres. */
@@ -475,9 +476,9 @@ export class Nodes {
     for (let b = 0; b < this.layers.length; b++) {
       const L = this.layers[b];
       L.points.geometry.setDrawRange(0, L.count);
-      L.position.needsUpdate = true;
-      L.colour.needsUpdate = true;
-      L.size.needsUpdate = true;
+      uploadUsed(L.position, L.count);
+      uploadUsed(L.colour, L.count);
+      uploadUsed(L.size, L.count);
     }
   }
 

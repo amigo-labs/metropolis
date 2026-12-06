@@ -217,6 +217,7 @@ import {
 } from "./render/texVariants";
 import { tiltQuat } from "./render/tilt";
 import { loadUnitMeshes } from "./render/unitMeshes";
+import { uploadUsed } from "./render/upload";
 import {
   aimPitchModel,
   aimYawModel,
@@ -2164,7 +2165,7 @@ function renderEntities(alpha: number, simDtSec: number): void {
   for (let i = 0; i < greybox.all.length; i++) {
     const b = greybox.all[i];
     b.mesh.count = b.count;
-    b.mesh.instanceMatrix.needsUpdate = true;
+    uploadUsed(b.mesh.instanceMatrix, b.count);
   }
   shieldSpheres.update(avatarSnap, avatarPoses);
   units.end();

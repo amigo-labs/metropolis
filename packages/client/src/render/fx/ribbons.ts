@@ -40,6 +40,7 @@ import {
   WORLD_UNITS_PER_METRE,
   x16ToMetres,
 } from "../../effects/records";
+import { uploadUsed } from "../upload";
 import {
   type Anchors,
   copyAnchor,
@@ -171,7 +172,11 @@ export class RibbonBuffer {
 
   end(): void {
     this.g.setDrawRange(0, this.n);
-    for (let k = 0; k < this.attrs.length; k++) this.attrs[k].needsUpdate = true;
+    // What this frame wrote: `v` vertices, `n` indices.
+    uploadUsed(this.attrs[0], this.v);
+    uploadUsed(this.attrs[1], this.v);
+    uploadUsed(this.attrs[2], this.v);
+    uploadUsed(this.attrs[3], this.n);
   }
 
   /** Takes the mesh out of its scene and frees its buffers and material. */

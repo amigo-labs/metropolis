@@ -27,6 +27,7 @@ import {
   SHIELD_SNAP_WHOLE,
 } from "@metropolis/sim";
 import * as THREE from "three";
+import { uploadUsed } from "./upload";
 
 /** A look's colour as the hardware's byte values on an sRGB screen (E18). */
 function look(r: number, g: number, b: number): THREE.Color {
@@ -117,10 +118,10 @@ export function createShieldSpheres(scene: THREE.Scene): ShieldSpheres {
       }
       half.count = nh;
       whole.count = nw;
-      half.instanceMatrix.needsUpdate = true;
-      whole.instanceMatrix.needsUpdate = true;
-      if (half.instanceColor) half.instanceColor.needsUpdate = true;
-      if (whole.instanceColor) whole.instanceColor.needsUpdate = true;
+      uploadUsed(half.instanceMatrix, nh);
+      uploadUsed(whole.instanceMatrix, nw);
+      uploadUsed(half.instanceColor, nh);
+      uploadUsed(whole.instanceColor, nw);
     },
   };
 }

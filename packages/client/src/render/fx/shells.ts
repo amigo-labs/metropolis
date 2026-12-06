@@ -47,6 +47,7 @@ import {
   vertexColour,
   x16ToMetres,
 } from "../../effects/records";
+import { uploadUsed } from "../upload";
 import {
   type Anchors,
   additive,
@@ -470,8 +471,8 @@ export class Shells {
 
 function flush(L: RingLayer, n: number): void {
   L.mesh.count = n;
-  L.mesh.instanceMatrix.needsUpdate = true;
-  L.rad.needsUpdate = true;
-  L.inner.needsUpdate = true;
-  L.outer.needsUpdate = true;
+  uploadUsed(L.mesh.instanceMatrix, n);
+  uploadUsed(L.rad, n);
+  uploadUsed(L.inner, n);
+  uploadUsed(L.outer, n);
 }
