@@ -14,6 +14,7 @@ import {
   codesOfKey,
   DEVICE_JOYSTICK,
   DEVICE_KEYBOARD,
+  DEFAULT_PRESET,
   presetTable,
   SLOT_BITS,
   SLOT_COUNT,
@@ -39,7 +40,7 @@ export class PlayerOneInput implements LocalInputSource {
   readonly label = "Keyboard / Gamepad";
   hint: string;
   /** Player 1's bindings: the original's keyboard preset until changed. */
-  private table: Binding[] = presetTable(0, 0);
+  private table: Binding[] = presetTable(0, DEFAULT_PRESET);
   /** Any slot bound to the joystick: only then is the pad polled. */
   private usesPad = false;
   private readonly down = new Set<string>();

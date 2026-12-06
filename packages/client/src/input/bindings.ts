@@ -124,7 +124,7 @@ const WASD_PRESET: readonly Binding[] = [
 /**
  * The shipped presets per player (`bindings.c`): preset 0 is each player's
  * keyboard layout, 1 and 2 the two gamepads, the same for both players.
- * Preset 0 is the default. Preset 3 is Metropolis' WASD layout (above).
+ * Preset 3 is Metropolis' WASD layout (above) and the default (below).
  */
 export const PRESETS: readonly (readonly (readonly Binding[])[])[] = [
   [
@@ -232,6 +232,13 @@ export const PRESETS: readonly (readonly (readonly Binding[])[])[] = [
     WASD_PRESET,
   ],
 ];
+
+/**
+ * The preset a new player starts with, and the one a broken controls file
+ * falls back to: WASD (owner's decision 2026-12-06), not the original's
+ * keypad layout, which most laptops cannot type.
+ */
+export const DEFAULT_PRESET = 3;
 
 /** A fresh copy of a preset's table. */
 export function presetTable(player: number, preset: number): Binding[] {

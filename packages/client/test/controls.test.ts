@@ -92,7 +92,8 @@ describe("the bindings file (controlsStore.ts)", () => {
   it("round-trips both players' tables, fourteen lines each", () => {
     const text = formatControls(defaultControls());
     expect(text.split("\n").length).toBe(2 * SLOT_COUNT + 1);
-    expect(text.startsWith("Keyboard: NumPad8\nKeyboard: NumPad5\n")).toBe(true);
+    // The default is the WASD preset (owner's decision 2026-12-06).
+    expect(text.startsWith("Keyboard: W\nKeyboard: S\n")).toBe(true);
     expect(parseControls(text)).toEqual(defaultControls());
   });
 
@@ -123,7 +124,7 @@ describe("the bindings file (controlsStore.ts)", () => {
   });
 
   it("cuts each line's last character, so an unterminated file loses one more", () => {
-    const text = formatControls(defaultControls());
+    const text = formatControls([presetTable(0, 0), presetTable(1, 0)]);
     // Without the final newline, "Keyboard: NumPad1" reads as "NumPad" -> 'N'.
     const parsed = parseControls(text.slice(0, -1));
     expect(parsed?.[1][13]).toEqual({ device: DEVICE_KEYBOARD, code: 0x4e });
@@ -175,9 +176,20 @@ function fakeWindow(): Window & { key(type: string, code: string): void } {
 }
 
 describe("player 1's keyboard (keyboard.ts)", () => {
+  it("starts on the WASD preset", () => {
+    const w = fakeWindow();
+    const input = new PlayerOneInput(w);
+    const out: PlayerInput = { buttons: 0 };
+    const idle = (input.sample(out), out.buttons);
+    w.key("keydown", "KeyW");
+    input.sample(out);
+    expect(out.buttons).not.toBe(idle);
+  });
+
   it("samples the keypad preset into the word", () => {
     const w = fakeWindow();
     const input = new PlayerOneInput(w);
+    input.setTable(presetTable(0, 0));
     const out: PlayerInput = { buttons: 0 };
     w.key("keydown", "Numpad8");
     w.key("keydown", "Numpad6");

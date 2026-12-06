@@ -120,8 +120,9 @@ Map, Camera and Escape stay in the client; the sim masks them off
   off too.
 - **A fourth preset, "Keyboard (WASD)"**, is Metropolis' own (owner's decision
   2026-12-06): W / S move, A / D turn, Q / E jink, Space / Left Shift / Ctrl
-  fire, F acts, X changes target, Z jumps, M and Tab stay. Preset 0 stays the
-  default.
+  fire, F acts, X changes target, Z jumps, M and Tab stay. It is the default
+  for a new player and the fallback for a broken controls file, in place of
+  preset 0: the keypad layout cannot be typed on most laptops.
 - **Three presets** per player: Keyboard, Sidewinder Gamepad, Gravis Gamepad
   (the original's tables). As in the original, a gamepad plays only once its
   profile is chosen or a slot is bound to it.
@@ -137,7 +138,7 @@ Map, Camera and Escape stay in the client; the sim masks them off
 - **The bindings file**: localStorage, in the original's `controls.txt` form —
   fourteen lines per player, `<Device>: <name>` — under its rules: an unknown key
   name binds its first character, an unknown joystick name or a mouse line is
-  refused, any failure puts both tables back to preset 0, the writer spells only
+  refused, any failure puts both tables back to the default preset, the writer spells only
   digits and capitals itself.
 - **Browser limits**: during a match the bound keys are kept from the browser
   (Tab, Alt, Space). Ctrl+Tab and Alt+Tab (Special + Camera on the defaults)

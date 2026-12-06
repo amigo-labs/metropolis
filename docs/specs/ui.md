@@ -216,8 +216,8 @@ whose boxes show them greyed.
 The host and join dialogs open with the Internet lobby already chosen (the
 only provider there is), with the lobby's password and listing and the room
 code. The profile dialog has a fourth preset, "Keyboard (WASD)"
-(`input/bindings.ts`), beside the original's three; the keypad layout stays
-the default. All interface text is English.
+(`input/bindings.ts`), beside the original's three, and it is the
+default. All interface text is English.
 
 ### Movies
 
