@@ -1967,7 +1967,8 @@ function renderEntities(alpha: number, simDtSec: number): void {
   // The Sky Captain's model is its level's (match config, via the snapshot).
   units.setCaptainLevel(wardenLevel(matchSnap[MATCH_WARDEN_DIFFICULTY]));
   units.begin(simDtSec);
-  if (avatarRig) avatarRig.begin();
+  if (avatarRig) avatarRig.begin(seeThroughTeam);
+  seeThroughTeam = -1;
   // Readiness cannot change mid-frame, so resolve it once instead of per entity.
   const readyRig = avatarRig?.ready ? avatarRig : null;
   // The frame clock (300 Hz units), on the sim's clock as the original's is:
@@ -2196,6 +2197,9 @@ function placeViewWindow(view: PlayerView): void {
   setEmitterView(leafView);
 }
 
+/** The slot whose X1 the rig draws through the arena next frame, or -1. */
+let seeThroughTeam = -1;
+
 /**
  * The original's chase camera for one view (camera.spec, render/camera.ts): the
  * interpolated avatar is its subject, the frame's real time its clock in the
@@ -2217,6 +2221,21 @@ function updateChaseCamera(view: PlayerView, dtSec: number): void {
   stepChaseCamera(view.cam, subject, ticks, chaseTrace, CHASE_ANCHOR_LIFT, view.pose);
   // The shake moves the eye only after the trace and the occlusion machine,
   // as the camera tick's last arm does (view_place.c 0x00445d10).
+  // Where no preset clears the arena (under a base's roof) the camera stays
+  // and the rig draws the local X1 through it next frame (assets.md §4).
+  if (
+    view === views[0] &&
+    chaseTrace(
+      pose[0],
+      pose[2] + CHASE_ANCHOR_LIFT,
+      pose[1],
+      view.pose.eyeX,
+      view.pose.eyeY,
+      view.pose.eyeZ,
+    )
+  ) {
+    seeThroughTeam = view.slot;
+  }
   applyCameraShake(view.shake, ticks, view.pose);
   applyChasePose(view.camera, view.pose);
   // The menu blend animates the fov; the chase owns it again afterwards.

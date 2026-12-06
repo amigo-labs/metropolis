@@ -126,7 +126,14 @@ describe("the X1's rig", () => {
   test("is one InstancedMesh for every form, in the scene, at capacity 4", async () => {
     const { scene, core } = await loadRig();
     const meshes = scene.children.filter((c) => (c as THREE.InstancedMesh).isInstancedMesh);
-    expect(meshes.length).toBe(1);
+    // The rig and its see-through pass (assets.md §4), which adds no buffers.
+    expect(meshes.length).toBe(2);
+    expect(meshes).toContain(core.xray);
+    expect(core.xray.instanceMatrix).toBe(core.mesh.instanceMatrix);
+    expect(core.xray.geometry.getAttribute("position")).toBe(
+      core.mesh.geometry.getAttribute("position"),
+    );
+    expect(core.xray.count).toBe(0);
     expect(core.mesh.count).toBe(0);
     expect(core.mesh.matrixAutoUpdate).toBe(false);
     expect(core.mesh.instanceMatrix.count).toBe(RIG_CAPACITY);

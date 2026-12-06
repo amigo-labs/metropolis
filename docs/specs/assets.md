@@ -133,6 +133,21 @@ forever as a debug render mode (`?render=greybox`).
   assembled walker, hover and transform. Walker, transformation and hover are
   the same mesh at other frames, so nothing swaps and nothing is split: the
   one-mesh-per-archetype rule holds for the X1 again.
+- **The local X1 is drawn through the arena while the camera cannot see it**
+  (Metropolis' own, owner's decision 2026-12-06; `render/avatarRig.ts` "the
+  see-through pass"). Under a base's roof (Urban Jungle) every chase preset's
+  line to the X1 is blocked, the transcribed camera stays where it is and the
+  player loses sight of their own mech. While that line is blocked
+  (`chaseTrace` from the placed eye, `main.ts`), the rig's instances are drawn
+  once more as a flat, half-transparent silhouette where the depth test
+  *fails* (`GreaterDepth`, no depth write). This is a **second InstancedMesh,
+  the exception rule 3 asks for in writing**: three's per-material depth
+  function cannot differ between two groups of one mesh without also drawing
+  the normal pass twice, so the pass is its own mesh -- but it owns no data:
+  it shares the rig's vertex attributes, pose / layer attributes and
+  `instanceMatrix`, and adds one float per instance, the switch that collapses
+  every X1 but the local player's (an opponent is never revealed). Its count
+  is 0 while nothing is hidden, so it costs no draw call in the open.
 - **The X1's faces keep the original's draw modes and layers** (fcop-fidelity.md
   G13; RE `docs/formats/x1-alpha.md` "Draw modes and layers"). `avatar-x1.glb`
   has a primitive per mode, opaque then half — the legs are half throughout —
