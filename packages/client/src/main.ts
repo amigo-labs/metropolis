@@ -199,6 +199,7 @@ import { loadProps, sceneryOf, updateProps } from "./render/props";
 import { createResultsPage } from "./render/results/resultsPage";
 import { createShieldSpheres } from "./render/shieldSphere";
 import { sideName, sideOfTeam } from "./render/sides";
+import { skipEmptyDraws } from "./render/skipEmpty";
 import { buildBaseStructures, buildSpawnMarkers } from "./render/structures";
 import {
   buildDeckMeshes,
@@ -217,6 +218,7 @@ import {
 } from "./render/texVariants";
 import { tiltQuat } from "./render/tilt";
 import { loadUnitMeshes } from "./render/unitMeshes";
+import { uploadUsed } from "./render/upload";
 import {
   aimPitchModel,
   aimYawModel,
@@ -810,6 +812,7 @@ function setBloom(enabled: boolean): void {
  * the composer and post-v1 2v2 will need its own pass layout), else direct.
  */
 function renderScene(camera: THREE.Camera): void {
+  skipEmptyDraws(scene);
   if (bloomOn && post !== null && views.length <= 1) post.render(camera);
   else renderer.render(scene, camera);
 }
@@ -2164,7 +2167,7 @@ function renderEntities(alpha: number, simDtSec: number): void {
   for (let i = 0; i < greybox.all.length; i++) {
     const b = greybox.all[i];
     b.mesh.count = b.count;
-    b.mesh.instanceMatrix.needsUpdate = true;
+    uploadUsed(b.mesh.instanceMatrix, b.count);
   }
   shieldSpheres.update(avatarSnap, avatarPoses);
   units.end();
@@ -2287,6 +2290,7 @@ function renderMapScreen(dtSec: number): void {
   renderer.setClearColor(MAP_CLEAR, 1);
   renderer.setViewport(0, 0, innerWidth, innerHeight);
   renderer.setScissor(0, 0, innerWidth, innerHeight);
+  skipEmptyDraws(scene);
   renderer.render(scene, mapCam);
   renderer.setClearColor(savedClear, clearAlpha);
   scene.fog = fog;

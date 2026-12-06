@@ -1,5 +1,5 @@
-/* In-match HUD (docs/specs/ui.md §3): the original's 640 x 480 layout, one
- * canvas per group (render/hud/hudLayout.ts places them).
+/* In-match HUD (docs/specs/ui.md §3): the original's 640 x 480 layout, built
+ * from HTML in 640 units (render/hud/hudDom.ts) so it is as sharp as the display.
  *
  * Imported by hud.ts and caption.ts — a deep link straight into a match never
  * mounts the menu, so nothing here may assume menu markup.
@@ -16,12 +16,126 @@
   overflow: hidden;
 }
 
-/* One canvas per element of the original's 640 x 480 layout: placed in CSS
-   px, drawn in whole multiples of the original's pixels and scaled the rest of
-   the way without smoothing. */
+/* The canvases (the radar at the display's pixels; the map screen's and the
+   results page's bitmap text in whole multiples of the original's pixels). */
 .mhud-c {
   position: absolute;
   image-rendering: pixelated;
+}
+.mhud-c--sharp {
+  image-rendering: auto;
+}
+
+/* One corner's block of the 640 space (hudDom.ts): children are placed in 640
+   units, the block is scaled about the corner it hangs on. */
+.mhud-g {
+  position: absolute;
+  font:
+    800 17px/20px "Saira SemiCondensed",
+    "Bahnschrift",
+    "DIN Alternate",
+    "Arial Narrow",
+    ui-sans-serif,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.mhud-g > *,
+.mhud-gauge > *,
+.mhud-badge > * {
+  position: absolute;
+}
+
+/* Text at the original's pen: the glyphs' top-left. The dark edge stands in
+   for the contrast the bitmap font's solid pixels had over a bright scene. */
+.mhud-t {
+  height: 20px;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 1px rgb(0 0 0 / 80%);
+}
+.mhud-t--caption {
+  font-weight: 600;
+  font-size: 15px;
+}
+/* "dim 1": a flat rect at half alpha (op 0x3d), the number centred on it. */
+.mhud-plate {
+  background: rgb(0 0 8 / 50%);
+  text-align: center;
+}
+
+.mhud-gauge-fill {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* The two Gouraud quads: a quarter of the colour at the edges, all at the seam. */
+  background-image: linear-gradient(90deg, rgb(0 0 0 / 75%), rgb(0 0 0 / 0%) 50%, rgb(0 0 0 / 75%));
+}
+
+/* A weapon icon, the original's (atlas page 11, 32 x 32 texels). */
+.mhud-icon {
+  background-image: url("/hud/tex11.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+/* The unlit tint, 192 / 255 of the texel. */
+.mhud-icon.is-unlit {
+  filter: brightness(0.753);
+}
+
+/* The Metropolis badge: a gold shield with a navy legend, where the
+   original's FUTURE COP badge stands. */
+.mhud-badge {
+  --shield: polygon(
+    50% 0,
+    64% 9%,
+    97% 12%,
+    100% 44%,
+    79% 81%,
+    50% 100%,
+    21% 81%,
+    0 44%,
+    3% 12%,
+    36% 9%
+  );
+  clip-path: var(--shield);
+  background: linear-gradient(160deg, #6b3f0c, #2b1803);
+  color: #0b1f6b;
+  text-align: center;
+  line-height: 1;
+  filter: brightness(0.9);
+}
+.mhud-badge-face {
+  inset: 1.25px;
+  clip-path: var(--shield);
+  background:
+    radial-gradient(120% 90% at 35% 20%, rgb(255 236 170 / 85%), transparent 60%),
+    linear-gradient(175deg, #e9b655, #b97a22 55%, #8a5512);
+}
+.mhud-badge-top,
+.mhud-badge-mid,
+.mhud-badge-low {
+  left: 0;
+  right: 0;
+}
+.mhud-badge-top {
+  top: 6.5px;
+  font-size: 5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+}
+.mhud-badge-mid {
+  top: 11.5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0.4px 0 rgb(255 240 190 / 70%);
+}
+.mhud-badge-low {
+  top: 21.5px;
+  font-size: 5px;
 }
 
 /* The lock reticle (the beam is drawn in the scene): the whole view, drawn per frame while locked. */

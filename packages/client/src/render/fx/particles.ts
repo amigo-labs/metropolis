@@ -33,6 +33,7 @@ import {
   TURN,
   WORLD_UNITS_PER_METRE,
 } from "../../effects/records";
+import { uploadUsed } from "../upload";
 import {
   type Anchors,
   additive,
@@ -422,9 +423,9 @@ export class Particles {
     for (let b = 0; b < this.layers.length; b++) {
       const L = this.layers[b];
       L.mesh.count = L.count;
-      L.mesh.instanceMatrix.needsUpdate = true;
-      L.rect.needsUpdate = true;
-      L.colour.needsUpdate = true;
+      uploadUsed(L.mesh.instanceMatrix, L.count);
+      uploadUsed(L.rect, L.count);
+      uploadUsed(L.colour, L.count);
     }
   }
 

@@ -5,6 +5,7 @@ import type { MapData } from "@metropolis/sim";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MAP_ALIGN } from "./mapAlign.generated";
+import { chunkMapMesh } from "./mapChunks";
 
 const loader = new GLTFLoader();
 
@@ -115,6 +116,14 @@ export function loadMapMesh(
       }
       gltf.scene.matrixAutoUpdate = false;
       gltf.scene.updateMatrix();
+      // The drift guard above measured the mesh whole; now cut it into tiles
+      // the renderer can cull and draw nearest first (render/mapChunks.ts).
+      const whole: THREE.Mesh[] = [];
+      gltf.scene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) whole.push(obj as THREE.Mesh);
+      });
+      for (const mesh of whole) chunkMapMesh(mesh);
+      gltf.scene.updateMatrixWorld(true);
       group.add(gltf.scene);
       if (materials.length > 0) onMaterials?.(materials);
     },

@@ -27,6 +27,7 @@ import {
   SHIELD_SNAP_WHOLE,
 } from "@metropolis/sim";
 import * as THREE from "three";
+import { uploadUsed } from "./upload";
 
 /** A look's colour as the hardware's byte values on an sRGB screen (E18). */
 function look(r: number, g: number, b: number): THREE.Color {
@@ -65,6 +66,10 @@ function sphereMesh(scene: THREE.Scene, half: boolean): THREE.InstancedMesh {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // Both faces in one draw: additive light with no depth write sums to the
+    // same whichever face comes first, and three's back-then-front pair for a
+    // double-sided transparent material re-keys the program twice a frame.
+    forceSinglePass: true,
     toneMapped: false,
   });
   const mesh = new THREE.InstancedMesh(geometry, material, MAX_PLAYERS);
@@ -117,10 +122,10 @@ export function createShieldSpheres(scene: THREE.Scene): ShieldSpheres {
       }
       half.count = nh;
       whole.count = nw;
-      half.instanceMatrix.needsUpdate = true;
-      whole.instanceMatrix.needsUpdate = true;
-      if (half.instanceColor) half.instanceColor.needsUpdate = true;
-      if (whole.instanceColor) whole.instanceColor.needsUpdate = true;
+      uploadUsed(half.instanceMatrix, nh);
+      uploadUsed(whole.instanceMatrix, nw);
+      uploadUsed(half.instanceColor, nh);
+      uploadUsed(whole.instanceColor, nw);
     },
   };
 }

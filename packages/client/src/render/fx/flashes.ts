@@ -29,6 +29,7 @@ import {
   WORLD_UNITS_PER_METRE,
   x16ToMetres,
 } from "../../effects/records";
+import { uploadUsed } from "../upload";
 import {
   type Anchors,
   additive,
@@ -344,8 +345,8 @@ export class Flashes {
 
 function flush(L: Layer): void {
   L.mesh.count = L.count;
-  L.mesh.instanceMatrix.needsUpdate = true;
-  L.centre.needsUpdate = true;
-  L.rim.needsUpdate = true;
-  L.shape.needsUpdate = true;
+  uploadUsed(L.mesh.instanceMatrix, L.count);
+  uploadUsed(L.centre, L.count);
+  uploadUsed(L.rim, L.count);
+  uploadUsed(L.shape, L.count);
 }

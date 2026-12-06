@@ -53,6 +53,7 @@ import { chainPatch, HIT_ATTRIBUTE, materialList } from "./fcopModel";
 import type { ShatterSkeleton } from "./fx/skeletonShatter";
 import { createTeamUvAttribute, TEAM_UV_ATTR, TEAM_UV_MASK } from "./teamUv";
 import { loadUnitAsset } from "./unitMeshes";
+import { uploadUsed } from "./upload";
 import {
   X1_ANIM_HEIGHT,
   X1_ANIM_WIDTH,
@@ -682,7 +683,7 @@ export function createAvatarRig(scene: THREE.Scene): AvatarRig {
       const c = core;
       if (!c) return;
       c.mesh.count = count;
-      c.mesh.instanceMatrix.needsUpdate = true;
+      uploadUsed(c.mesh.instanceMatrix, count);
       // Not drawn at all while no X1 is behind the arena.
       c.xray.count = xrayAny ? count : 0;
     },

@@ -69,6 +69,7 @@ import { sideOfTeam } from "./sides";
 import { atlasOffset, createTeamUvAttribute, TEAM_UV_ATTR, writeTeamUv } from "./teamUv";
 import { loadUnitAsset, type UnitAsset } from "./unitMeshes";
 import { TrackClock } from "./unitTracks";
+import { uploadUsed } from "./upload";
 
 /** The NeutralTurret's actor type (a team's Turret is 8). */
 const NEUTRAL_TURRET_TYPE = 36;
@@ -869,7 +870,7 @@ export function createArenaUnits(scene: THREE.Scene, greybox: GreyboxMeshes): Ar
       for (let i = 0; i < parts.length; i++) {
         const b = parts[i];
         b.mesh.count = b.count;
-        b.mesh.instanceMatrix.needsUpdate = true;
+        uploadUsed(b.mesh.instanceMatrix, b.count);
       }
       for (let i = 0; i < morphList.length; i++) {
         const m = morphList[i];
