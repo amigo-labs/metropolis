@@ -1,17 +1,21 @@
-/* Windows 95/98 system chrome for the original's dialogs (Win9x.tsx).
-   The four system colours of the 3D look: face #c0c0c0, highlight #fff,
-   light #dfdfdf, shadow #808080, dark shadow #000; the caption's navy. Sizes
-   are the 640 x 480 screen's pixels -- the stage scales the whole screen. */
+/* The dialogs' chrome (Win9x.tsx). The original's dialogs are Windows 95/98
+   system dialogs; by the owner's decision of 2026-12-06 (ui.md "Dialogs")
+   Metropolis keeps their templates -- every control at its dialog-unit
+   rectangle, the same tab order and behaviour -- and draws them in the front
+   end's own look instead of the grey system colours: navy panels, the blue
+   line of the menu's buttons, light text. Sizes are the 640 x 480 screen's
+   pixels -- the stage scales the whole screen. */
 
 .w9 {
-  --w9-face: #c0c0c0;
-  --w9-hi: #fff;
-  --w9-light: #dfdfdf;
-  --w9-shadow: #808080;
-  --w9-dark: #000;
-  --w9-sel: #000080;
-  color: #000;
-  -webkit-font-smoothing: none;
+  --w9-face: #06103a; /* panel */
+  --w9-raise: #0c1f66; /* buttons, thumbs */
+  --w9-field: #020724; /* edits, lists, check boxes */
+  --w9-line: #2a63e0; /* the menu's blue line */
+  --w9-hi: #6ea4ff; /* focus, hover */
+  --w9-ink: #d4e2ff; /* text */
+  --w9-shadow: #5b6f9e; /* disabled text */
+  --w9-sel: #1d54d8; /* selection */
+  color: var(--w9-ink);
   user-select: none;
   cursor: default;
 }
@@ -26,14 +30,12 @@
   position: absolute;
   box-sizing: border-box;
   padding: 3px;
-  background: var(--w9-face);
-  /* DS_MODALFRAME: light / white outside-in on the top-left, black / grey on
-     the bottom-right. */
+  background: linear-gradient(180deg, #0a1a55, var(--w9-face) 60px);
+  border-radius: 4px;
   box-shadow:
-    inset -1px -1px var(--w9-dark),
-    inset 1px 1px var(--w9-light),
-    inset -2px -2px var(--w9-shadow),
-    inset 2px 2px var(--w9-hi);
+    inset 0 0 0 1px var(--w9-line),
+    0 0 0 1px #010414,
+    0 0 18px rgb(42 99 224 / 55%);
   display: flex;
   flex-direction: column;
 }
@@ -46,7 +48,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 2px 0 3px;
-  background: linear-gradient(90deg, #000080, #1084d0);
+  background: linear-gradient(90deg, #0a2a9a, #06103a);
+  border-bottom: 1px solid var(--w9-line);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: #fff;
   /* The caption is the system's caption font, not the dialog's. */
   font:
@@ -70,12 +75,9 @@
   height: 14px;
   padding: 0;
   border: 0;
-  background: var(--w9-face);
-  box-shadow:
-    inset -1px -1px var(--w9-dark),
-    inset 1px 1px var(--w9-hi),
-    inset -2px -2px var(--w9-shadow),
-    inset 2px 2px var(--w9-light);
+  background: var(--w9-raise);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--w9-line);
   position: relative;
 }
 .w9-close::before,
@@ -86,7 +88,7 @@
   top: 6px;
   width: 8px;
   height: 2px;
-  background: #000;
+  background: var(--w9-ink);
   transform: rotate(45deg);
 }
 .w9-close::after {
@@ -99,11 +101,7 @@
 }
 .w9-client--edge {
   padding: 2px;
-  box-shadow:
-    inset 1px 1px var(--w9-shadow),
-    inset -1px -1px var(--w9-hi),
-    inset 2px 2px var(--w9-dark),
-    inset -2px -2px var(--w9-light);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
 }
 .w9-client-in {
   position: relative;
@@ -117,43 +115,38 @@
   margin: 0;
   padding: 0 4px;
   border: 0;
-  border-radius: 0;
-  background: var(--w9-face);
-  color: #000;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #14309a, var(--w9-raise));
+  color: var(--w9-ink);
   font: inherit;
   white-space: nowrap;
   overflow: hidden;
-  box-shadow:
-    inset -1px -1px var(--w9-dark),
-    inset 1px 1px var(--w9-hi),
-    inset -2px -2px var(--w9-shadow),
-    inset 2px 2px var(--w9-light);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
 }
 .w9-btn.is-default {
   box-shadow:
-    inset 0 0 0 1px var(--w9-dark),
-    inset -2px -2px var(--w9-dark),
-    inset 2px 2px var(--w9-hi),
-    inset -3px -3px var(--w9-shadow),
-    inset 3px 3px var(--w9-light);
+    inset 0 0 0 1px var(--w9-hi),
+    0 0 5px rgb(110 164 255 / 60%);
+}
+.w9-btn:hover:not(:disabled) {
+  color: #fff;
+  background: linear-gradient(180deg, #1c44c8, #10277e);
 }
 .w9-btn:active:not(:disabled) {
-  padding: 1px 3px 0 5px;
-  box-shadow:
-    inset 0 0 0 1px var(--w9-dark),
-    inset 0 0 0 2px var(--w9-shadow);
+  background: var(--w9-sel);
 }
 .w9-btn:focus {
   outline: none;
 }
 .w9-btn:focus-visible .w9-btn-text,
 .w9-btn:focus .w9-btn-text {
-  outline: 1px dotted #000;
+  outline: 1px dotted var(--w9-hi);
   outline-offset: 0;
 }
 .w9-btn:disabled {
+  background: var(--w9-face);
   color: var(--w9-shadow);
-  text-shadow: 1px 1px var(--w9-hi);
+  text-shadow: none;
 }
 
 /* --- statics, group boxes ------------------------------------------------- */
@@ -176,15 +169,15 @@
   justify-content: center;
 }
 .w9-static.is-border {
-  border: 1px solid #000;
+  border: 1px solid var(--w9-line);
 }
 .w9-static.is-inverted {
-  background: #3f3f3f;
+  background: var(--w9-sel);
   color: #fff;
 }
 .w9-static.is-disabled {
   color: var(--w9-shadow);
-  text-shadow: 1px 1px var(--w9-hi);
+  text-shadow: none;
 }
 
 .w9-group {
@@ -193,27 +186,20 @@
   margin: 0;
   padding: 0;
   min-width: 0;
-  /* The etched line: grey with a white line inside it. */
-  border: 1px solid var(--w9-shadow);
-  box-shadow:
-    inset 1px 1px var(--w9-hi),
-    1px 1px var(--w9-hi);
+  border: 1px solid rgb(42 99 224 / 60%);
+  border-radius: 3px;
   pointer-events: none;
 }
 .w9-group legend {
   position: relative;
   margin-left: 6px;
-  padding: 0 1px;
+  padding: 0 2px;
   line-height: 1;
-  /* Covers the etched line's inner white under the caption. */
-  background: var(--w9-face);
-  box-shadow:
-    0 -1px var(--w9-face),
-    0 1px var(--w9-face);
+  color: var(--w9-hi);
 }
 .w9-group.is-disabled legend {
   color: var(--w9-shadow);
-  text-shadow: 1px 1px var(--w9-hi);
+  text-shadow: none;
 }
 
 /* --- check boxes ------------------------------------------------------------ */
@@ -236,12 +222,8 @@
   width: 13px;
   height: 13px;
   box-sizing: border-box;
-  background: #fff;
-  box-shadow:
-    inset 1px 1px var(--w9-shadow),
-    inset -1px -1px var(--w9-hi),
-    inset 2px 2px var(--w9-dark),
-    inset -2px -2px var(--w9-light);
+  background: var(--w9-field);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
   position: relative;
 }
 .w9-check input:checked + .w9-check-box::after {
@@ -252,7 +234,7 @@
   width: 7px;
   height: 7px;
   background: no-repeat center / 7px 7px
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath d='M6 0h1v3h-1zM5 1h1v3h-1zM4 2h1v3h-1zM3 3h1v3h-1zM2 4h1v3h-1zM1 3h1v3h-1zM0 2h1v3h-1z'/%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath fill='%236ea4ff' d='M6 0h1v3h-1zM5 1h1v3h-1zM4 2h1v3h-1zM3 3h1v3h-1zM2 4h1v3h-1zM1 3h1v3h-1zM0 2h1v3h-1z'/%3E%3C/svg%3E");
 }
 .w9-check.is-disabled .w9-check-box {
   background: var(--w9-face);
@@ -262,22 +244,18 @@
 }
 .w9-check.is-disabled .w9-check-text {
   color: var(--w9-shadow);
-  text-shadow: 1px 1px var(--w9-hi);
+  text-shadow: none;
 }
 .w9-check input:focus-visible ~ .w9-check-text {
-  outline: 1px dotted #000;
+  outline: 1px dotted var(--w9-hi);
 }
 
 /* --- edits, lists, combos --------------------------------------------------- */
 .w9-edit,
 .w9-list,
 .w9-combo {
-  box-shadow:
-    inset 1px 1px var(--w9-shadow),
-    inset -1px -1px var(--w9-hi),
-    inset 2px 2px var(--w9-dark),
-    inset -2px -2px var(--w9-light);
-  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--w9-line);
+  background: var(--w9-field);
 }
 .w9-edit {
   position: absolute;
@@ -287,7 +265,7 @@
   border: 0;
   border-radius: 0;
   font: inherit;
-  color: #000;
+  color: var(--w9-ink);
   outline: none;
   user-select: text;
 }
@@ -309,6 +287,9 @@
   line-height: 13px;
   padding: 0 2px;
   min-height: 13px;
+}
+.w9-item:hover {
+  background: rgb(29 84 216 / 35%);
 }
 .w9-item.is-selected {
   background: var(--w9-sel);
@@ -353,12 +334,8 @@
   width: 16px;
   padding: 0;
   border: 0;
-  background: var(--w9-face);
-  box-shadow:
-    inset -1px -1px var(--w9-dark),
-    inset 1px 1px var(--w9-light),
-    inset -2px -2px var(--w9-shadow),
-    inset 2px 2px var(--w9-hi);
+  background: var(--w9-raise);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
 }
 .w9-combo-drop::after {
   content: "";
@@ -367,7 +344,7 @@
   top: 50%;
   margin-top: -2px;
   border: 4px solid transparent;
-  border-top-color: #000;
+  border-top-color: var(--w9-ink);
   border-bottom: 0;
 }
 .w9-combo-drop:disabled::after {
@@ -379,8 +356,8 @@
   right: 0;
   z-index: 5;
   overflow: auto;
-  background: #fff;
-  border: 1px solid #000;
+  background: var(--w9-field);
+  border: 1px solid var(--w9-line);
 }
 
 /* --- trackbars ----------------------------------------------------------------- */
@@ -395,38 +372,31 @@
   right: 8px;
   top: 8px;
   height: 4px;
-  box-shadow:
-    inset 1px 1px var(--w9-shadow),
-    inset -1px -1px var(--w9-hi),
-    inset 2px 2px var(--w9-dark),
-    inset -2px -2px var(--w9-light);
-  background: var(--w9-face);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
+  background: var(--w9-field);
 }
 .w9-track-tick {
   position: absolute;
   top: 21px;
   width: 1px;
   height: 4px;
-  background: #000;
+  background: var(--w9-ink);
 }
 .w9-track-thumb {
   position: absolute;
   top: 2px;
   width: 11px;
   height: 18px;
-  background: var(--w9-face);
+  background: var(--w9-hi);
   clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
-  box-shadow:
-    inset 1px 1px var(--w9-hi),
-    inset -1px -1px var(--w9-dark),
-    inset -2px -2px var(--w9-shadow);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
 }
 .w9-track:focus-visible .w9-track-channel {
-  outline: 1px dotted #000;
+  outline: 1px dotted var(--w9-hi);
   outline-offset: 3px;
 }
 .w9-track.is-disabled .w9-track-thumb {
-  background: repeating-conic-gradient(var(--w9-face) 0 25%, var(--w9-hi) 0 50%) 0 0 / 2px 2px;
+  background: var(--w9-shadow);
 }
 
 /* --- message boxes -------------------------------------------------------------- */
