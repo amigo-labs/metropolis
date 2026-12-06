@@ -66,6 +66,10 @@ function sphereMesh(scene: THREE.Scene, half: boolean): THREE.InstancedMesh {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // Both faces in one draw: additive light with no depth write sums to the
+    // same whichever face comes first, and three's back-then-front pair for a
+    // double-sided transparent material re-keys the program twice a frame.
+    forceSinglePass: true,
     toneMapped: false,
   });
   const mesh = new THREE.InstancedMesh(geometry, material, MAX_PLAYERS);

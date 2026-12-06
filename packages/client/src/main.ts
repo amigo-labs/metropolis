@@ -199,6 +199,7 @@ import { loadProps, sceneryOf, updateProps } from "./render/props";
 import { createResultsPage } from "./render/results/resultsPage";
 import { createShieldSpheres } from "./render/shieldSphere";
 import { sideName, sideOfTeam } from "./render/sides";
+import { skipEmptyDraws } from "./render/skipEmpty";
 import { buildBaseStructures, buildSpawnMarkers } from "./render/structures";
 import {
   buildDeckMeshes,
@@ -811,6 +812,7 @@ function setBloom(enabled: boolean): void {
  * the composer and post-v1 2v2 will need its own pass layout), else direct.
  */
 function renderScene(camera: THREE.Camera): void {
+  skipEmptyDraws(scene);
   if (bloomOn && post !== null && views.length <= 1) post.render(camera);
   else renderer.render(scene, camera);
 }
@@ -2288,6 +2290,7 @@ function renderMapScreen(dtSec: number): void {
   renderer.setClearColor(MAP_CLEAR, 1);
   renderer.setViewport(0, 0, innerWidth, innerHeight);
   renderer.setScissor(0, 0, innerWidth, innerHeight);
+  skipEmptyDraws(scene);
   renderer.render(scene, mapCam);
   renderer.setClearColor(savedClear, clearAlpha);
   scene.fog = fog;
