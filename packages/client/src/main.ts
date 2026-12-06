@@ -301,7 +301,7 @@ let playerLoadout: Loadout = loadoutFromParams(params);
  */
 let playerDifficulty: number = difficultyFromParams(params);
 /**
- * The "Spielregeln" extra-weapons mask for a local match (the front end's
+ * The "Game rules" extra-weapons mask for a local match (the front end's
  * Preferences, or ?extra=<mask>). Online the host's lobby agrees it.
  */
 let playerExtraWeapons: number = extraFromParams(params);
@@ -1463,9 +1463,13 @@ function refreshDebugLabel(): void {
   // No early return when nothing is active: after rebuildArena drops the
   // switcher the label must hide (empty text) instead of staying stale.
   const parts: string[] = [];
+  // A debug legend: a match played from the menu shows none of it (the HUD is
+  // the original's; Escape is the original's key and needs no caption). It
+  // appears with the fly camera, the sandbox or ?debug.
+  const debugLegend = flyMode || sandboxMode || params.has("debug");
   // Title-menu backdrop also arms the switcher (Graphics drawer live preview),
   // but the hotkey legend sits over the console footer — hide it until a match.
-  if (texSwitcher && phase !== "menu") {
+  if (debugLegend && texSwitcher && phase !== "menu") {
     parts.push(`${texSwitcher.status()}  [0]=hd [1]=original [2]=esrgan`);
   }
   if (flyMode) {
@@ -1473,7 +1477,7 @@ function refreshDebugLabel(): void {
     parts.push("pin: P = capture + problem note (Shift+P pauses sim)");
   }
   if (sandboxMode) parts.push("sandbox: F2 = spawn + weapon panel");
-  if (phase === "match" || phase === "connecting") {
+  if (debugLegend && (phase === "match" || phase === "connecting")) {
     parts.push(flyMode ? "ESC: release mouse · game menu" : "ESC: game menu");
   }
   const text = parts.join("\n");
@@ -3070,6 +3074,8 @@ function menuOptions(): Parameters<typeof runMenu>[0] {
       texSwitcher?.setVariant(variantOfPref(pref));
       refreshDebugLabel();
     },
+    // PREFERENCES' Bloom switch: the composer is built or freed at once.
+    onBloom: setBloom,
     // The controls screen saves the bindings; they apply at once.
     onControls: (table) => keyboard.setTable(table),
   };

@@ -56,6 +56,401 @@
   -webkit-font-smoothing: none;
 }
 
+/* The main group's buttons and read-outs as text (Screen.tsx), in the dialogs'
+   colours. The pointer goes through the model's hit test, so the buttons take
+   no pointer events; the model's held / over flags light them. */
+.fe-btn {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #4f7cff;
+  border-radius: 12px;
+  background: linear-gradient(#0b1a56, #050c30);
+  background-clip: padding-box;
+  box-shadow:
+    0 0 5px rgb(60 110 255 / 70%),
+    inset 0 0 4px rgb(60 110 255 / 45%);
+  color: #cfdcff;
+  font:
+    700 11px / 1 "Saira SemiCondensed",
+    "Arial Narrow",
+    Arial,
+    sans-serif;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  outline: none;
+}
+.fe-btn.is-over,
+.fe-btn:focus-visible {
+  border-color: #d4e2ff;
+  color: #fff;
+  box-shadow:
+    0 0 0 1px #d4e2ff,
+    0 0 8px 2px rgb(110 164 255 / 85%);
+}
+.fe-btn.is-held {
+  border-color: #ffd76a;
+  color: #ffd76a;
+  box-shadow: 0 0 8px 2px rgb(255 200 80 / 70%);
+}
+.fe-btn:disabled {
+  opacity: 0.45;
+}
+.fe-field {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: #cfdcff;
+  font:
+    700 12px / 1 "Saira SemiCondensed",
+    "Arial Narrow",
+    Arial,
+    sans-serif;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The HTML pickers (frontend/Panels.tsx): the arena list, the loadout columns
+   and the Sky Captain's level, in the dialogs' colours (win9x.css `.w9`).
+   Sizes are the 640 x 480 screen's pixels. */
+.fp {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0a1a55, var(--w9-face) 46px);
+  box-shadow:
+    inset 0 0 0 1px var(--w9-line),
+    0 0 10px rgb(42 99 224 / 35%);
+  font:
+    600 9px / 1.2 "Saira SemiCondensed",
+    Tahoma,
+    Arial,
+    sans-serif;
+  cursor: default;
+}
+.fp button {
+  font: inherit;
+  cursor: pointer;
+}
+.fp button:disabled {
+  cursor: default;
+}
+.fp button:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 1px;
+}
+.fp-title {
+  display: flex;
+  align-items: center;
+  height: 12px;
+  color: var(--w9-hi);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fp-waiting {
+  color: #ffd166;
+  white-space: pre;
+}
+.fp-step {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #14309a, var(--w9-raise));
+  box-shadow: inset 0 0 0 1px var(--w9-line);
+  color: var(--w9-ink);
+  font-size: 7px;
+  line-height: 15px;
+}
+.fp-step:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1c44c8, #10277e);
+  color: #fff;
+}
+.fp-step:active:not(:disabled) {
+  background: var(--w9-sel);
+}
+.fp-step:disabled {
+  background: var(--w9-face);
+  color: var(--w9-shadow);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 40%);
+}
+.fp-pick {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.fp-pick-value {
+  flex: 1 1 auto;
+  min-width: 44px;
+  height: 15px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  background: var(--w9-field);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 60%);
+  color: #fff;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fp-pick-value--num {
+  flex: 0 0 26px;
+  min-width: 26px;
+  font-size: 11px;
+}
+
+/* --- the loadout column: 320 x 156 ---------------------------------------- */
+.fp-loadout {
+  width: 320px;
+  height: 156px;
+  display: flex;
+  gap: 8px;
+}
+.fp-side {
+  flex: 0 0 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fp-portrait {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 84px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: var(--w9-field);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 60%);
+}
+.fp-weapons {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.fp-weapon {
+  height: 45px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+  border-radius: 3px;
+  background: rgb(2 7 36 / 70%);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 45%);
+}
+.fp-weapon-icon {
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+}
+.fp-weapon-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fp-weapon-head {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+.fp-slot {
+  color: var(--w9-hi);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.fp-weapon-name {
+  overflow: hidden;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+.fp-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 9px;
+}
+.fp-stat-name {
+  flex: 0 0 46px;
+  color: var(--w9-ink);
+  font-size: 7.5px;
+  white-space: nowrap;
+}
+.fp-bar {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 2px;
+  background: #0a1650;
+  overflow: hidden;
+}
+.fp-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.fp-bar-fill--rate {
+  background: linear-gradient(90deg, #1fa83a, #5dff7d);
+}
+.fp-bar-fill--damage {
+  background: linear-gradient(90deg, #b0202c, #ff5a5a);
+}
+.fp-weapon-steps {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+}
+.fp-loadout.is-locked .fp-weapon-steps,
+.fp-loadout.is-locked .fp-pick .fp-step {
+  visibility: hidden;
+}
+
+/* --- the Sky Captain's level: 320 x 156 ------------------------------------ */
+.fp-level {
+  width: 320px;
+  height: 156px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 12px;
+}
+.fp-taunt {
+  flex: 1 1 auto;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  color: #9fe7a7;
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.fp-level-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fp-label {
+  color: var(--w9-hi);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.fp-level .fp-pick {
+  flex: 0 0 auto;
+}
+.fp-pips {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 3px;
+}
+.fp-pip {
+  flex: 1 1 0;
+  height: 6px;
+  border-radius: 2px;
+  background: #0a1650;
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 40%);
+}
+.fp-pip.is-open {
+  background: var(--w9-sel);
+}
+.fp-pip.is-picked {
+  background: #fff;
+  box-shadow: 0 0 4px rgb(110 164 255 / 90%);
+}
+.fp-hint {
+  margin: 0;
+  color: var(--w9-shadow);
+  font-size: 8px;
+}
+
+/* --- the arena list: the map's 231 x 192 box -------------------------------- */
+.fp-maps {
+  width: 231px;
+  height: 192px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fp-replay {
+  margin: 0 0 0 auto;
+  padding: 0 6px;
+  height: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--w9-raise);
+  box-shadow: inset 0 0 0 1px var(--w9-line);
+  color: var(--w9-ink);
+  font-size: 7.5px;
+  letter-spacing: 0.06em;
+}
+.fp-replay:hover {
+  color: #fff;
+}
+.fp-map-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fp-map {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(2 7 36 / 70%);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 45%);
+  color: var(--w9-ink);
+  text-align: left;
+}
+.fp-map:hover:not(:disabled) {
+  background: #0c1f66;
+  color: #fff;
+}
+.fp-map.is-picked {
+  background: linear-gradient(90deg, #1d54d8, #0c1f66);
+  box-shadow:
+    inset 0 0 0 1px var(--w9-hi),
+    0 0 6px rgb(110 164 255 / 55%);
+  color: #fff;
+}
+.fp-map:disabled {
+  color: var(--w9-shadow);
+}
+.fp-map-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fp-map-state {
+  font-size: 8px;
+  white-space: nowrap;
+}
+
 .fe-loading {
   position: absolute;
   inset: 0;

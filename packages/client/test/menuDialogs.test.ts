@@ -10,7 +10,12 @@ import { AUDIO_ROWS } from "../src/menu/dialogs/AudioDialog";
 import { bindingOfKey, CONTROLS_FIELD_IDS } from "../src/menu/dialogs/ControlsDialog";
 import { INGAME_ABORT, INGAME_RESUME } from "../src/menu/dialogs/InGameDialog";
 import {
+  AUDIO_BUTTON_DLU,
+  BLOOM_DLU,
+  CONTROLS_BUTTON_DLU,
+  DISPLAY_GROUP_DLU,
   extraSwitchDlu,
+  FULLSCREEN_DLU,
   HD_TEXTURES_DLU,
   RULES_GROUP_DLU,
 } from "../src/menu/dialogs/OptionsDialog";
@@ -91,27 +96,38 @@ describe("dialog units", () => {
     }
   });
 
-  test("the HD textures addition sits in the options dialog's free row", () => {
+  const inside = (inner: readonly number[], outer: readonly number[]): boolean =>
+    inner[0] > outer[0] &&
+    inner[1] > outer[1] &&
+    inner[0] + inner[2] <= outer[0] + outer[2] &&
+    inner[1] + inner[3] <= outer[1] + outer[3];
+  const overlaps = (a: readonly number[], b: readonly number[]): boolean =>
+    a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+
+  test("Preferences: the three display switches inside their group, nothing overlapping", () => {
     const d = FE_DIALOGS.options;
-    const [x, y, , h] = HD_TEXTURES_DLU;
-    const audio = d.controls.find((c) => c.id === 1100)?.dlu as readonly number[];
     const ok = d.controls.find((c) => c.id === 1001)?.dlu as readonly number[];
-    expect(x).toBe(7);
-    expect(y).toBeGreaterThanOrEqual(audio[1] + audio[3]);
-    expect(y + h).toBeLessThanOrEqual(ok[1]);
+    const switches = [FULLSCREEN_DLU, HD_TEXTURES_DLU, BLOOM_DLU];
+    for (const r of switches) expect(inside(r, DISPLAY_GROUP_DLU)).toBe(true);
+    const all = [...switches, CONTROLS_BUTTON_DLU, AUDIO_BUTTON_DLU];
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) expect(overlaps(all[i], all[j])).toBe(false);
+      // Everything sits above the template's Ok / Cancel row and inside the dialog.
+      expect(all[i][1] + all[i][3]).toBeLessThanOrEqual(ok[1]);
+      expect(all[i][0] + all[i][2]).toBeLessThanOrEqual(d.dlu[2]);
+    }
+    expect(overlaps(CONTROLS_BUTTON_DLU, DISPLAY_GROUP_DLU)).toBe(false);
+    expect(overlaps(AUDIO_BUTTON_DLU, DISPLAY_GROUP_DLU)).toBe(false);
   });
 
-  test("the Spielregeln group sits under the template's rows, its five switches inside it", () => {
+  test("the game rules group sits between the display group and Ok, its five switches inside it", () => {
     const d = FE_DIALOGS.options;
+    const ok = d.controls.find((c) => c.id === 1001)?.dlu as readonly number[];
     const [gx, gy, gw, gh] = RULES_GROUP_DLU;
-    expect(gy).toBeGreaterThanOrEqual(d.dlu[3]);
-    const overlaps = (a: readonly number[], b: readonly number[]): boolean =>
-      a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
-    // The combo boxes' rects include their drop-down lists, which open over the dialog.
-    for (const c of d.controls.filter((c) => c.cls !== "ComboBox")) {
-      expect(overlaps(RULES_GROUP_DLU, c.dlu)).toBe(false);
-    }
-    expect(overlaps(RULES_GROUP_DLU, HD_TEXTURES_DLU)).toBe(false);
+    expect(gy).toBeGreaterThanOrEqual(DISPLAY_GROUP_DLU[1] + DISPLAY_GROUP_DLU[3]);
+    expect(gy + gh).toBeLessThanOrEqual(ok[1]);
+    expect(gx + gw).toBeLessThanOrEqual(d.dlu[2]);
+    expect(overlaps(RULES_GROUP_DLU, AUDIO_BUTTON_DLU)).toBe(false);
     for (let i = 0; i < 5; i++) {
       const [cx, cy, cw, ch] = extraSwitchDlu(i);
       expect(cx).toBeGreaterThan(gx);

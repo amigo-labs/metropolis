@@ -118,6 +118,10 @@ Map, Camera and Escape stay in the client; the sim masks them off
   The transform chord is NumPad0 + NumPad2. Ctrl and Alt are either key of the
   pair. The browser reports physical keys, so the keypad keys work with NumLock
   off too.
+- **A fourth preset, "Keyboard (WASD)"**, is Metropolis' own (owner's decision
+  2026-12-06): W / S move, A / D turn, Q / E jink, Space / Left Shift / Ctrl
+  fire, F acts, X changes target, Z jumps, M and Tab stay. Preset 0 stays the
+  default.
 - **Three presets** per player: Keyboard, Sidewinder Gamepad, Gravis Gamepad
   (the original's tables). As in the original, a gamepad plays only once its
   profile is chosen or a slot is bound to it.

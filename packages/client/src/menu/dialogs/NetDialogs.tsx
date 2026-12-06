@@ -6,9 +6,10 @@
 // The original's Connection Type lists DirectPlay's service providers; here
 // it lists Metropolis' two transports: a lobby the server brokers (WebRTC,
 // hosting.spec.md §5) and a relay room joined by its 5-character code.
-// Choosing one enables Host / Join, as choosing a provider does. Marked
+// The lobby is picked when the dialog opens, so Host / Join work without a
+// trip through the list (the original opens with no provider chosen).
 // Metropolis additions: the lobby's password and public listing, and the room
-// code's field. Split Screen Mode stays greyed (no local second player).
+// code's field. Split Screen Mode is not drawn (no local second player).
 // Lobby names are other players' text: JSX children only (docs/specs/ui.md §1).
 //
 // As the original's: Host / Join opens the session and the dialog stays up,
@@ -105,7 +106,7 @@ interface Lobby {
 
 export function HostDialog(props: NetDialogProps) {
   const L = dialogLayout(FE_DIALOGS.host);
-  const [type, setType] = useState(-1);
+  const [type, setType] = useState(LOBBY);
   const [open, setOpen] = useState(false);
   const [code] = useState(() => randomRoomCode());
   const [game, setGame] = useState("");
@@ -186,7 +187,6 @@ export function HostDialog(props: NetDialogProps) {
         maxLength={NAME_LIMIT}
         onInput={setPlayer}
       />
-      <W9Check rect={L.rect(1158)} text={L.text(1158)} checked={false} disabled />
       <W9Group rect={L.rect(1143)} text={L.text(1143)} />
       <W9Edit rect={L.rect(1140)} label={L.text(1143)} value={session.status ?? status} readOnly />
       <W9Button
@@ -197,7 +197,7 @@ export function HostDialog(props: NetDialogProps) {
       />
       <W9Button rect={L.rect(1147)} text={L.text(1147)} onClick={session.cancel} />
       {/* Metropolis: the lobby's password and listing. */}
-      <W9Group rect={L.at([7, 199, 167, 34])} text="Lobby (Metropolis)" disabled={type !== LOBBY} />
+      <W9Group rect={L.at([7, 199, 167, 34])} text="Lobby" disabled={type !== LOBBY} />
       <W9Static rect={L.at([14, 213, 36, 8])} text="Password" disabled={type !== LOBBY} />
       <W9Edit
         rect={L.at([52, 210, 70, 14])}
@@ -220,7 +220,7 @@ export function HostDialog(props: NetDialogProps) {
 
 export function JoinDialog(props: NetDialogProps) {
   const L = dialogLayout(FE_DIALOGS.join);
-  const [type, setType] = useState(-1);
+  const [type, setType] = useState(LOBBY);
   const [open, setOpen] = useState(false);
   const [lobbies, setLobbies] = useState<Lobby[]>([]);
   const [pick, setPick] = useState(-1);
@@ -335,7 +335,7 @@ export function JoinDialog(props: NetDialogProps) {
       {/* Metropolis: a password-protected lobby's password. */}
       <W9Static
         rect={L.at([14, 227, 66, 8])}
-        text="Password (Metropolis)"
+        text="Lobby password"
         disabled={!chosen?.hasPassword}
       />
       <W9Edit

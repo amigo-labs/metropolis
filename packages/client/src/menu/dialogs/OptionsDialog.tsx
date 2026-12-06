@@ -1,67 +1,54 @@
-// PREFERENCES: the original's options dialog (template 0x65,
-// options_dialog.c 0x00402030). Only what means something in a browser is
-// live: FullScreen (the Fullscreen API), Controller Configuration and Audio.
-// Display Mode, Texture Coloring, Processor Select and the 3DFX options are
-// drawn as the original draws them and greyed (fcop-fidelity.md F12). Two
-// Metropolis additions, marked as such: the HD textures option (a platform
-// exception; Classic, the original texels, stays the default) and the
-// "Spielregeln" group with the owner's five extra-weapon switches (F23; all
-// off by default, the original's Precinct Assault; in the networked lobby
-// only the host may change them). The group sits under Ok / Cancel, in rows
-// the template does not have.
+// PREFERENCES. The original's options dialog (template 0x65,
+// options_dialog.c 0x00402030) lists Display Mode, FullScreen, Texture
+// Coloring, Processor Select and the 3DFX options beside Controller
+// Configuration and Audio. In a browser only FullScreen, the controls and the
+// audio mean anything, and until 2026-12-06 Metropolis drew the rest greyed
+// (fcop-fidelity.md F12). By the owner's decision of that day the dead
+// controls are gone and the dialog is laid out for what it does: a Display
+// group (Fullscreen, HD textures, Bloom), the two sub-dialogs' buttons, and
+// the "Game rules" group with the owner's five extra-weapon switches (F23;
+// all off by default, the original's Precinct Assault; in the networked lobby
+// only the host may change them). The template still gives the dialog's size,
+// font and the Ok / Cancel row.
 //
 // As the original's: Ok writes the pending choices, Cancel and Escape leave.
 
 import { useState } from "preact/hooks";
 import type { AudioEngine } from "../../audio/engine";
 import type { Binding } from "../../input/bindings";
-import { loadTexPref, saveTexPref, type TexPref } from "../../render/texVariants";
+import {
+  loadBloomPref,
+  loadTexPref,
+  saveBloomPref,
+  saveTexPref,
+  type TexPref,
+} from "../../render/texVariants";
 import { FE_DIALOGS } from "../frontend/frontendData.generated";
 import { EXTRA_WEAPONS } from "../frontend/model";
-import {
-  dialogLayout,
-  W9Button,
-  W9Check,
-  W9Combo,
-  W9Group,
-  W9Static,
-  W9Trackbar,
-  W9Window,
-} from "../win9x/Win9x";
+import { dialogLayout, W9Button, W9Check, W9Group, W9Window } from "../win9x/Win9x";
 import { AudioDialog } from "./AudioDialog";
 import { ControlsDialog } from "./ControlsDialog";
 
 const D = FE_DIALOGS.options;
 
-/** The resolution list's eleven rows (options_dialog.c RESOLUTIONS). */
-export const DISPLAY_MODES: readonly string[] = [
-  "320x240",
-  "400x300",
-  "480x360",
-  "512x384",
-  "640x480",
-  "800x600",
-  "960x720",
-  "1024x768",
-  "1120x840",
-  "1280x960",
-  "1600x1200",
-];
-/** The processor rows (0x00486278). */
-export const PROCESSORS: readonly string[] = ["AutoDetect", "Pentium", "Pentium II"];
-
-/** Where the Metropolis addition sits: the free row under Audio, in the dialog's units. */
-export const HD_TEXTURES_DLU: readonly number[] = [7, 121, 120, 10];
-export const HD_TEXTURES_TEXT = "HD Textures (Metropolis)";
-/** The game rules: a group under the template's last row, three switches a row. */
-export const RULES_GROUP_DLU: readonly number[] = [7, 158, 262, 38];
-export const RULES_GROUP_TEXT = "Spielregeln (Metropolis)";
+/** The Display group and its three switches, in the dialog's units. */
+export const DISPLAY_GROUP_DLU: readonly number[] = [7, 7, 125, 56];
+export const DISPLAY_GROUP_TEXT = "Display";
+export const FULLSCREEN_DLU: readonly number[] = [14, 20, 112, 10];
+export const HD_TEXTURES_DLU: readonly number[] = [14, 33, 112, 10];
+export const HD_TEXTURES_TEXT = "HD textures";
+export const BLOOM_DLU: readonly number[] = [14, 46, 112, 10];
+export const BLOOM_TEXT = "Bloom (glow on weapon effects)";
+/** Controller Configuration and Audio, beside the group. */
+export const CONTROLS_BUTTON_DLU: readonly number[] = [146, 12, 123, 14];
+export const AUDIO_BUTTON_DLU: readonly number[] = [146, 32, 123, 14];
+/** The game rules: a group over Ok / Cancel, three switches a row. */
+export const RULES_GROUP_DLU: readonly number[] = [7, 70, 262, 40];
+export const RULES_GROUP_TEXT = "Game rules: extra weapons";
 /** Where switch `i` (EXTRA_WEAPONS order) sits, in the dialog's units. */
 export function extraSwitchDlu(i: number): readonly number[] {
-  return [14 + (i % 3) * 86, 170 + Math.floor(i / 3) * 13, 80, 10];
+  return [14 + (i % 3) * 86, 83 + Math.floor(i / 3) * 13, 80, 10];
 }
-/** The dialog's height in units with the group under it. */
-export const RULES_EXTRA_DLU = 40;
 
 export interface GameRules {
   /** The extra-weapons mask (EXTRA_*). */
@@ -72,6 +59,8 @@ export function OptionsDialog(props: {
   audio: AudioEngine;
   onClose(): void;
   onTexPref(pref: TexPref): void;
+  /** Ok with a changed Bloom switch (persisted already). */
+  onBloom?(enabled: boolean): void;
   onControls?(tables: Binding[][]): void;
   /** The game rules as they stand; absent hides the group. */
   rules?: GameRules;
@@ -84,6 +73,7 @@ export function OptionsDialog(props: {
   const [extra, setExtra] = useState<number>(() => props.rules?.extraWeapons ?? 0);
   const [full, setFull] = useState<boolean>(() => !!document.fullscreenElement);
   const [hd, setHd] = useState<boolean>(() => loadTexPref() === "hd");
+  const [bloom, setBloom] = useState<boolean>(loadBloomPref);
   const [sub, setSub] = useState<"controls" | "audio" | null>(null);
 
   const ok = (): void => {
@@ -99,6 +89,10 @@ export function OptionsDialog(props: {
       saveTexPref(pref);
       props.onTexPref(pref);
     }
+    if (bloom !== loadBloomPref()) {
+      saveBloomPref(bloom);
+      props.onBloom?.(bloom);
+    }
     if (props.rules && !props.rulesLocked && extra !== props.rules.extraWeapons) {
       props.onRules?.({ extraWeapons: extra });
     }
@@ -110,54 +104,33 @@ export function OptionsDialog(props: {
       <W9Window
         layout={L}
         label="Preferences"
-        extraHeight={props.rules ? L.at([0, 0, 0, RULES_EXTRA_DLU]).height : 0}
         onKeyDown={(e) => {
           if (e.key === "Escape") props.onClose();
         }}
       >
-        <W9Static rect={L.rect(1155)} text={L.text(1155)} />
-        <W9Combo
-          rect={L.rect(1021)}
-          items={DISPLAY_MODES}
-          selected={4}
-          open={false}
-          disabled
-          label={L.text(1155)}
-          lineHeight={13}
+        <W9Group rect={L.at(DISPLAY_GROUP_DLU)} text={DISPLAY_GROUP_TEXT} />
+        <W9Check
+          rect={L.at(FULLSCREEN_DLU)}
+          text={L.text(1012)}
+          checked={full}
+          onChange={setFull}
         />
-        <W9Static rect={L.rect(1110)} text={L.text(1110)} />
-        <W9Check rect={L.rect(1012)} text={L.text(1012)} checked={full} onChange={setFull} />
-        <W9Check rect={L.rect(1014)} text={L.text(1014)} checked disabled />
-        <W9Static rect={L.rect(1111)} text={L.text(1111)} />
-        <W9Combo
-          rect={L.rect(1023)}
-          items={PROCESSORS}
-          selected={0}
-          open={false}
-          disabled
-          label={L.text(1111)}
-          lineHeight={13}
-        />
-        <W9Group rect={L.rect(1125)} text={L.text(1125)} disabled />
-        <W9Check rect={L.rect(1013)} text={L.text(1013)} checked disabled />
-        <W9Static rect={L.rect(1112)} text={L.text(1112)} disabled />
-        <W9Trackbar
-          rect={L.rect(1118)}
-          min={0}
-          max={100}
-          value={50}
-          disabled
-          label={L.text(1112)}
-        />
-        <W9Static rect={L.rect(1127)} text={L.text(1127)} disabled />
-        <W9Static rect={L.rect(1128)} text={L.text(1128)} disabled />
-        <W9Button rect={L.rect(1099)} text={L.text(1099)} onClick={() => setSub("controls")} />
-        <W9Button rect={L.rect(1100)} text={L.text(1100)} onClick={() => setSub("audio")} />
         <W9Check
           rect={L.at(HD_TEXTURES_DLU)}
           text={HD_TEXTURES_TEXT}
           checked={hd}
           onChange={setHd}
+        />
+        <W9Check rect={L.at(BLOOM_DLU)} text={BLOOM_TEXT} checked={bloom} onChange={setBloom} />
+        <W9Button
+          rect={L.at(CONTROLS_BUTTON_DLU)}
+          text={L.text(1099)}
+          onClick={() => setSub("controls")}
+        />
+        <W9Button
+          rect={L.at(AUDIO_BUTTON_DLU)}
+          text={L.text(1100)}
+          onClick={() => setSub("audio")}
         />
         {props.rules ? (
           <>

@@ -84,7 +84,7 @@ export interface FeConfig {
   /** 0x00511e24: Bug Hunt shown (every other map finished). */
   bugHunt: boolean;
   /**
-   * Metropolis' "Spielregeln" (the owner's decision, not the original's): a
+   * Metropolis' "Game rules" (the owner's decision, not the original's): a
    * mask of the five extra weapons the loadout columns offer (EXTRA_*). 0 by
    * default, the original's Precinct Assault. A preference: NEW GAME keeps it.
    */
@@ -145,7 +145,7 @@ export function normalizeConfig(raw: unknown): FeConfig {
 // --- the loadout --------------------------------------------------------------
 
 /**
- * The owner's "Spielregeln": one switch an extra weapon, the bits of
+ * The owner's "Game rules": one switch an extra weapon, the bits of
  * MatchConfig.extraWeapons / SimOptions.extraWeapons. They are the five
  * entries the original's Precinct Assault never offers: each slot's fifth,
  * which only a Crime War script's option byte (0x00511e04..06) opens, and the
@@ -652,6 +652,33 @@ export function pointerButton(
 /** The pointer left the screen: nothing is over a panel any more. */
 export function pointerLeave(screen: FeScreen): FeResult {
   return pointerMove(screen, -1, -1);
+}
+
+/**
+ * A panel fired without the pointer: the keyboard's Enter on a focused button
+ * and the HTML panels' own controls (Panels.tsx). Not the original's -- its
+ * front end takes the mouse alone -- but every press runs the same callback
+ * with the same gates: a hidden or disabled panel refuses, a joiner's map
+ * press plays sound 3, and a ready side takes its ready back first.
+ */
+export function activate(screen: FeScreen, role: GroupRole, index: number): FeResult {
+  const out = emptyResult();
+  const group = groupOf(screen, role);
+  const panel = group.panels[index];
+  if (!panel) return out;
+  if (panelFlags(screen, group, index) & (FLAG_HIDDEN | FLAG_DISABLED)) return out;
+  if (screen.net && screen.ready[netSlotOf(screen.net)]) {
+    screen.ready[netSlotOf(screen.net)] = false;
+    out.actions.push("unready");
+    out.redraw = true;
+  }
+  if (panel.callback === "frontend_panel_radio" && radioRefused(screen)) {
+    out.sounds.push(SND_REFUSED);
+    return out;
+  }
+  out.sounds.push(SND_CLICK);
+  runCallback(screen, panel, out);
+  return out;
 }
 
 // --- the callbacks -------------------------------------------------------------------

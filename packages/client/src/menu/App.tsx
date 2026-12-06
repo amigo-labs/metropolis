@@ -7,6 +7,7 @@
 // (the PWA) and, on localhost only, the Fly and Sandbox debug modes.
 
 import type { ComponentChildren } from "preact";
+import type { Activate } from "./frontend/Panels";
 import { FrontScreen, LoadingScreen } from "./frontend/Screen";
 import { stageStyle } from "./frontend/stage";
 import type { MenuState } from "./state";
@@ -20,6 +21,8 @@ export interface AppProps {
   onDebug?(mode: "fly" | "sandbox"): void;
   /** The dialogs over the screen (stateful; index.ts renders them). */
   overlay?: ComponentChildren;
+  /** A panel fired by the keyboard or by an HTML picker (model.ts `activate`). */
+  onActivate?: Activate;
 }
 
 export function App(props: AppProps) {
@@ -30,7 +33,7 @@ export function App(props: AppProps) {
         {state.loading ? (
           <LoadingScreen file={state.loading.file} fill={state.loading.fill} />
         ) : (
-          <FrontScreen screen={state.screen} />
+          <FrontScreen screen={state.screen} onActivate={props.onActivate} />
         )}
         {props.overlay}
       </div>

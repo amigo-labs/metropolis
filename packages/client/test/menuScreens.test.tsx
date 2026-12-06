@@ -38,63 +38,82 @@ function pictures(html: string): string[] {
 }
 
 describe("the main screen", () => {
-  test("draws the PA one-player set's four groups in order, backdrops first", () => {
-    const pics = pictures(renderApp(baseState()));
+  test("draws the dossier frame; the pickers are HTML panels, not their bitmaps", () => {
+    const html = renderApp(baseState());
+    const pics = pictures(html);
     expect(pics[0]).toBe("bmp064.png"); // the dossier frame
-    expect(pics).toContain("bmp065.png"); // the left column
-    expect(pics).toContain("bmp067.png"); // SKY CAPTAIN / LEVEL
-    expect(pics.indexOf("bmp071.png")).toBeGreaterThan(pics.indexOf("bmp067.png")); // the map last
-    expect(pics).not.toContain("bmp066.png"); // no right player column in 1P
-  });
-
-  test("the left column of eight buttons, the plates, START; BRIEFING is not drawn", () => {
-    const pics = pictures(renderApp(baseState()));
-    for (const f of [
-      "bmp081.png", // NEW GAME
-      "bmp062.png", // LOAD GAME
-      "bmp134.png", // SAVE GAME
-      "bmp042.png", // HOST GAME
-      "bmp049.png", // JOIN GAME
-      "bmp091.png", // PREFERENCES
-      "bmp034.png", // HELP
-      "bmp097.png", // QUIT
-      "bmp085.png", // PRECINCT ASSAULT
-      "bmp000.png", // 1 PLAYER
-      "bmp129.png", // START
-    ]) {
-      expect(pics).toContain(f);
+    // The loadout column, the Sky Captain's level and the map of Los Angeles
+    // are drawn as HTML (Panels.tsx), so their backdrops are gone.
+    for (const f of ["bmp065.png", "bmp067.png", "bmp071.png", "bmp066.png"]) {
+      expect(pics).not.toContain(f);
     }
-    expect(pics).not.toContain("bmp006.png"); // BRIEFING, disabled in PA
+    expect(html).toContain('data-fe="column_left"');
+    expect(html).toContain('data-fe="sky_captain"');
+    expect(html).toContain('data-fe="radio_pa"');
+    expect(html).not.toContain('data-fe="column_right"'); // no second column in 1P
   });
 
-  test("the picked map lit, its title plate; Bug Hunt and COMPLETED hidden on a new game", () => {
-    const pics = pictures(renderApp(baseState()));
-    expect(pics).toContain("bmp138.png"); // Urban Jungle lit
-    expect(pics).toContain("bmp137.png"); // its title plate
-    expect(pics).not.toContain("bmp089.png"); // Proving Ground unlit
-    expect(pics).not.toContain("bmp009.png"); // Bug Hunt
-    expect(pics).not.toContain("bmp017.png"); // COMPLETED
+  test("the left column of eight buttons, the read-outs, START; BRIEFING is not drawn", () => {
+    const html = renderApp(baseState());
+    for (const name of [
+      "NEW GAME",
+      "LOAD GAME",
+      "SAVE GAME",
+      "HOST GAME",
+      "JOIN GAME",
+      "PREFERENCES",
+      "HELP",
+      "QUIT",
+      "PRECINCT ASSAULT",
+      "1 PLAYER",
+      "START",
+    ]) {
+      expect(html).toContain(`>${name}<`);
+    }
+    expect(html).not.toContain(">BRIEFING<"); // disabled in PA
+    // No button bitmap is left on the screen (owner's decision 2026-12-06).
+    expect(pictures(html)).not.toContain("bmp081.png");
+  });
+
+  test("the arena list: the pick pressed, Bug Hunt locked, nothing completed on a new game", () => {
+    const html = renderApp(baseState());
+    for (const name of ["Proving Ground", "Urban Jungle", "Hollywood Keys", "Venice Beach"]) {
+      expect(html).toContain(`>${name}<`);
+    }
+    expect(html).toContain(">La Cantina<");
+    // Urban Jungle (row 1) is the pick; exactly one row is pressed.
+    expect(html).toMatch(/class="fp-map is-picked"[^>]*data-fe="radio_pa:1"/);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).not.toContain(">Bug Hunt<");
+    expect(html).toContain(">Locked<");
+    expect(html).not.toContain(">Completed<");
+    expect(html).not.toContain("fp-replay");
   });
 
   test("the loadout column, NORMAL, the red walker, level 1 and its taunt", () => {
-    const pics = pictures(renderApp(baseState()));
+    const html = renderApp(baseState());
+    const pics = pictures(html);
     expect(pics).toContain("bmp073.png"); // Powered Mini-Gun icon
-    expect(pics).toContain("bmp074.png"); // its panel
-    expect(pics).toContain("bmp039.png"); // Hell Fire 2000
-    expect(pics).toContain("bmp078.png"); // Mortar Launcher
-    expect(pics).toContain("bmp083.png"); // NORMAL
     expect(pics).toContain("bmp148.png"); // the red walker
-    expect(pics).toContain("bmp102.png"); // level 1
-    expect(pics).toContain("bmp112.png"); // "Come out, come out wherever you are..."
-    expect(pics).not.toContain("bmp143.png"); // WAITING is locked offline
+    for (const name of ["Powered Mini-Gun", "Hell Fire 2000", "Mortar Launcher"]) {
+      expect(html).toContain(`>${name}<`);
+    }
+    expect(html).toContain('data-fe="column_left:difficulty">Normal<');
+    expect(html).toContain('data-fe="sky_captain:level">1<');
+    expect(html).toContain("Come out, come out wherever you are...");
+    expect(html).not.toContain("Waiting"); // WAITING is locked offline
+    // Level 1 on a new game: neither chevron has anywhere to go.
+    expect(html).toMatch(/aria-label="Lower level"[^>]*disabled/);
+    expect(html).toMatch(/aria-label="Higher level"[^>]*disabled/);
   });
 
-  test("a finished map shows COMPLETED and the film strip", () => {
+  test("a finished map reads Completed and offers its movie", () => {
     const c = newGameConfig();
     c.paLevel[1] = 10;
-    const pics = pictures(renderApp(baseState({ screen: createScreen(c) })));
-    expect(pics).toContain("bmp017.png");
-    expect(pics).toContain("bmp079.png");
+    const html = renderApp(baseState({ screen: createScreen(c) }));
+    expect(html).toContain(">Completed<");
+    expect(html).toContain("fp-replay");
+    expect(html).toContain("Arena completed: every level is open.");
   });
 
   test("the networked set: CANCEL, both columns, the Connected To caption", () => {
@@ -102,15 +121,16 @@ describe("the main screen", () => {
     enterSet(s, "net_pa", { hosting: true, peer: "Room ABCDE", extraWeapons: 0 });
     const html = renderApp(baseState({ screen: s }));
     const pics = pictures(html);
-    expect(pics).toContain("bmp173.png"); // CANCEL
-    expect(pics).toContain("bmp066.png"); // the right player column
+    expect(html).toContain(">CANCEL<");
+    expect(html).toContain('data-fe="column_right"'); // the right player column
     expect(pics).toContain("bmp147.png"); // the blue walker
-    expect(pics).not.toContain("bmp081.png"); // no NEW GAME
+    expect(html).not.toContain(">NEW GAME<");
+    expect(html).not.toContain('data-fe="sky_captain"'); // no Sky Captain online
     expect(html).toContain("Connected To:");
     expect(html).toContain("  Room ABCDE");
   });
 
-  test("the networked lobby: the peer's picks in its column, WAITING over a ready player", () => {
+  test("the networked lobby: the peer's picks in its column, Waiting over a ready player", () => {
     const s = createScreen(newGameConfig());
     enterSet(s, "net_pa", {
       hosting: true,
@@ -120,14 +140,33 @@ describe("the main screen", () => {
     });
     const idle = renderApp(baseState({ screen: s }));
     expect(idle).toContain("  Jurgen");
-    expect(pictures(idle)).not.toContain("bmp143.png");
-    // The peer's gun entry 3 at its column's first menu.
+    expect(idle).not.toContain("Waiting");
+    // The peer's gun entry 3 at its column's first slot, its difficulty HARD.
     const peerGun = FE_GROUPS.column_right.menus[0].entries[3].file;
     expect(idle).toContain(`src="/ui/frontend/${peerGun}"`);
+    expect(idle).toContain('data-fe="column_right:difficulty">Hard<');
     s.ready[1] = true;
-    expect(pictures(renderApp(baseState({ screen: s })))).toContain("bmp143.png");
-    // The peer's arrows are drawn, as retail draws a hidden panel.
-    expect(idle).toContain('data-fe="column_right:0"');
+    expect(renderApp(baseState({ screen: s }))).toContain("Waiting");
+    // The peer's column is read-only: its panel is locked, this side's is not.
+    expect(idle).toMatch(/class="w9 fp fp-loadout is-locked"[^>]*data-fe="column_right"/);
+    expect(idle).toMatch(/class="w9 fp fp-loadout"[^>]*data-fe="column_left"/);
+  });
+
+  test("a joiner reads that the host picks the arena", () => {
+    const s = createScreen(newGameConfig());
+    enterSet(s, "net_pa", { hosting: false, peer: "x", extraWeapons: 0 });
+    expect(renderApp(baseState({ screen: s }))).toContain("The host picks");
+  });
+
+  test("every button of the main group is a real button with its caption as text", () => {
+    const html = renderApp(baseState());
+    for (const name of ["NEW GAME", "HOST GAME", "PREFERENCES", "HELP", "QUIT", "START"]) {
+      expect(html).toMatch(new RegExp(`<button[^>]*class="fe-btn"[^>]*>${name}</button>`));
+    }
+    expect(html).not.toContain(">BRIEFING<"); // disabled in PA: not drawn
+    // The two read-outs are text as well, not bitmaps.
+    expect(html).toMatch(/class="fe-field"[^>]*>PRECINCT ASSAULT</);
+    expect(html).toMatch(/class="fe-field"[^>]*>1 PLAYER</);
   });
 
   test("the stage is scaled and the bitmaps pixelated", () => {
