@@ -79,6 +79,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Accessor, Document, type Node, NodeIO, type Primitive } from "@gltf-transform/core";
+import { faceMatcher, readCobjFaces } from "./fcopFaces";
 import { requireReRepo } from "./reRepo";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
@@ -199,72 +200,15 @@ interface FaceSet {
   readonly verts: readonly (readonly [number, number, number])[];
 }
 
-/** obj_mesh.py's arms: 3 a triangle (1 and 2 its unused variants), 4 a quad. */
-const PRIM_QUAD = 4;
-const TRI_ARMS = [1, 2, 3];
 /**
- * The corners of the triangles obj_mesh.build_mesh emits for a primitive, in
- * order: QUAD_SPLIT ((0, 1, 3), (2, 3, 1)) and a triangle's (0, 1, 2), each
- * reversed by FLIP_WINDING.
- */
-const QUAD_TRIS = [3, 1, 0, 1, 3, 2] as const;
-const TRI_TRIS = [2, 1, 0] as const;
-
-/**
- * Per vertex of `part`, the 3DQL index of the face its triangle came from: the
- * glb's triangles paired back to `set`'s primitives by their corners' positions
- * (`_to_world`: int16 / 512, x negated). A quad's two halves are emitted one
- * after the other, so a quad is two consecutive triangles matching its six
- * corners; a triangle its three. Each primitive is taken once, the first
- * unused one that matches; every triangle must find one and every face must be
+ * Per vertex of `part`, the 3DQL index of the face its triangle came from
+ * (fcopFaces.ts): every triangle must find a primitive and every face must be
  * found, else the build stops.
  */
 function faceMap(part: Part, set: FaceSet, file: string): Float32Array {
-  const P = (v: number): string => {
-    const r = set.verts[v];
-    if (!r) throw new Error(`${file}: faces.json has no vertex ${v}`);
-    return `${Math.fround(-r[0] / 512)},${Math.fround(r[1] / 512)},${Math.fround(r[2] / 512)}`;
-  };
-  const key = (corners: string[]): string => corners.join(";");
-  // Each face's corner sequence, keyed; the 3DQL indices that have it, in order.
-  const byKey = new Map<string, number[]>();
-  let faces = 0;
-  set.prims.forEach(([arm, ...v], i) => {
-    const order = arm === PRIM_QUAD ? QUAD_TRIS : TRI_ARMS.includes(arm) ? TRI_TRIS : null;
-    if (!order) return;
-    faces++;
-    const k = key(order.map((c) => P(v[c])));
-    const list = byKey.get(k);
-    if (list) list.push(i);
-    else byKey.set(k, [i]);
-  });
-  const at = (vertex: number): string => {
-    const o = vertex * 3;
-    return `${part.position[o]},${part.position[o + 1]},${part.position[o + 2]}`;
-  };
-  const out = new Float32Array(part.count);
-  const tris = part.count / 3;
-  let found = 0;
-  for (let t = 0; t < tris;) {
-    let span = 0;
-    let face = -1;
-    for (const n of [2, 1]) {
-      if (t + n > tris) continue;
-      const corners: string[] = [];
-      for (let c = 0; c < n * 3; c++) corners.push(at(t * 3 + c));
-      const list = byKey.get(key(corners));
-      if (list && list.length > 0) {
-        face = list.shift() as number;
-        span = n;
-        break;
-      }
-    }
-    if (span === 0) throw new Error(`${file}: triangle ${t} is no face of faces.json`);
-    out.fill(face, t * 3, (t + span) * 3);
-    found++;
-    t += span;
-  }
-  if (found !== faces) throw new Error(`${file}: ${found} faces in the glb, ${faces} in its 3DQL`);
+  const matcher = faceMatcher(set, file);
+  const out = Float32Array.from(matcher.match(part.position, part.count));
+  matcher.finish();
   if (set.prims.length > FACE_STRIDE) throw new Error(`${file}: ${set.prims.length} primitives`);
   return out;
 }
@@ -1037,49 +981,6 @@ function readChannels(
   throw new Error("no 3DHS chunk");
 }
 
-/** A Cobj's 3DQL primitives and the 4DVL of its lowest frame id (obj_mesh.parse_3dql, parse_vec_frame). */
-function readFaces(blob: Uint8Array): Pick<FaceSet, "prims" | "verts"> {
-  const view = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);
-  let prims: [number, number, number, number, number][] | null = null;
-  let verts: [number, number, number][] | null = null;
-  let frame = Number.POSITIVE_INFINITY;
-  let pos = 0;
-  while (pos + 8 <= blob.length) {
-    const tag = tagAt(blob, pos).split("").reverse().join("");
-    const size = view.getUint32(pos + 4, true);
-    if (size < 8 || pos + size > blob.length) break;
-    const off = pos + 8;
-    if (tag === "3DQL") {
-      const count = view.getUint32(off + 4, true);
-      if (8 + count * 12 !== size - 8)
-        throw new Error(`3DQL: ${count} records in ${size - 8} bytes`);
-      prims = [];
-      for (let i = 0; i < count; i++) {
-        const q = off + 8 + i * 12;
-        prims.push([blob[q + 1] & 7, blob[q + 4], blob[q + 5], blob[q + 6], blob[q + 7]]);
-      }
-    } else if (tag === "4DVL") {
-      const id = view.getUint32(off, true);
-      if (id < frame) {
-        frame = id;
-        const count = view.getUint32(off + 4, true);
-        verts = [];
-        for (let i = 0; i < count; i++) {
-          const v = off + 8 + i * 8;
-          verts.push([
-            view.getInt16(v, true),
-            view.getInt16(v + 2, true),
-            view.getInt16(v + 4, true),
-          ]);
-        }
-      }
-    }
-    pos += size;
-  }
-  if (!prims || !verts) throw new Error("no 3DQL or no 4DVL chunk");
-  return { prims, verts };
-}
-
 function importRaws(reRepo: string): void {
   const x1 = join(reRepo, "extracted", "x1");
   mkdirSync(X1_RAW_DIR, { recursive: true });
@@ -1188,7 +1089,7 @@ function writeFaces(
     const blob = containerResource(container, "Cobj", cobj);
     const sha = createHash("sha256").update(blob).digest("hex");
     if (sha !== part.sha256) throw new Error(`Mp Cobj ${cobj} is not the manifest's ${role}`);
-    const { prims, verts } = readFaces(blob);
+    const { prims, verts } = readCobjFaces(blob);
     const list = (rows: readonly (readonly number[])[]) =>
       rows.map((r) => `[${r.join(", ")}]`).join(", ");
     lines.push(

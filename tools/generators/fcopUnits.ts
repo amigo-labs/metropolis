@@ -6,6 +6,8 @@
 //   <RE>/extracted/objects/<Mission>/obj_NNN.glb
 //     -> tools/generators/units/raw/fcop-units/<Mission>/obj_NNN.glb   (unchanged)
 //     -> packages/client/src/render/arenaUnits.generated.ts
+//   <RE>/fixtures/missions/<Mission>, each model's Cobj (its 3DQL and 4DVL)
+//     -> tools/generators/units/raw/fcop-units/faces.json   (the triangles' primitives)
 //
 // A Cobj id is a resource id of its own container: Hk's tank is 30 like Mp's
 // but another model (texture page 6), Joke's is 31, Conft's Flying Fortress is
@@ -60,11 +62,15 @@ import {
 import { join } from "node:path";
 import { NodeIO, type Texture } from "@gltf-transform/core";
 import { FCOP_ARENAS, type FcopArena, logicFile } from "./fcopArenas";
+import { containerIndex, containerResource } from "./fcopCoarse";
+import { glbFaceMap } from "./fcopFaces";
 import { decodePng } from "./png";
 import { requireReRepo } from "./reRepo";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 const RAW_DIR = join(import.meta.dir, "units", "raw");
+/** Each model's triangles by their 3DQL primitive (fcopFaces.ts), beside the raws. */
+const FACES_JSON = join(RAW_DIR, "fcop-units", "faces.json");
 const OUT_TS = join(REPO_ROOT, "packages", "client", "src", "render", "arenaUnits.generated.ts");
 /** enrichArena.ts LOGIC_OFFSET_X / _Z: the actor frame's shift onto the sim grid. */
 const LOGIC_OFFSET_X = 16;
@@ -881,6 +887,43 @@ async function main(): Promise<void> {
       console.log(`${to} is not ${from}`);
       stale++;
     }
+  }
+  // faces.json: each model's triangles paired back to its Cobj's primitives,
+  // which the faces shatter flies whole (fcopFaces.ts; gen:units writes them
+  // into the models as `_FCOP_FACE`).
+  const containers = new Map<
+    string,
+    { bytes: Uint8Array; index: ReturnType<typeof containerIndex> }
+  >();
+  const faceLines = files.map((f) => {
+    let c = containers.get(f.mission);
+    if (!c) {
+      const bytes = new Uint8Array(readFileSync(join(reRepo, "fixtures", "missions", f.mission)));
+      c = { bytes, index: containerIndex(bytes) };
+      containers.set(f.mission, c);
+    }
+    const at = c.index.get(`jboC:${f.cobj}`);
+    if (!at) throw new Error(`${f.mission}: no Cobj ${f.cobj}`);
+    const glb = new Uint8Array(
+      readFileSync(join(reRepo, "extracted", "objects", f.mission, `${cobjName(f.cobj)}.glb`)),
+    );
+    const map = glbFaceMap(glb, containerResource(c.bytes, at), f.raw);
+    const prims = map.map((m) => (m ? `[${m.join(", ")}]` : "null")).join(", ");
+    return `    ${JSON.stringify(f.raw)}: [${prims}]`;
+  });
+  const facesText = [
+    "{",
+    `  "source": ${JSON.stringify("fixtures/missions/<Mission>, each model's Cobj: per primitive of its glb (null the facers' stand-in), per triangle, the index of the 3DQL primitive it was split from; a quad is two triangles with one index (tools/generators/fcopFaces.ts)")},`,
+    '  "files": {',
+    faceLines.join(",\n"),
+    "  }",
+    "}",
+    "",
+  ].join("\n");
+  if (!check) writeFileSync(FACES_JSON, facesText);
+  else if (!existsSync(FACES_JSON) || readFileSync(FACES_JSON, "utf8") !== facesText) {
+    console.log(`${FACES_JSON} is stale`);
+    stale++;
   }
   // The weapons' models: Mp's exports under the names manifest.ts gives them.
   let weapons = 0;

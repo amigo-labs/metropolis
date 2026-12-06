@@ -92,8 +92,8 @@ not answered yet.
      1:8, chained from 1:9 on the X1's partner, so it is the cockpit that
      breaks, not the legs.
    - ~~Moved to B (RE export first), a quad flying as one face~~ **Done for the
-     skeleton shatter** (13a, "Test the skeleton shatter's quads whole"); the
-     faces shatter's units carry no face map yet.
+     skeleton shatter** (13a, "Test the skeleton shatter's quads whole") and
+     **for the faces shatter** ("Fly a unit's quad as one face in the shatter").
    - **No change needed, type 7's range kill:** it raises nothing, and
      Metropolis' arced rounds land before their lifetime, so nothing differs on
      screen.
@@ -188,8 +188,11 @@ not answered yet.
         (`_X1FACE`), and a quad is tested whole as the original does
         (0x00429e54..0x00429ed9).
       - No cockpit face changes: all 43 quads lie in one bone each.
-      - **Still open, the faces shatter:** the units' glbs carry no face map.
-        That needs a face index in every RE object glb.
+      - **Done, the faces shatter** ("Fly a unit's quad as one face in the
+        shatter"): no RE export was needed. gen:paunits reads each unit's Cobj
+        out of its mission container and pairs the glb's triangles back to the
+        3DQL (`fcop-units/faces.json`), as gen:x1 does for the X1; gen:units
+        writes `_FCOP_FACE` into the models.
     - ~~the coarse height field per map (item 10), for the K-9 Drone's
       ground~~ **done** from the containers themselves (gen:coarse,
       SIM_VERSION 97).
@@ -235,7 +238,8 @@ not answered yet.
 20. ~~**Type 88 `word_14`**~~ **Answered** (RE M3-EH, M3-OP).
     - It is the strands' drift rate, read by the link's tick at 0x0043d61d.
     - The docs and the export were stale and are corrected.
-    - Metropolis' strands do not drift yet (E5).
+    - **Done** ("Drift the type-88 strands back across their chord"): Metropolis'
+      strands drift at the record's rate (E5).
 21. ~~**Gun slot code order.**~~ **Done** (RE M3-OQ; "Send the loadout as the
     original's codes", protocol 5).
     - **Cause:** there was no disagreement in the game. The RE export wrote

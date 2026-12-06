@@ -41,6 +41,7 @@
 // `--check` builds every model in memory and exits 1 if any differs from the
 // committed file (by its pixels for the atlas, by its bytes for the rest).
 
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
@@ -649,6 +650,49 @@ function createFaceMaterial(document: Document, k: FaceKey, atlas: Texture | nul
   return material;
 }
 
+/** The face attribute a unit's vertices carry: render/fx/shatter.ts flies a face whole by it. */
+const FACE_ATTRIBUTE = "_FCOP_FACE";
+/** gen:paunits' map: per raw, per primitive, per triangle, its 3DQL primitive. */
+const FACES_JSON = join(RAW_DIR, "fcop-units", "faces.json");
+let faceMaps: Readonly<Record<string, readonly (readonly number[] | null)[]>> | null = null;
+
+/**
+ * Writes each vertex's face (`_FCOP_FACE`, the index of the 3DQL primitive its
+ * triangle was split from) into a raw that faces.json covers, before anything
+ * touches the vertices: the attribute then rides every edit below, as
+ * `_FCOP_LIGHT` does. A quad's two triangles share one index.
+ */
+function writeFaces(document: Document, raw: string): void {
+  if (!faceMaps) {
+    faceMaps = existsSync(FACES_JSON)
+      ? (JSON.parse(readFileSync(FACES_JSON, "utf8")) as { files: typeof faceMaps & object }).files
+      : {};
+  }
+  const map = faceMaps[raw];
+  if (!map) return;
+  const root = document.getRoot();
+  const prims = root.listMeshes().flatMap((m) => m.listPrimitives());
+  if (prims.length !== map.length)
+    throw new Error(`${raw}: ${prims.length} primitives, faces.json has ${map.length}`);
+  prims.forEach((prim, i) => {
+    const faces = map[i];
+    if (!faces) return;
+    const count = prim.getAttribute("POSITION")?.getCount() ?? 0;
+    if (prim.getIndices() || count !== faces.length * 3)
+      throw new Error(`${raw}: primitive ${i} is not faces.json's ${faces.length} triangles`);
+    const array = new Uint16Array(count);
+    for (let v = 0; v < count; v++) array[v] = faces[Math.floor(v / 3)];
+    prim.setAttribute(
+      FACE_ATTRIBUTE,
+      document
+        .createAccessor(FACE_ATTRIBUTE)
+        .setType("SCALAR")
+        .setArray(array)
+        .setBuffer(root.listBuffers()[0]),
+    );
+  });
+}
+
 /** Disposes the RE's white stand-ins for the facers (`extras.fcop.standin`). */
 function dropStandins(document: Document): void {
   for (const mesh of document.getRoot().listMeshes()) {
@@ -1018,6 +1062,7 @@ async function processModel(spec: ModelPass): Promise<Report | null> {
   }
   const document = await io.read(rawPath);
   const root = document.getRoot();
+  writeFaces(document, spec.raw);
   // Before anything is pruned: a page only a facer samples is referenced from
   // the extras alone.
   const facerSource = readFacers(document, spec.label ?? spec.key);

@@ -54,7 +54,7 @@ import { Flashes } from "./fx/flashes";
 import { Nodes } from "./fx/nodes";
 import { PARTICLE_ATLAS_URL, Particles } from "./fx/particles";
 import { Ribbons } from "./fx/ribbons";
-import { FACE_REFS, Shatter, type ShatterSource } from "./fx/shatter";
+import { FACE_REFS, SHATTER_KINDS, Shatter, type ShatterSource } from "./fx/shatter";
 import { Shells } from "./fx/shells";
 import type { ShatterSkeletonSource } from "./fx/skeletonShatter";
 
@@ -146,7 +146,7 @@ const pose = new Float32Array(5);
  * The Riot Shield's strike (EV_SHIELD_ARC): `sustain_sphere_tick`'s link from a
  * charged arc's point on the sphere to the body (0x0044c8d1..0x0044c91f) — 32
  * segments, one strand, (0x7f, 0x7f, 0xff), fade 0x2aa, amplitude 0x4000,
- * both ends 0x18 wide.
+ * drift -0x3000, both ends 0x18 wide.
  */
 const SHIELD_LINK: Fx88 = {
   type: 88,
@@ -166,13 +166,15 @@ const SHIELD_LINK: Fx88 = {
   rgb: [0x7f, 0x7f, 0xff],
   fadeTicks: 0x2aa,
   amplitude: 0x4000,
+  drift: -0x3000,
   endHalfWidth: 0x18,
   linkFlags: 1,
 };
 /**
  * An arc's own step (EV_SHIELD_ARC_STEP): `sustain_sphere_arc_step`'s link from
  * its old point on the sphere to its new one (0x0044cd3e) — 8 segments, one
- * strand, (0x30, 0x30, 0x40), fade 0x200, amplitude 0x3000, both ends 0x10.
+ * strand, (0x30, 0x30, 0x40), fade 0x200, amplitude 0x3000, no drift, both
+ * ends 0x10.
  */
 const SHIELD_ARC_LINK: Fx88 = {
   ...SHIELD_LINK,
@@ -180,6 +182,7 @@ const SHIELD_ARC_LINK: Fx88 = {
   rgb: [0x30, 0x30, 0x40],
   fadeTicks: 0x200,
   amplitude: 0x3000,
+  drift: 0,
   endHalfWidth: 0x10,
 };
 const shieldAt = makeRaiseAt();
@@ -187,7 +190,7 @@ const shieldAt = makeRaiseAt();
 /**
  * The Electric Gun's jump with no type-88 record (EV_GUN_ARC, `player_arc`
  * 0x00459d2a..0x00459d76): 6 segments, one strand, (0x7f, 0x7f, 0xff), fade
- * 0x4b0, amplitude 0x7fff; both ends on the actors with a 0x30 scatter and no
+ * 0x4b0, amplitude 0x7fff, drift -0x1800 (0xe800); both ends on the actors with a 0x30 scatter and no
  * width.
  */
 const GUN_ARC_DEFAULT: Fx88 = {
@@ -196,6 +199,7 @@ const GUN_ARC_DEFAULT: Fx88 = {
   segments: 6,
   fadeTicks: 0x4b0,
   amplitude: 0x7fff,
+  drift: -0x1800,
   endHalfWidth: 0,
 };
 
@@ -469,6 +473,12 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
     reset,
     begin(mapId: string): void {
       reset();
+      // Each unit model's primitives, built here rather than at its first death
+      // (a model that loads later builds its own then, once).
+      for (let a = 0; options.shatter && a < SHATTER_KINDS; a++) {
+        const model = options.shatter(a, 0);
+        if (model) shatter.prepare(model.geometry);
+      }
       ribbons.setTrailRow(FX_ARENAS[mapId]?.trailRow ?? FX_ARENAS["la-cantina"]?.trailRow ?? 0);
     },
     get atlasReady() {

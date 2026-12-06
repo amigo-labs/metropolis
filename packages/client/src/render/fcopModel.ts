@@ -175,6 +175,12 @@ export async function mergeFcopModel(gltf: GLTF): Promise<FcopModel> {
 
 /** The geometry attribute GLTFLoader makes of the RE glbs' `_FCOP_LIGHT`. */
 export const LIGHT_ATTRIBUTE = "_fcop_light";
+/**
+ * Per vertex, the primitive its triangle was split from (`_FCOP_FACE`,
+ * gen:units: the Cobj's 3DQL index). Not drawn by: the faces shatter flies a
+ * quad whole with it (render/fx/shatter.ts).
+ */
+export const FACE_ATTRIBUTE = "_fcop_face";
 
 /**
  * The per-instance `CACT_FLAG_DAMAGED`, 0 or 1, that a material made with
