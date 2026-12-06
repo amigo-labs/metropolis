@@ -110,9 +110,10 @@ export interface MenuOptions {
   /** The controls screen saved; player 1's table applies at once. */
   onControls(table: Binding[]): void;
   /**
-   * The boot's two movies before the screen takes input: `ea_logo` waited out,
-   * then `intro` under the front end (game_main 0x0045af0d, 0x0045af46). Only
-   * the bare URL's first mount asks for them; `?movies=0` leaves them out.
+   * The boot's movie before the screen takes input: `intro` under the front
+   * end (game_main 0x0045af46). The original's `ea_logo` before it
+   * (0x0045af0d) is left out by the owner's decision. Only the bare URL's
+   * first mount asks for it; `?movies=0` leaves it out.
    */
   bootMovies?: boolean;
 }
@@ -552,15 +553,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   draw();
   raf = requestAnimationFrame(step);
   if (opts.bootMovies) {
-    // ea_logo with the front end down (a left click or Space skips it), then
-    // intro with it up (any button skips it), both on a cleared screen.
-    showMovie(
-      "ea_logo.mpg",
-      MOVIE_BOX_FULL,
-      () => showMovie("intro.mpg", MOVIE_BOX_FULL, () => {}, true, true),
-      false,
-      true,
-    );
+    // intro under the front end (any button skips it), on a cleared screen.
+    // The original plays ea_logo before it; Metropolis leaves the publisher's
+    // logo out (owner's decision 2026-12-06, ui.md "Movies").
+    showMovie("intro.mpg", MOVIE_BOX_FULL, () => {}, true, true);
   }
 
   return {
