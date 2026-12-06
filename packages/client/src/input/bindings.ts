@@ -90,12 +90,41 @@ const k = (code: number): Binding => ({ device: DEVICE_KEYBOARD, code });
 const j = (code: number): Binding => ({ device: DEVICE_JOYSTICK, code });
 
 /** The shipped presets' names, in the original's order. */
-export const PRESET_NAMES: readonly string[] = ["Keyboard", "Sidewinder Gamepad", "Gravis Gamepad"];
+export const PRESET_NAMES: readonly string[] = [
+  "Keyboard",
+  "Sidewinder Gamepad",
+  "Gravis Gamepad",
+  "Keyboard (WASD)",
+];
+
+/**
+ * Metropolis' own fourth preset (owner's decision 2026-12-06): the original's
+ * keyboard layout lives on the numeric keypad, which most laptops lack. WASD
+ * moves and turns, Q / E jink, Space / LShift / Ctrl fire the three weapons,
+ * F is the action key, X changes target (X + F transforms), Z jumps, M and
+ * Tab stay the map and the camera. The same for both players.
+ */
+const WASD_PRESET: readonly Binding[] = [
+  k(0x57), // Move Forward: W
+  k(0x53), // Move Backward: S
+  k(0x44), // Turn Right: D
+  k(0x41), // Turn Left: A
+  k(0x20), // Gun Weapon: Space
+  k(0x46), // Action Key: F
+  k(0x11), // Special Weapon: Ctrl
+  k(0x5a), // Jump: Z
+  k(0x4d), // Map Key: M
+  k(0x09), // Camera Key: Tab
+  k(0x51), // Jink Left: Q
+  k(0x45), // Jink Right: E
+  k(0xa0), // Heavy Weapon: LShift
+  k(0x58), // Change Target: X
+];
 
 /**
  * The shipped presets per player (`bindings.c`): preset 0 is each player's
  * keyboard layout, 1 and 2 the two gamepads, the same for both players.
- * Preset 0 is the default.
+ * Preset 3 is Metropolis' WASD layout (above) and the default (below).
  */
 export const PRESETS: readonly (readonly (readonly Binding[])[])[] = [
   [
@@ -148,6 +177,7 @@ export const PRESETS: readonly (readonly (readonly Binding[])[])[] = [
       j(0),
       j(6),
     ],
+    WASD_PRESET,
   ],
   [
     // Player 2: the keypad again, the weapons and keys on its operators.
@@ -199,8 +229,16 @@ export const PRESETS: readonly (readonly (readonly Binding[])[])[] = [
       j(0),
       j(6),
     ],
+    WASD_PRESET,
   ],
 ];
+
+/**
+ * The preset a new player starts with, and the one a broken controls file
+ * falls back to: WASD (owner's decision 2026-12-06), not the original's
+ * keypad layout, which most laptops cannot type.
+ */
+export const DEFAULT_PRESET = 3;
 
 /** A fresh copy of a preset's table. */
 export function presetTable(player: number, preset: number): Binding[] {

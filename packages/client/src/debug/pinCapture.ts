@@ -402,20 +402,20 @@ export function buildPinPrompt(pin: VerificationPin): string {
     "## Shots",
     shots,
     "",
-    "## Auftrag an Agent",
-    "1. pin.json + view.png + top.png lesen (Bilder wirklich ansehen).",
-    "2. User-Problem ernst nehmen; Viewport/Ort aus dem Pin nutzen.",
-    "3. Mit FCOP-viz / map JSON / mesh-alignment abgleichen.",
-    "   Layout-Fragen entscheidet top.png gegen docs/renders/fcop-viz/<map>/<map>-top.png,",
-    "   nicht die Fly-Perspektive.",
-    "4. Konkreten Fix vorschlagen oder umsetzen (Datei + Änderung).",
-    "5. Nur nachfragen, wenn notes unklar oder leer sind.",
-    "6. Danach `bun run pin:drive reshoot <id>` für einen Vorher/Nachher-Vergleich.",
+    "## Task for the agent",
+    "1. Read pin.json + view.png + top.png (really look at the images).",
+    "2. Take the user's problem seriously; use the pin's viewport and location.",
+    "3. Compare against FCOP-viz / the map JSON / the mesh alignment.",
+    "   Layout questions are decided by top.png against docs/renders/fcop-viz/<map>/<map>-top.png,",
+    "   not by the fly perspective.",
+    "4. Propose or make a concrete fix (file + change).",
+    "5. Ask only when the notes are unclear or empty.",
+    "6. Then `bun run pin:drive reshoot <id>` for a before/after comparison.",
     pin.reproduction === "approximate"
-      ? "   ACHTUNG: reproduction=approximate — bewegliche Entities im Bild. Ein Reshoot\n" +
-        "   stellt Terrain und Placement exakt her, die Units aber NICHT (kein Replay\n" +
-        "   aufgezeichnet). Als Beleg nur für statische Geometrie verwenden."
-      : "   reproduction=static — ein Reshoot ist ein echter Vorher/Nachher-Vergleich.",
+      ? "   NOTE: reproduction=approximate -- moving entities are in frame. A reshoot\n" +
+        "   restores terrain and placement exactly, but NOT the units (no replay is\n" +
+        "   recorded). Use it as evidence for static geometry only."
+      : "   reproduction=static -- a reshoot is a real before/after comparison.",
     "",
   ].join("\n");
 }

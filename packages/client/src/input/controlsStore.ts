@@ -8,7 +8,7 @@
 // - a key name the table does not know binds its first character, sign
 //   extended; a joystick name it does not know, or a mouse binding, is refused;
 // - ANY failure — a refused line, a missing one — loses everything: both
-//   players' tables come back from preset 0, not just the bad line;
+//   players' tables come back from the default preset, not just the bad line;
 // - the writer spells only digits and capital letters itself and writes
 //   "Unknown" for anything else, which the reader then refuses, so such a
 //   binding is lost on the next load;
@@ -21,6 +21,7 @@ import {
   DEVICE_KEYBOARD,
   JOY_NAMES,
   KEY_NAMES,
+  DEFAULT_PRESET,
   presetTable,
   SLOT_COUNT,
 } from "./bindings";
@@ -101,7 +102,7 @@ export function parseControls(text: string): Binding[][] | null {
 
 /** Both players' preset-0 tables: what a missing or bad file gives. */
 export function defaultControls(): Binding[][] {
-  return [presetTable(0, 0), presetTable(1, 0)];
+  return [presetTable(0, DEFAULT_PRESET), presetTable(1, DEFAULT_PRESET)];
 }
 
 /** The stored tables, or the presets when there are none or they are bad. */

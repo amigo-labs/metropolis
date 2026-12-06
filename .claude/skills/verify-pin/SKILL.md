@@ -32,8 +32,8 @@ attached/downloaded `pin-*-pin.json` + `pin-*-view.png` files.
    - Optionally read `prompt.txt`; `index.json` finds older pins by note text.
 
 2. **Treat `notes` as the user request**
-   - Non-empty `notes` = the problem statement. Do **not** ask "Was ist das
-     Problem?" again.
+   - Non-empty `notes` = the problem statement. Do **not** ask "What is the
+     problem?" again.
    - Empty `notes` = ask once what is wrong, then proceed.
 
 3. **Orient from structured fields**

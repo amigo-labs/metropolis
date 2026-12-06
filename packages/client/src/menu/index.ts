@@ -25,6 +25,7 @@ import { type GameRules, OptionsDialog } from "./dialogs/OptionsDialog";
 import { SaveLoadDialog } from "./dialogs/SaveLoadDialog";
 import { FE_PA_MAPS } from "./frontend/frontendData.generated";
 import {
+  activate,
   allowedEntries,
   createScreen,
   enterSet,
@@ -107,12 +108,15 @@ export interface MenuOptions {
   onSelect(mapId: string): void;
   /** PREFERENCES changed the texture option (persisted already). */
   onTexPref(pref: TexPref): void;
+  /** PREFERENCES changed the Bloom switch (persisted already). */
+  onBloom(enabled: boolean): void;
   /** The controls screen saved; player 1's table applies at once. */
   onControls(table: Binding[]): void;
   /**
-   * The boot's two movies before the screen takes input: `ea_logo` waited out,
-   * then `intro` under the front end (game_main 0x0045af0d, 0x0045af46). Only
-   * the bare URL's first mount asks for them; `?movies=0` leaves them out.
+   * The boot's movie before the screen takes input: `intro` under the front
+   * end (game_main 0x0045af46). The original's `ea_logo` before it
+   * (0x0045af0d) is left out by the owner's decision. Only the bare URL's
+   * first mount asks for it; `?movies=0` leaves it out.
    */
   bootMovies?: boolean;
 }
@@ -138,6 +142,40 @@ export const LOADING_HOLD_MS = 150;
 export function loadingFill(elapsedMs: number): number {
   const progress = Math.floor(Math.min(1, Math.max(0, elapsedMs / LOADING_MS)) * 1024);
   return Math.floor((progress * 200) / 1024);
+}
+
+/** A rectangle's edges, as getBoundingClientRect gives them. */
+export interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * The arrow keys' step: of `others`, the one whose centre lies in direction
+ * (dx, dy) from `from`'s and is nearest, a sideways offset counting double so
+ * a column is walked before the next one is jumped to. -1 when none lies there.
+ */
+export function nearestInDirection(from: Box, others: readonly Box[], dx: number, dy: number) {
+  const cx = (from.left + from.right) / 2;
+  const cy = (from.top + from.bottom) / 2;
+  let best = -1;
+  let bestCost = Infinity;
+  for (let i = 0; i < others.length; i++) {
+    const o = others[i];
+    const ox = (o.left + o.right) / 2 - cx;
+    const oy = (o.top + o.bottom) / 2 - cy;
+    const along = ox * dx + oy * dy;
+    if (along <= 0.5) continue;
+    const across = Math.abs(ox * dy) + Math.abs(oy * dx);
+    const cost = along + across * 2;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = i;
+    }
+  }
+  return best;
 }
 
 /** Builds and mounts the front end. A START emits onChoice. */
@@ -288,6 +326,9 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     draw();
   };
 
+  const info = (caption: string, text: string): void =>
+    open({ kind: "box", text, caption, icon: "info", buttons: ["OK"] });
+
   const act = (a: FeAction): void => {
     switch (a) {
       case "new_game":
@@ -352,8 +393,21 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       case "net_map":
         state.lobby?.setMapRow(config().pick0);
         return;
+      // The three buttons a browser cannot honour have played sound 3
+      // (model.ts); Metropolis says why instead of leaving a dead button.
+      case "refused_quit":
+        info("Quit", "Metropolis runs in your browser: close this tab to quit.");
+        return;
+      case "refused_players":
+        info(
+          "Players",
+          "Two players on one screen are not available.\nUse HOST GAME or JOIN GAME to play against another player online.",
+        );
+        return;
+      case "refused_mode":
+        info("Game Mode", "Precinct Assault is the only game mode in Metropolis.");
+        return;
       default:
-        // The refused buttons have played their sound (model.ts).
         return;
     }
   };
@@ -390,7 +444,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   };
   const onDown = (e: PointerEvent): void => {
     if (blocked()) return;
-    if ((e.target as Element | null)?.closest?.(".fe-platform")) return;
+    // The platform's links and the HTML pickers take their own clicks.
+    if ((e.target as Element | null)?.closest?.(".fe-platform, .fp")) return;
     e.preventDefault();
     const [x, y] = stageXY(e);
     handle(pointerButton(state.screen, x, y, MASKS[e.button] ?? 1, true));
@@ -410,6 +465,39 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     state.scale = stageScale(innerWidth, innerHeight);
     draw();
   };
+  // The keyboard (Metropolis' own; the original's front end takes the mouse
+  // alone): the arrows walk the buttons by where they sit on the screen, Tab
+  // walks them in order, Enter and Space fire the focused one (the browser's
+  // own click on a <button>). With nothing focused the first arrow lands on
+  // START.
+  const onKey = (e: KeyboardEvent): void => {
+    if (blocked()) return;
+    const dx = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const dy = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (dx === 0 && dy === 0) return;
+    const all = [
+      ...root.querySelectorAll<HTMLButtonElement>(
+        "button.fe-btn:not(:disabled), .fp button:not(:disabled)",
+      ),
+    ];
+    if (all.length === 0) return;
+    e.preventDefault();
+    const from = all.includes(document.activeElement as HTMLButtonElement)
+      ? (document.activeElement as HTMLButtonElement)
+      : null;
+    if (!from) {
+      (root.querySelector<HTMLButtonElement>('[data-hit$=":11"]') ?? all[0]).focus();
+      return;
+    }
+    const next = nearestInDirection(
+      from.getBoundingClientRect(),
+      all.filter((b) => b !== from).map((b) => b.getBoundingClientRect()),
+      dx,
+      dy,
+    );
+    if (next >= 0) all.filter((b) => b !== from)[next].focus();
+  };
+  addEventListener("keydown", onKey);
   root.addEventListener("pointermove", onMove);
   root.addEventListener("pointerdown", onDown);
   addEventListener("pointerup", onUp);
@@ -464,6 +552,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
           audio: opts.audio,
           onClose: close,
           onTexPref: opts.onTexPref,
+          onBloom: opts.onBloom,
           onControls: (t: Binding[][]) => opts.onControls(t[0]),
           // In the networked lobby the rules are the host's, the joiner's greyed.
           rules: { extraWeapons: state.lobby ? state.lobby.extraWeapons : config().extraWeapons },
@@ -544,6 +633,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
           go({ mode }, pickedMap(), loadoutOfEntries(c.loadout[0]), c.difficulty[0]);
         },
         overlay: overlay(),
+        onActivate: (role, index) => {
+          if (blocked()) return;
+          handle(activate(state.screen, role, index));
+        },
       }),
       root,
     );
@@ -552,15 +645,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   draw();
   raf = requestAnimationFrame(step);
   if (opts.bootMovies) {
-    // ea_logo with the front end down (a left click or Space skips it), then
-    // intro with it up (any button skips it), both on a cleared screen.
-    showMovie(
-      "ea_logo.mpg",
-      MOVIE_BOX_FULL,
-      () => showMovie("intro.mpg", MOVIE_BOX_FULL, () => {}, true, true),
-      false,
-      true,
-    );
+    // intro under the front end (any button skips it), on a cleared screen.
+    // The original plays ea_logo before it; Metropolis leaves the publisher's
+    // logo out (owner's decision 2026-12-06, ui.md "Movies").
+    showMovie("intro.mpg", MOVIE_BOX_FULL, () => {}, true, true);
   }
 
   return {
@@ -578,6 +666,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       removeEventListener("pointerup", onUp);
       root.removeEventListener("contextmenu", onContext);
       removeEventListener("resize", onResize);
+      removeEventListener("keydown", onKey);
       root.classList.add("is-leaving");
       let removed = false;
       const remove = (): void => {

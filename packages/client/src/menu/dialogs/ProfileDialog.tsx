@@ -2,7 +2,8 @@
 // Keyboard / Sidewinder Gamepad / Gravis Gamepad fill the (disabled) list with
 // what that preset would bind -- the slot's name padded to twenty, ": ", the
 // binding -- and remember the choice. A preview only: Ok hands the choice to
-// the controls screen, which copies it into its fields.
+// the controls screen, which copies it into its fields. A fourth button under
+// the template's three offers Metropolis' WASD layout (bindings.ts).
 
 import { useState } from "preact/hooks";
 import { type Binding, PRESET_NAMES, presetTable, SLOT_NAMES } from "../../input/bindings";
@@ -12,6 +13,8 @@ import { dialogLayout, W9Button, W9List, W9Window } from "../win9x/Win9x";
 
 const D = FE_DIALOGS.profile;
 const PRESET_BUTTONS: readonly number[] = [1130, 1131, 1132];
+/** The fourth button, one row under the template's last (dialog units). */
+export const WASD_BUTTON_DLU: readonly number[] = [7, 102, 83, 24];
 const LIST = 1136;
 const OK = 1133;
 const CANCEL = 1134;
@@ -36,6 +39,7 @@ export function ProfileDialog(props: { player: number; onClose(preset: number | 
       {PRESET_BUTTONS.map((id, i) => (
         <W9Button key={id} rect={L.rect(id)} text={L.text(id)} onClick={() => setChosen(i)} />
       ))}
+      <W9Button rect={L.at(WASD_BUTTON_DLU)} text={PRESET_NAMES[3]} onClick={() => setChosen(3)} />
       <W9List
         rect={L.rect(LIST)}
         items={chosen === null ? [] : profileLines(props.player, chosen)}

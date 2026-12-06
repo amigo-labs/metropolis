@@ -208,9 +208,24 @@ const scratchScale = new THREE.Vector3(1, 1, 1);
 const scratchMatrix = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** The see-through pass's per-instance switch (0 or 1). */
+const X1_XRAY_ATTR = "x1Xray";
+/** The silhouette's colour and how much of the frame behind it shows through. */
+const XRAY_RGB = "0.45, 0.72, 1.0";
+const XRAY_ALPHA = 0.5;
+
 /** The rig once its asset has landed: one mesh and its bookkeeping. */
 export interface X1RigCore {
   readonly mesh: THREE.InstancedMesh;
+  /**
+   * The see-through pass (Metropolis' own, assets.md §4): the same instances
+   * drawn once more where the arena hides them, as a flat silhouette, for the
+   * one X1 whose switch is on -- the local player's while the chase camera's
+   * line to it is blocked (a base's roof). It shares the mesh's attributes and
+   * matrices and adds only the switch.
+   */
+  readonly xray: THREE.InstancedMesh;
+  readonly xrayFlag: THREE.InstancedBufferAttribute;
   readonly table: Float32Array;
   /**
    * The unit's materials without the pose, one per geometry group as the
@@ -246,6 +261,41 @@ function plainMaterials(
     const c = m.clone();
     c.onBeforeCompile = m.onBeforeCompile;
     c.customProgramCacheKey = m.customProgramCacheKey;
+    return c;
+  };
+  return Array.isArray(material) ? material.map(copy) : copy(material);
+}
+
+/**
+ * The see-through pass's materials: the posed materials once more, drawn only
+ * behind what is already in the depth buffer, in one flat colour, and only for
+ * an instance whose switch is on (the others collapse to a point).
+ */
+function xrayMaterials(
+  material: THREE.Material | THREE.Material[],
+): THREE.Material | THREE.Material[] {
+  const copy = (m: THREE.Material): THREE.Material => {
+    const c = m.clone();
+    c.onBeforeCompile = m.onBeforeCompile;
+    c.customProgramCacheKey = m.customProgramCacheKey;
+    c.userData = { ...m.userData };
+    chainPatch(c, "x1xray", (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", `#include <common>\nattribute float ${X1_XRAY_ATTR};`)
+        .replace(
+          "#include <project_vertex>",
+          `transformed *= ${X1_XRAY_ATTR};\n#include <project_vertex>`,
+        );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <dithering_fragment>",
+        `gl_FragColor = vec4(${XRAY_RGB}, ${XRAY_ALPHA});\n#include <dithering_fragment>`,
+      );
+    });
+    c.transparent = true;
+    c.blending = THREE.NormalBlending;
+    c.depthFunc = THREE.GreaterDepth;
+    c.depthWrite = false;
+    c.toneMapped = false;
     return c;
   };
   return Array.isArray(material) ? material.map(copy) : copy(material);
@@ -288,8 +338,30 @@ export function buildX1Rig(
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   scene.add(mesh);
+  // The see-through pass: the same attributes and matrices under another
+  // geometry object, so the switch is its alone and the mesh's groups stay.
+  const xrayGeometry = new THREE.BufferGeometry();
+  xrayGeometry.setIndex(geometry.index);
+  for (const name of Object.keys(geometry.attributes)) {
+    xrayGeometry.setAttribute(name, geometry.getAttribute(name));
+  }
+  for (const g of geometry.groups) xrayGeometry.addGroup(g.start, g.count, g.materialIndex);
+  const xrayFlag = new THREE.InstancedBufferAttribute(new Float32Array(RIG_CAPACITY), 1);
+  xrayFlag.setUsage(THREE.DynamicDrawUsage);
+  xrayGeometry.setAttribute(X1_XRAY_ATTR, xrayFlag);
+  const xray = new THREE.InstancedMesh(xrayGeometry, xrayMaterials(material), RIG_CAPACITY);
+  xray.instanceMatrix = mesh.instanceMatrix;
+  xray.count = 0;
+  xray.frustumCulled = false;
+  xray.matrixAutoUpdate = false;
+  xray.updateMatrix();
+  // After everything opaque, so the depth it tests against is the arena's.
+  xray.renderOrder = 5;
+  scene.add(xray);
   return {
     mesh,
+    xray,
+    xrayFlag,
     table,
     plain,
     sideCache: new Int8Array(RIG_CAPACITY).fill(-2),
@@ -464,8 +536,12 @@ export function x1BeamPoint(
 export interface AvatarRig {
   /** False until the asset and its table have loaded; callers fall back meanwhile. */
   readonly ready: boolean;
-  /** Zeroes the per-frame instance count. Call before the entity sweep. */
-  begin(): void;
+  /**
+   * Zeroes the per-frame instance count. Call before the entity sweep.
+   * `seeThroughTeam` is the team whose X1 is also drawn through the arena this
+   * frame (the see-through pass), -1 for none.
+   */
+  begin(seeThroughTeam?: number): void;
   /**
    * Poses one X1 -- walker, transforming or hover alike -- by its frames
    * (render/x1Walk.ts) and the cockpit's aim, its faces gated by the layer
@@ -529,6 +605,8 @@ export interface AvatarRig {
 export function createAvatarRig(scene: THREE.Scene): AvatarRig {
   let core: X1RigCore | null = null;
   let count = 0;
+  let xrayTeam = -1;
+  let xrayAny = false;
   let overflowed = false;
 
   Promise.all([
@@ -554,8 +632,10 @@ export function createAvatarRig(scene: THREE.Scene): AvatarRig {
     get ready() {
       return core !== null;
     },
-    begin() {
+    begin(seeThroughTeam = -1) {
       count = 0;
+      xrayTeam = seeThroughTeam;
+      xrayAny = false;
     },
     place(x, height, y, yaw, team, legsFrame, cockpitFrame, aimYaw, aimPitch, cloakV, form, hit) {
       const c = core;
@@ -589,6 +669,13 @@ export function createAvatarRig(scene: THREE.Scene): AvatarRig {
         form,
       );
       markX1Hit(c, slot, hit === true);
+      const on = team === xrayTeam ? 1 : 0;
+      if (on === 1) xrayAny = true;
+      const flags = c.xrayFlag.array as Float32Array;
+      if (flags[slot] !== on) {
+        flags[slot] = on;
+        c.xrayFlag.needsUpdate = true;
+      }
       return true;
     },
     end() {
@@ -596,6 +683,8 @@ export function createAvatarRig(scene: THREE.Scene): AvatarRig {
       if (!c) return;
       c.mesh.count = count;
       c.mesh.instanceMatrix.needsUpdate = true;
+      // Not drawn at all while no X1 is behind the arena.
+      c.xray.count = xrayAny ? count : 0;
     },
     mountHeight(legsFrame) {
       const c = core;

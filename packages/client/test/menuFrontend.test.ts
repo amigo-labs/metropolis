@@ -339,7 +339,7 @@ describe("the loadout column", () => {
   });
 });
 
-describe("the Spielregeln: five extra-weapon switches (the owner's, all off)", () => {
+describe("the game rules: five extra-weapon switches (the owner's, all off)", () => {
   test("each extra entry is offered exactly while its switch is on", () => {
     expect(newGameConfig().extraWeapons).toBe(0);
     expect(EXTRA_WEAPONS.map((x) => [x.slot, x.entry, entryWeapon(x.slot, x.entry)])).toEqual([

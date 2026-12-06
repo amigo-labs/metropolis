@@ -33,7 +33,7 @@
 //
 // Not carried, because Metropolis has none of them: the Crime War pick
 // (setup choice 1), the Split Screen byte (0x16), the game mode (0x17). The
-// owner's "Spielregeln", the five extra-weapon switches (F23), ride on 0x20,
+// owner's "Game rules", the five extra-weapon switches (F23), ride on 0x20,
 // host to joiner.
 
 import {
@@ -363,7 +363,7 @@ export class NetLobby {
     this.changed();
   }
 
-  /** The host's "Spielregeln" switches. */
+  /** The host's "Game rules" switches. */
   setExtraWeapons(mask: number): void {
     if (!this.mayEdit() || !this.hosting || this.extraWeapons === mask) return;
     this.extraWeapons = mask;

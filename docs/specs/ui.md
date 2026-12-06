@@ -157,29 +157,67 @@ loop draws nothing while it is up.
 ### The dialogs
 
 The original's dialogs are native Win32 templates, so Metropolis rebuilds them
-in HTML/CSS with the Windows 9x chrome (`menu/win9x/`): every control at its
+in HTML/CSS from those templates (`menu/win9x/`): every control at its
 template rectangle, converted from dialog units with the dialog font's base
 units as `MapDialogRect` does (`win9x/dlu.ts`), the modal frame, the caption bar
-for WS_CAPTION, the client edge for WS_EX_CLIENTEDGE, the system grey 3D look.
+for WS_CAPTION, the client edge for WS_EX_CLIENTEDGE. **Not** the system's grey
+3D look: by the owner's decision of 2026-12-06 the dialogs are drawn in the
+front end's own colours (navy panels, the menu buttons' blue line, light text;
+`win9x.css`), and the in-game menu dims the paused match instead of clearing
+the screen to grey -- an exception to "only the original counts", alongside
+the boot's `ea_logo`, which is not played.
 PREFERENCES → options (0x65), Controller Configuration → the controls screen
 (0x71, both players), Select Default Profile → 0xa5, Audio → 0x98 (applied on
 Ok), LOAD / SAVE GAME → 0xa3, NEW GAME → its MessageBox, HOST / JOIN → the
 host and join dialogs (0xa8 / 0xa7) dressing Metropolis' lobby.
 
+### The pickers and the buttons (Metropolis' own)
+
+By the owner's decision of 2026-12-06 the screen keeps the original's layout,
+backdrop and behaviour but no longer draws its controls as 640 x 480 bitmaps,
+which blur at a modern window's size. Three things are HTML in the dialogs'
+colours instead:
+
+- **The main group's buttons and read-outs** (`frontend/Screen.tsx`): every
+  panel with a caption is a real `<button>` showing that caption as text, at
+  the panel's rectangle; PRECINCT ASSAULT and 1 PLAYER are text too. The
+  model's held and over flags light them.
+- **The pickers** (`frontend/Panels.tsx`): the arena list instead of the map of
+  Los Angeles (one row per map with the level reached, "Completed", the locked
+  sixth, the closing movie's replay); each player's loadout column (portrait,
+  difficulty, three weapon rows with the original's icon, the weapon's name
+  and firing-rate / damage bars from the sim's catalogue); the Sky Captain's
+  level with its taunt as text.
+- **The keyboard**: the arrow keys walk the focus to the nearest button in that
+  direction (the first press lands on START), Enter and Space fire it.
+
+Nothing in them decides anything. A button fires the panel the original's
+picture sat on (`model.ts` `activate`), so the gates, the sounds, the lobby's
+messages and the saved config are the model's; the pointer still goes through
+the model's hit test for the main group. A refused button now says why in a
+message box after its two sounds: QUIT ("close this tab to quit"), "map" (no
+Crime War) and "mode" (no local second player).
+
 ### Platform exceptions on the screen
 
 Outside the 640 x 480 screen, in the page's bottom-right corner, small links:
 Install (the PWA, once the browser offers it) and, on localhost only, Fly and
-Sandbox. In the options dialog the HD textures check box, marked "(Metropolis)",
-and the "Spielregeln (Metropolis)" group under the template's last row: the
-owner's five extra-weapon switches (`fcop-fidelity.md` F23) -- Riot Shield,
-K-9 Drone, Grenade Launcher, Fusion Torpedo, Plasma Flare -- all off by
-default, the original's Precinct Assault. Each on lets the loadout arrows land
-on its entry, the original's skip rule otherwise. Solo they are kept with the
-front end's config; in the networked lobby they are the host's, sent to the
-joiner, whose boxes show them greyed.
-In the host and join dialogs the lobby's password and listing, and the room
-code, marked the same way.
+Sandbox. The options dialog holds only what means something in a browser
+(owner's decision 2026-12-06; the template's Display Mode, Texture Coloring,
+Processor Select and 3DFX rows are gone rather than greyed): a Display group
+with FullScreen, HD textures and Bloom, the Controller Configuration and Audio
+buttons, and the "Game rules: extra weapons" group: the owner's five
+extra-weapon switches (`fcop-fidelity.md` F23) -- Riot Shield, K-9 Drone,
+Grenade Launcher, Fusion Torpedo, Plasma Flare -- all off by default, the
+original's Precinct Assault. Each on lets the loadout arrows land on its
+entry, the original's skip rule otherwise. Solo they are kept with the front
+end's config; in the networked lobby they are the host's, sent to the joiner,
+whose boxes show them greyed.
+The host and join dialogs open with the Internet lobby already chosen (the
+only provider there is), with the lobby's password and listing and the room
+code. The profile dialog has a fourth preset, "Keyboard (WASD)"
+(`input/bindings.ts`), beside the original's three, and it is the
+default. All interface text is English.
 
 ### Movies
 
@@ -188,8 +226,10 @@ The original's movies (`menu/frontend/movie.ts`; RE `docs/formats/movies.md`,
 under `/movies/` at their own size and 30 fps. One `<video>` over everything on
 the 640 x 480 stage, stretched to the rectangle the original's call pushes:
 
-- **at boot** (bare URL only; `?movies=0` leaves them out): `ea_logo`, then
-  `intro`, full width at (0, 41) 640 x 398 on black (game_main);
+- **at boot** (bare URL only; `?movies=0` leaves it out): `intro`, full width
+  at (0, 41) 640 x 398 on black (game_main). The original plays `ea_logo`
+  first; Metropolis does not (owner's decision 2026-12-06 — the file stays
+  imported, it is only never played);
 - **HELP:** `multibrf` in the 512 x 288 box at (64, 30), (60, 30) in
   fullscreen; **BRIEFING** the row's briefing in the same box (disabled in PA);
 - **the film strip:** the row's `po_*` full width, on black;
