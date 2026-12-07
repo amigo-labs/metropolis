@@ -762,18 +762,14 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.setScissorTest(true); // each player view renders scissored to its rect
-// Filmic tone mapping is the base look (the dusk palette is built for it, and
-// the additive FX opt out via toneMapped:false, which is also what makes the
-// bloom threshold selective). ?tone=off keeps the raw output for debugging.
-// Software rasterizers (SwiftShader — the e2e/verification environment) skip
-// it like they skip bloom: the look is not for them, the extra shader cost
-// shifts the harnesses' wall-clock input timing against the sim, and the
-// committed verification screenshots stay comparable. ?tone=on forces it.
-const toneParam = params.get("tone");
-if (toneParam === "on" || (toneParam !== "off" && !isSoftwareRenderer(renderer))) {
+// No tone mapping (owner decision): the frame shows the lit colours as they
+// are, as the original's does. ACES filmic at exposure 1.2 was the base look
+// before; it sank the midtones and the arenas read too dark. ?tone=on still
+// puts it back for a comparison. The materials' `toneMapped: false` (the
+// additive FX, the unlit faces) then has nothing to opt out of and changes
+// nothing.
+if (params.get("tone") === "on") {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  // Slightly over unity: ACES sinks midtones, and the arenas' rooftop texels
-  // are dark to begin with. Eyeballed against SwiftShader shots at 1.0-1.3.
   renderer.toneMappingExposure = 1.2;
 }
 document.body.appendChild(renderer.domElement);
