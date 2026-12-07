@@ -21,10 +21,9 @@
 // The selectivity is free and comes from the material split that already
 // exists: every combat effect (tracers, bolts, arcs, explosions) is an
 // additive material with toneMapped: false (render/fx.ts), so it lands in the
-// buffer at full intensity and crosses the bloom threshold, while the
-// ACES-mapped world below rarely does -- now true under the composer as well,
-// which until the display targets tone-mapped everything once at the end.
-// Nothing tags meshes for bloom.
+// buffer at full intensity and crosses the bloom threshold, while the lit
+// world below does only where a surface is near white. Nothing tags meshes
+// for bloom.
 //
 // Renderer rule 1 holds: the composer, passes and render targets are built
 // once here; render() is a camera property write plus composer.render(), and
@@ -38,7 +37,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { CopyShader } from "three/addons/shaders/CopyShader.js";
 
-/** Tuning: threshold keeps the ACES-mapped world out; strength stays subtle. */
+/** Tuning: threshold keeps all but the near-white world out; strength stays subtle. */
 const BLOOM_STRENGTH = 0.55;
 const BLOOM_RADIUS = 0.4;
 const BLOOM_THRESHOLD = 0.85;
