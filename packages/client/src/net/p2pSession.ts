@@ -8,6 +8,8 @@
 // from then on the match runs peer-to-peer and this module is out of the loop.
 
 import { type MatchConfig, PROTOCOL_VERSION } from "@metropolis/sim";
+import { t } from "../i18n/locale";
+import type { MessageKey } from "../i18n/messages";
 import { connectP2p, type P2pChannels } from "./rtc";
 
 export interface P2pIceConfig {
@@ -42,20 +44,22 @@ export interface P2pSession {
   readonly slot: number;
 }
 
-const LOBBY_ERROR_TEXT: Record<string, string> = {
-  protocol: "protocol error",
-  closed: "lobby not found or already closed",
-  full: "lobby is full",
-  versionMismatch: "version mismatch — update the game",
-  badPassword: "wrong password",
-  noPeer: "peer left during signaling",
-  soldOut: "sold out for today — free capacity resets at midnight UTC",
+// The lobby's refusals and closes as message keys (i18n/messages.ts); the text
+// is resolved when one arrives, in the language of that moment.
+const LOBBY_ERROR_KEY: Record<string, MessageKey> = {
+  protocol: "p2p.error.protocol",
+  closed: "p2p.error.closed",
+  full: "p2p.error.full",
+  versionMismatch: "p2p.error.versionMismatch",
+  badPassword: "p2p.error.badPassword",
+  noPeer: "p2p.error.noPeer",
+  soldOut: "p2p.error.soldOut",
 };
 
-const CLOSE_TEXT: Record<string, string> = {
-  ttl: "lobby timed out",
-  hostLeft: "the host left",
-  matched: "match started", // not an error — arrives after matchStarted
+// "matched" is not an error — it arrives after matchStarted and is skipped.
+const CLOSE_KEY: Record<string, MessageKey> = {
+  ttl: "p2p.close.ttl",
+  hostLeft: "p2p.close.hostLeft",
 };
 
 // --- Bootstrap handoff (menu → ?p2p=<CODE> reload) ----------------------------
@@ -133,7 +137,7 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
     const startRtc = (): void => {
       if (rtcStarted) return;
       rtcStarted = true;
-      opts.onStatus?.("Connecting to opponent…");
+      opts.onStatus?.(t("net.connectingOpponent"));
       connectP2p(
         opts.role === "host" ? "host" : "joiner",
         {
@@ -158,7 +162,7 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
           resolve({ channels, config: config as MatchConfig, slot: opts.role === "host" ? 0 : 1 });
         })
         .catch((err: unknown) => {
-          fail(err instanceof Error ? err.message : "connection failed");
+          fail(err instanceof Error ? err.message : t("p2p.connectionFailed"));
         });
     };
 
@@ -193,7 +197,7 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
       }
       switch (msg.t) {
         case "created":
-          opts.onStatus?.("Lobby open — waiting for an opponent…");
+          opts.onStatus?.(t("net.lobbyOpen"));
           if (isIce(msg.ice)) ice = msg.ice;
           break;
         case "peerJoined": // host side: the offer can go out now
@@ -208,15 +212,15 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
           deliverSignal(msg.data);
           break;
         case "peerLeft":
-          opts.onStatus?.("Opponent left — waiting for another…");
+          opts.onStatus?.(t("net.opponentLeft"));
           break;
         case "closed": {
           const reason = String(msg.reason);
-          if (reason !== "matched") fail(CLOSE_TEXT[reason] ?? "lobby closed");
+          if (reason !== "matched") fail(t(CLOSE_KEY[reason] ?? "p2p.close.unknown"));
           break;
         }
         case "error":
-          fail(LOBBY_ERROR_TEXT[String(msg.code)] ?? "lobby error");
+          fail(t(LOBBY_ERROR_KEY[String(msg.code)] ?? "p2p.error.unknown"));
           break;
         default:
           break;
@@ -225,10 +229,10 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
 
     ws.addEventListener("close", () => {
       // Normal once the match started; fatal while still signaling.
-      if (!done) fail("lobby connection lost");
+      if (!done) fail(t("p2p.lobbyLost"));
     });
     ws.addEventListener("error", () => {
-      if (!done) fail("lobby connection failed");
+      if (!done) fail(t("p2p.lobbyFailed"));
     });
   });
 }

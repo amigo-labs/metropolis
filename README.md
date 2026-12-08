@@ -18,6 +18,8 @@ bun run dev            # opens the original's front end (solo / HOST / JOIN).
                        #   ?debug boot the solo sandbox directly;
                        #   ?sandbox=1 adds the test bench (F2) — spawn any unit,
                        #   turret or console and swap weapons live, on any arena
+                       #   ?lang=en|de forces the language (default: the
+                       #   Preferences setting, else the browser's)
 bun run build          # production bundle (installable PWA, offline solo)
 bun run lint           # oxlint + oxfmt --check (bun run format to fix)
 bun run typecheck      # tsc per package

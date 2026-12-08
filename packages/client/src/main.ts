@@ -104,6 +104,8 @@ import {
 import type { PinEntity } from "./debug/pinTypes";
 import { createSandboxPanel, type SandboxPanel } from "./debug/sandboxPanel";
 import { makeRaiseAt } from "./effects/chain";
+import { initLocale, t } from "./i18n/locale";
+import type { MessageKey } from "./i18n/messages";
 import { loadControls } from "./input/controlsStore";
 import { PlayerOneInput } from "./input/keyboard";
 import { isTextEntryTarget } from "./input/textEntry";
@@ -232,6 +234,8 @@ import {
 // --- Mode + simulation setup -------------------------------------------------
 
 const params = new URLSearchParams(location.search);
+// The language first: everything below may resolve text (i18n/locale.ts).
+initLocale(params);
 // `let`: online the server's MSG_WELCOME config is authoritative — a joiner
 // whose URL names a different arena rebuilds map + scene (see rebuildArena).
 let map = getMapById(params.get("map") ?? URBAN_JUNGLE_ID);
@@ -535,11 +539,11 @@ function wsBase(): string {
   return `${proto}://${location.host}`;
 }
 
-const NET_ERROR_TEXT: Record<number, string> = {
-  1: "version mismatch — update the game",
-  2: "room is full",
-  3: "cannot reconnect to that slot",
-  4: "protocol error",
+const NET_ERROR_KEY: Record<number, MessageKey> = {
+  1: "net.error.1",
+  2: "net.error.2",
+  3: "net.error.3",
+  4: "net.error.4",
 };
 
 let net: NetLockstep | P2pLockstep | undefined;
@@ -1167,7 +1171,7 @@ function setOverlay(text: string | null): void {
 function refreshOverlay(): void {
   let text = netStatus;
   if (!text && net && net.isStarted && !net.isEnded && net.isWaiting) {
-    text = "Waiting for opponent…";
+    text = t("net.waitingOpponent");
   }
   setOverlay(text);
 }
@@ -2891,10 +2895,7 @@ function connectOnline(code: string, ui: NetUi): void {
       lobby.attach(lobbyLink(relay), slotIdx, config.seed);
       // host_dialog.c / join_dialog.c: "Waiting for someone to join" while
       // hosting, "Waiting for confirmation..." while joining.
-      netStatusText(
-        ui,
-        slotIdx === 0 ? "Waiting for someone to join" : "Waiting for confirmation...",
-      );
+      netStatusText(ui, slotIdx === 0 ? t("net.waitingJoin") : t("net.waitingConfirm"));
     },
     onLobby: (m) => lobby.receive(m),
     onStart: (started, startedConfig) => netStarted(ui, startedConfig, started),
@@ -2905,31 +2906,31 @@ function connectOnline(code: string, ui: NetUi): void {
         else lobby.peerGone();
         return;
       }
-      netStatus = present ? null : "Opponent disconnected — waiting to reconnect…";
+      netStatus = present ? null : t("net.opponentDisconnected");
       refreshOverlay();
     },
     onDesync: (tick, replay) => {
-      netStatus = `Desync detected at tick ${tick} — match ended. Replay downloaded.`;
+      netStatus = t("net.desync", { tick });
       refreshOverlay();
       downloadReplay(replay, `desync-${code}-t${tick}.mrep`);
     },
     onError: (errCode) => {
-      netFailed(ui, netErrorText(errCode, `room ${code}`));
+      netFailed(ui, netErrorText(errCode, "net.cannotJoinRoom", code));
     },
     onClose: () => {
       // A desync already sets its own final status; don't overwrite it.
       if (relay.isEnded === "desync") return;
       if (!relay.isStarted) {
-        netFailed(ui, "Connection lost");
+        netFailed(ui, t("net.lost"));
         return;
       }
-      netStatus = `Connection lost — reload to rejoin room ${code}.`;
+      netStatus = t("net.lostRoom", { code });
       refreshOverlay();
     },
   });
   net = relay;
   lobby.preLink(lobbyLink(relay));
-  netStatusText(ui, `Room ${code} — connecting…`);
+  netStatusText(ui, t("net.roomConnecting", { code }));
   relay.start(config);
 }
 
@@ -2949,9 +2950,13 @@ function lobbyLink(l: NetLockstep | P2pLockstep): LobbyLink {
  * The original's refusals all read "Connection Denied!" (join_dialog.c,
  * the 0x13 arm): a version mismatch and a second joiner alike.
  */
-function netErrorText(errCode: number, where: string): string {
-  if (errCode === 1 || errCode === 2) return "Connection Denied!";
-  return `Cannot join ${where}: ${NET_ERROR_TEXT[errCode] ?? "unknown error"}`;
+function netErrorText(
+  errCode: number,
+  where: "net.cannotJoinRoom" | "net.cannotJoinLobby",
+  code: string,
+): string {
+  if (errCode === 1 || errCode === 2) return t("net.denied");
+  return t(where, { code, reason: t(NET_ERROR_KEY[errCode] ?? "net.error.unknown") });
 }
 
 /**
@@ -2965,7 +2970,7 @@ function connectP2pMode(code: string, ui: NetUi): void {
   const boot = readP2pBootstrap(code);
   const lobby = ui.lobby;
   const config = netConfig(seedFromCode(code));
-  netStatusText(ui, `Lobby ${code} — connecting…`);
+  netStatusText(ui, t("net.lobbyConnecting", { code }));
   let dropped = false;
   // The dialog's Cancel before the channels open: nothing to attach to yet.
   lobby.preLink({
@@ -2989,7 +2994,7 @@ function connectP2pMode(code: string, ui: NetUi): void {
         : undefined,
     joinPasswordHash: boot.role === "join" ? boot.passwordHash : undefined,
     onStatus: (text) => {
-      netStatusText(ui, text.startsWith("Lobby open") ? "Waiting for someone to join" : text);
+      netStatusText(ui, text === t("net.lobbyOpen") ? t("net.waitingJoin") : text);
     },
   })
     .then((session) => {
@@ -3014,18 +3019,18 @@ function connectP2pMode(code: string, ui: NetUi): void {
           onLobby: (m) => lobby.receive(m),
           onStart: (started, startedConfig) => netStarted(ui, startedConfig, started),
           onDesync: (tick, replay) => {
-            netStatus = `Desync detected at tick ${tick} — match ended. Replay downloaded.`;
+            netStatus = t("net.desync", { tick });
             refreshOverlay();
             downloadReplay(replay, `desync-${code}-t${tick}.mrep`);
           },
-          onError: (errCode) => netFailed(ui, netErrorText(errCode, `lobby ${code}`)),
+          onError: (errCode) => netFailed(ui, netErrorText(errCode, "net.cannotJoinLobby", code)),
           onClose: () => {
             if (p2pNet.isEnded === "desync") return;
             if (!p2pNet.isStarted) {
-              netFailed(ui, "Connection lost");
+              netFailed(ui, t("net.lost"));
               return;
             }
-            netStatus = `Connection to opponent lost — match over. Return to the menu to rematch.`;
+            netStatus = t("net.lostOpponent");
             refreshOverlay();
           },
         },
@@ -3036,7 +3041,13 @@ function connectP2pMode(code: string, ui: NetUi): void {
     })
     .catch((err: unknown) => {
       if (dropped) return;
-      netFailed(ui, `Lobby ${code}: ${err instanceof Error ? err.message : "connection failed"}`);
+      netFailed(
+        ui,
+        t("net.lobbyFailed", {
+          code,
+          reason: err instanceof Error ? err.message : t("p2p.connectionFailed"),
+        }),
+      );
     });
 }
 

@@ -6,6 +6,7 @@
 // twenty named slots (save_dialog.c): a save copies the config into the
 // selected slot under the typed name, a load copies a slot's config back.
 
+import { t } from "../../i18n/locale";
 import { BUG_HUNT_ROW, type FeConfig, normalizeConfig, recordPaWin, rowOfMap } from "./model";
 
 const CONFIG_KEY = "metropolis.frontend.v1";
@@ -98,8 +99,8 @@ export function saveToSlot(
   config: FeConfig,
 ): string | null {
   const trimmed = name.slice(0, SAVE_NAME_MAX);
-  if (trimmed.length === 0) return "Must enter a name.";
-  if (slot < 0 || slot >= SAVE_SLOTS) return "Must enter a name.";
+  if (trimmed.length === 0) return t("save.nameRequired");
+  if (slot < 0 || slot >= SAVE_SLOTS) return t("save.nameRequired");
   file.slot = slot;
   file.slots[slot] = { name: trimmed, config: normalizeConfig(JSON.parse(JSON.stringify(config))) };
   return null;

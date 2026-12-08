@@ -8,7 +8,8 @@
 //   2. START loads a solo match: the deep link is pushed, the HUD is up and the
 //      sim ticks,
 //   3. Escape opens the in-game menu,
-//   4. the service worker installs,
+//   4. `?lang=de` shows the front end in German,
+//   5. the service worker installs,
 // and that none of it logs a console error, throws, requests a missing file or
 // violates the build's Content-Security-Policy.
 //
@@ -145,7 +146,17 @@ try {
   if (!inGame) failures.push("match: Escape does not open the in-game menu");
   else console.log("match: in-game menu opens");
 
-  // 4. The service worker (production builds only): offline solo depends on it.
+  // 4. German: `?lang=de` renders the front end in the other language.
+  const german = await context.newPage();
+  await watch(german);
+  await german.goto(`${server.base}/?movies=0&lang=de`);
+  await german.waitForSelector(START, { timeout: 60_000 });
+  const newGame = await german.locator('button[data-fe="main_offline:0"]').textContent();
+  if (newGame !== "NEUES SPIEL") failures.push(`german: NEW GAME reads "${newGame}"`);
+  else console.log("german: the front end is German");
+  await german.close();
+
+  // 5. The service worker (production builds only): offline solo depends on it.
   const sw = await page.evaluate(async () => {
     const g = globalThis as unknown as PageGlobals;
     const ready = g.navigator.serviceWorker?.ready;

@@ -242,7 +242,7 @@ The host and join dialogs open with the Internet lobby already chosen (the
 only provider there is), with the lobby's password and listing and the room
 code. The profile dialog has a fourth preset, "Keyboard (WASD)"
 (`input/bindings.ts`), beside the original's three, and it is the
-default. All interface text is English.
+default. Interface text is English or German (§6).
 
 ### Movies
 
@@ -315,3 +315,42 @@ the sim stops under it; online the lockstep runs on (`fcop-fidelity.md` F16).
 `main.ts`; it is never the only way to reach a mode. The mapping lives in
 `menu/routing.ts` as pure functions, unit-tested without a DOM — keep it that
 way, because it is what the test harnesses drive.
+
+## 6. Languages: English and German
+
+The interface speaks English and German (owner's request, 2026-12). The setting
+is PREFERENCES' **Language** list — Automatic (the first of the browser's
+languages the game speaks, else English), English, Deutsch — stored client-side
+like the graphics and audio settings (`metropolis.locale.v1`). `?lang=en|de`
+forces a language for one page load without storing it.
+
+The text has two sources and so two tables (`src/i18n/messages.ts`):
+
+- **Metropolis' own strings** by key, `t("net.lost")`. Both languages hold every
+  key; `test/i18n.test.tsx` checks that and that their `{placeholders}` match.
+- **The original's strings**, which the generators import in English as data
+  (dialog templates, front-end captions, action and camera names), through
+  `original("Resume Game")`: English is the text itself, German a table keyed
+  by it. The same test walks the generated data and fails on a shown string
+  that is neither translated nor listed as kept.
+
+**Kept as they are:** the original's proper nouns — Precinct Assault, Sky
+Captain and his lines, the weapons, the arenas, the gamepad products — and the
+key names inside a binding ("Keyboard: NumPad8", the original's formatter).
+**Not translated:** what is drawn with the original's bitmap font, which has no
+umlauts (the results page, the map screen's marks), and the tooling surfaces
+(the debug text HUD of §2, the sandbox bench, the verification pins).
+
+The two UI worlds of §1 use the language differently:
+
+- The menu calls `t()` / `original()` while it renders. Ok in PREFERENCES
+  switches the language before the dialog closes, and closing re-renders.
+- The frame-loop world resolves text **once**: when an element is built (the
+  camera caption maps the seven names at construction) or when a status
+  changes (the net-status card). Nothing looks a string up per frame. The
+  language cannot change during a match — the in-game menu has no Language
+  list — so what a HUD resolved at its construction holds for its life.
+
+The module-level language is English until `initLocale()` runs at boot
+(`main.ts`); `bun test` never calls it, so every pure render in the tests is
+English on any machine.

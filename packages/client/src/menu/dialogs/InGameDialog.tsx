@@ -7,6 +7,7 @@
 
 import { useState } from "preact/hooks";
 import type { AudioEngine } from "../../audio/engine";
+import { t } from "../../i18n/locale";
 import type { Binding } from "../../input/bindings";
 import { FE_DIALOGS } from "../frontend/frontendData.generated";
 import { dialogLayout, W9Button, W9Window } from "../win9x/Win9x";
@@ -29,7 +30,7 @@ export function InGameDialog(props: {
   const [sub, setSub] = useState<"audio" | "controls" | null>(null);
   return (
     <>
-      <W9Window layout={L} label="Game Menu">
+      <W9Window layout={L} label={t("ingame.label")}>
         <W9Button
           rect={L.rect(INGAME_RESUME)}
           text={L.text(INGAME_RESUME)}
