@@ -22,7 +22,14 @@ bun run build          # production bundle (installable PWA, offline solo)
 bun run lint           # oxlint + oxfmt --check (bun run format to fix)
 bun run typecheck      # tsc per package
 bun run replay:verify  # re-simulate goldens against the current sim
+bun run smoke          # boot the BUILT client in headless Chromium: menu, START
+                       #   into a solo match, in-game menu, service worker
+bun run budget         # size budget of the built client
 ```
+
+CI (`.github/workflows/ci.yml`) runs three jobs: `check` (skills in sync, lint,
+typecheck, tests, golden replays), `determinism` (the goldens in V8 and
+JavaScriptCore) and `client` (build, smoke test, size budget).
 
 `bun run replay:verify:browser` re-runs every golden in Chromium (V8) and in
 Bun (JavaScriptCore) and asserts both engines reproduce the committed hash

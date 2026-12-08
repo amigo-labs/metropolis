@@ -42,6 +42,8 @@
     "replay:record:all": "bun run tools/determinism/src/recordAll.ts",
     "replay:verify": "bun run tools/determinism/src/cli.ts verify-goldens",
     "replay:verify:browser": "bun run tools/determinism/src/browserVerify.ts",
+    "smoke": "bun run tools/determinism/src/clientSmoke.ts",
+    "budget": "bun run tools/determinism/src/clientBudget.ts",
     "browsers": "bun run --filter @metropolis/tools-determinism browsers",
     "verify:arenas": "bun run tools/determinism/src/arenaShots.ts",
     "verify:units": "bun run tools/determinism/src/unitShots.ts",

@@ -43,3 +43,21 @@ jobs:
       # The Chromium revision that matches tools/determinism's playwright-core.
       - run: bun run browsers
       - run: bun run replay:verify:browser
+
+  # The bundle a player downloads: built, booted in a real browser, and held to
+  # its size budget. `check` never builds the client, so a broken production
+  # build would otherwise first show at the deploy.
+  client:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run browsers
+      - run: bun run build
+      # Menu, START into a solo match, in-game menu, service worker — with no
+      # console error, failed request or Content-Security-Policy violation.
+      - run: bun run smoke
+      - run: bun run budget

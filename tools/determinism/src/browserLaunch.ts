@@ -80,6 +80,38 @@ export async function startDevServer(port: number): Promise<DevServer> {
   };
 }
 
+/**
+ * Serves the BUILT client (`packages/client/dist`, `bun run build` first) with
+ * `vite preview` and polls it until it answers. Unlike startDevServer this is
+ * the production bundle: minified, service worker registered, the build's
+ * Content-Security-Policy in index.html.
+ */
+export async function startPreviewServer(port: number): Promise<DevServer> {
+  const base = `http://127.0.0.1:${port}`;
+  const preview = Bun.spawn(
+    ["bun", "x", "vite", "preview", "--port", String(port), "--strictPort", "--host", "127.0.0.1"],
+    { cwd: CLIENT_DIR, stdout: "ignore", stderr: "inherit", env: { ...process.env } },
+  );
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i++) {
+    ready = await fetch(base)
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (!ready) await Bun.sleep(500);
+  }
+  if (!ready) {
+    preview.kill();
+    throw new Error("vite preview did not become ready");
+  }
+  return {
+    base,
+    stop: async () => {
+      preview.kill();
+      await preview.exited;
+    },
+  };
+}
+
 export async function launchBrowser(): Promise<Browser> {
   return await chromium.launch({
     executablePath: chromiumExecutable(),

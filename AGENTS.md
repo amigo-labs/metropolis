@@ -31,6 +31,11 @@ owner decision; the multi-view renderer infrastructure remains for post-v1 2v2.)
 - `bun run format` — oxfmt (write)
 - `bun run dev` — client dev server
 - `bun run replay:verify` — run golden replays against current sim (Phase 0+)
+- `bun run replay:verify:browser` — the same goldens in Chromium (V8) and Bun
+  (JavaScriptCore); CI job `determinism`
+- `bun run build` then `bun run smoke` / `bun run budget` — boot the built
+  client in headless Chromium (menu → solo match) and check its size budget;
+  CI job `client`
 
 ## Hard rules — determinism (packages/sim)
 
