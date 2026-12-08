@@ -1,0 +1,21 @@
+# Dependabot keeps the Bun lockfile in step: without the "bun" ecosystem it
+# would only edit package.json, and CI fails on `bun install --frozen-lockfile`.
+version: 2
+updates:
+  - package-ecosystem: "bun"
+    # Workspace root: bun.lock lives here and covers packages/* and tools/*.
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # Patch and minor updates together in one PR; a major gets its own.
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
