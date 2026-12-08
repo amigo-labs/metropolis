@@ -82,6 +82,14 @@ the relay:
 - `run_worker_first = ["/room/*"]` keeps the relay WebSocket routes on the
   Worker + Durable Object.
 
+The production build carries its security headers with it
+(`packages/client/src/build/securityHeaders.ts`): a Content-Security-Policy as a
+`<meta>` in the built `index.html` (same-origin scripts only, no eval), and a
+`_headers` file in the dist root that Cloudflare's asset layer applies to every
+static response (no framing, `nosniff`, no referrer, HSTS, an immutable cache
+for the hashed bundle). The dev server has neither. `bun run smoke` fails on any
+CSP violation.
+
 Because the client and relay share one origin, opening the deployed URL boots
 the title screen and Solo/Couch play immediately, and **online 1v1 works with
 no extra host** — the client's relay URL defaults to `wss://<host>/room/<CODE>`.

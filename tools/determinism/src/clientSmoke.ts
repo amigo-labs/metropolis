@@ -103,6 +103,12 @@ try {
   // 1. Bare URL: the front end. ?movies=0 leaves the boot movie out (23 MB of
   // video is not what this checks).
   await page.goto(`${server.base}/?movies=0`);
+  // The policy must be in force, or "no CSP violation" below proves nothing.
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute("content", { timeout: 10_000 })
+    .catch(() => null);
+  if (!csp?.includes("script-src 'self'")) failures.push("index.html carries no CSP");
   const gl = await webglRenderer(page);
   if (gl === null) failures.push("no WebGL2 context — nothing can render");
   await page.waitForSelector(START, { timeout: 60_000 });
