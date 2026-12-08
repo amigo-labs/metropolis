@@ -1,9 +1,9 @@
 {
-  "$comment": "Agent skills: this repository's own skills live in .agents/skills and are mirrored for Claude Code and Grok. Shared skills from amigo-labs/skills can be added to `skills`. Update: node .agents/sync.mjs. Mirror only: node .agents/sync.mjs --mirror. Check: node .agents/sync.mjs --check.",
+  "$comment": "Agent skills: the shared spec workflow and qa are vendored from amigo-labs/skills; this repository's own skills (verify-pin) live in .agents/skills too. All are mirrored for Claude Code and Grok. Update: node .agents/sync.mjs. Mirror only: node .agents/sync.mjs --mirror. Check: node .agents/sync.mjs --check. See https://github.com/amigo-labs/skills.",
   "source": "https://github.com/amigo-labs/skills.git",
   "ref": "main",
-  "skills": [],
+  "skills": ["spec", "spec-build", "spec-check", "spec-extract", "spec-fix", "qa"],
   "mirrors": [".claude/skills", ".grok/skills"],
-  "claudeHooks": false,
-  "agentsMd": []
+  "claudeHooks": true,
+  "agentsMd": ["spec-workflow"]
 }

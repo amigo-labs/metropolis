@@ -1,0 +1,152 @@
+{
+  "$comment": "Quality gates for the qa, spec-build and spec-check skills (node .agents/skills/qa/scripts/gates.mjs fast|full) and the Claude Code hooks in .claude/hooks/. `stop` runs in the Claude Code Stop hook after every turn that changed code and takes seconds. `fast` runs before every commit (Claude Code commit gate) and in spec-build after each block: AGENTS.md wants the sim tests green before any commit, so the tests and the golden replays are in it. `full` mirrors .github/workflows/ci.yml: job `check`, job `determinism` (the goldens in Chromium and Bun) and job `client` (build, browser smoke test, size budget). The browser gates need a Chromium: CHROMIUM_PATH, or the one `bun run browsers` installs. `stop` and `fast` are filtered by `paths` (prefixes of changed repository paths). `needs` lists the ids a gate waits for; gates without needs between them run in parallel. Optional per gate: `fix`, `note`, `timeoutMinutes`.",
+  "stop": [
+    {
+      "id": "stop-lint",
+      "name": "oxlint + oxfmt",
+      "cwd": ".",
+      "command": "bun run lint",
+      "fix": "bun run format",
+      "paths": [
+        "packages/",
+        "tools/",
+        "package.json",
+        ".oxlintrc.json",
+        ".oxfmtrc.json",
+        ".agents/gates.json",
+        ".agents/skills.json"
+      ],
+      "needs": []
+    }
+  ],
+  "fast": [
+    {
+      "id": "lint",
+      "name": "oxlint + oxfmt",
+      "cwd": ".",
+      "command": "bun run lint",
+      "fix": "bun run format",
+      "needs": []
+    },
+    {
+      "id": "typecheck",
+      "name": "tsc per package",
+      "cwd": ".",
+      "command": "bun run typecheck",
+      "paths": ["packages/", "tools/", "tsconfig", "package.json", "bun.lock"],
+      "needs": []
+    },
+    {
+      "id": "test",
+      "name": "bun test",
+      "cwd": ".",
+      "command": "bun test",
+      "note": "A red golden-replay test means the sim's hashes moved. That is never fixed by regenerating: either the change leaked into the sim by accident, or it is an intended sim change, which bumps SIM_VERSION and regenerates the goldens in the same commit with the reason in the commit message (AGENTS.md determinism rule 6).",
+      "paths": ["packages/", "tools/", "tsconfig", "package.json", "bun.lock"],
+      "needs": []
+    },
+    {
+      "id": "replay",
+      "name": "golden replays",
+      "cwd": ".",
+      "command": "bun run replay:verify",
+      "note": "See the note on `test`: a moved hash is a finding, not a fixture to refresh.",
+      "paths": ["packages/sim/", "tools/determinism/"],
+      "needs": []
+    },
+    {
+      "id": "agent-skills",
+      "name": "agent skills in sync",
+      "cwd": ".",
+      "command": "node .agents/sync.mjs --check",
+      "note": "Shared skills are edited in amigo-labs/skills and synced with `node .agents/sync.mjs`; this repository's own skills (verify-pin) are edited in .agents/skills, then `node .agents/sync.mjs --mirror`.",
+      "paths": [".agents/", ".claude/", ".grok/", "AGENTS.md"],
+      "needs": []
+    }
+  ],
+  "full": [
+    {
+      "id": "agent-skills",
+      "name": "agent skills in sync",
+      "cwd": ".",
+      "command": "node .agents/sync.mjs --check",
+      "note": "Shared skills are edited in amigo-labs/skills and synced with `node .agents/sync.mjs`; this repository's own skills (verify-pin) are edited in .agents/skills, then `node .agents/sync.mjs --mirror`.",
+      "needs": []
+    },
+    {
+      "id": "lint",
+      "name": "oxlint + oxfmt",
+      "cwd": ".",
+      "command": "bun run lint",
+      "fix": "bun run format",
+      "needs": []
+    },
+    {
+      "id": "typecheck",
+      "name": "tsc per package",
+      "cwd": ".",
+      "command": "bun run typecheck",
+      "needs": []
+    },
+    {
+      "id": "test",
+      "name": "bun test",
+      "cwd": ".",
+      "command": "bun test",
+      "note": "A red golden-replay test means the sim's hashes moved. That is never fixed by regenerating: either the change leaked into the sim by accident, or it is an intended sim change, which bumps SIM_VERSION and regenerates the goldens in the same commit with the reason in the commit message (AGENTS.md determinism rule 6).",
+      "needs": []
+    },
+    {
+      "id": "replay",
+      "name": "golden replays",
+      "cwd": ".",
+      "command": "bun run replay:verify",
+      "note": "See the note on `test`: a moved hash is a finding, not a fixture to refresh.",
+      "needs": []
+    },
+    {
+      "id": "replay-browser",
+      "name": "golden replays in Chromium (V8) and Bun (JavaScriptCore)",
+      "cwd": ".",
+      "command": "bun run replay:verify:browser",
+      "note": "A divergence between the engines means the sim used an operation that is not IEEE-exact (AGENTS.md determinism rules 1-2): report the replay and the tick, fix the sim, do not regenerate. Needs a Chromium: CHROMIUM_PATH, or `bun run browsers`.",
+      "needs": ["replay"]
+    },
+    {
+      "id": "build",
+      "name": "client build",
+      "cwd": ".",
+      "command": "bun run build",
+      "needs": ["typecheck"]
+    },
+    {
+      "id": "smoke",
+      "name": "browser smoke test of the built client",
+      "cwd": ".",
+      "command": "bun run smoke",
+      "note": "Boots packages/client/dist in headless Chromium: menu, START into a solo match, in-game menu, German, service worker; any console error, failed request or Content-Security-Policy violation is red. A CSP violation is fixed in the client or, if the client truly needs the source, in packages/client/src/build/securityHeaders.ts with the reason beside it. Needs a Chromium: CHROMIUM_PATH, or `bun run browsers`.",
+      "needs": ["build", "replay-browser"]
+    },
+    {
+      "id": "budget",
+      "name": "size budget",
+      "cwd": ".",
+      "command": "bun run budget",
+      "note": "Crossing a limit in tools/determinism/src/clientBudget.ts is a decision for the user, not a number to raise in passing.",
+      "needs": ["build"]
+    }
+  ],
+  "suppressionExtensions": [".ts", ".tsx", ".mts", ".js", ".mjs", ".html"],
+  "suppressions": [
+    "@ts-ignore",
+    "@ts-expect-error",
+    "@ts-nocheck",
+    "oxlint-disable",
+    "eslint-disable",
+    "test.skip(",
+    "test.todo(",
+    "test.skipIf(",
+    "describe.skip(",
+    "describe.skipIf("
+  ]
+}

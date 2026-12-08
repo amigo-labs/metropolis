@@ -4,8 +4,11 @@ Browser-based arena strategy-action game — a homage to the *Precinct
 Assault* mode of Future Cop: L.A.P.D. (1998). One deterministic lockstep
 simulation drives solo vs. AI and online 1v1. Title: **Metropolis**.
 
-Read `AGENTS.md` (hard rules) and `docs/specs/` (source of truth) before
-touching code. Work follows `PLAN.md` phase by phase.
+Read `AGENTS.md` (hard rules) and `docs/specs/` (source of truth, index in
+`docs/specs/README.md`) before touching code. `PLAN.md` holds the open work;
+the finished phases are in `docs/plan-history.md`, the decisions behind them in
+`docs/adrs/`. New features start as a feature spec (`AGENTS.md`, "Spec-driven
+workflow").
 
 ## Quickstart
 
@@ -31,7 +34,13 @@ bun run budget         # size budget of the built client
 
 CI (`.github/workflows/ci.yml`) runs three jobs: `check` (skills in sync, lint,
 typecheck, tests, golden replays), `determinism` (the goldens in V8 and
-JavaScriptCore) and `client` (build, smoke test, size budget).
+JavaScriptCore) and `client` (build, smoke test, size budget). The same
+commands are the quality gates in `.agents/gates.json`:
+
+```sh
+node .agents/skills/qa/scripts/gates.mjs fast   # before a commit
+node .agents/skills/qa/scripts/gates.mjs full   # everything CI runs
+```
 
 `bun run replay:verify:browser` re-runs every golden in Chromium (V8) and in
 Bun (JavaScriptCore) and asserts both engines reproduce the committed hash
@@ -47,6 +56,9 @@ installs (the pinned `playwright-core` revision).
 - `tools/determinism` — replay record/verify CLI + cross-engine harness
 - `tools/generators` — authoring-time generators (committed sin LUT, map JSON, and
   brand icons/backdrop from `assets/brand/` via `genBrand.py`)
+- `docs/specs` — design specs and feature specs; `docs/adrs` — decisions
+- `.agents` — agent skills (`skills/`, mirrored to `.claude/` and `.grok/`) and
+  the quality gates (`gates.json`)
 
 ## Online 1v1 (Phase 6)
 
@@ -93,7 +105,7 @@ for the hashed bundle). The dev server has neither. `bun run smoke` fails on any
 CSP violation.
 
 Because the client and relay share one origin, opening the deployed URL boots
-the title screen and Solo/Couch play immediately, and **online 1v1 works with
+the title screen and solo play immediately, and **online 1v1 works with
 no extra host** — the client's relay URL defaults to `wss://<host>/room/<CODE>`.
 Two players just open `…/?online=ABCDE` with the same 5-char code (or use the
 menu's host/join). The whole thing runs offline in dev with `wrangler dev` from
