@@ -26,7 +26,9 @@ bun run replay:verify  # re-simulate goldens against the current sim
 
 `bun run replay:verify:browser` re-runs every golden in Chromium (V8) and in
 Bun (JavaScriptCore) and asserts both engines reproduce the committed hash
-sequences bit-exactly (needs a Chromium binary; set `CHROMIUM_PATH`).
+sequences bit-exactly. CI runs it on every push (job `determinism`). It needs a
+Chromium binary: `CHROMIUM_PATH` if set, else the one `bun run browsers`
+installs (the pinned `playwright-core` revision).
 
 ## Layout
 

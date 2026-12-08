@@ -12,11 +12,23 @@
 // asset 404s, glTF parse failures, gross misalignment and missing decks —
 // everything except hardware-driver-specific quirks.
 
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 /** Default Chromium in this image; override with CHROMIUM_PATH. */
 export const CHROMIUM_DEFAULT = "/opt/pw-browsers/chromium";
+
+/**
+ * The Chromium to launch: CHROMIUM_PATH when set, else this image's binary when
+ * it exists, else undefined — Playwright then uses the browser its own
+ * `playwright-core install chromium` downloaded, which is what CI has.
+ */
+export function chromiumExecutable(): string | undefined {
+  const override = process.env.CHROMIUM_PATH;
+  if (override) return override;
+  return existsSync(CHROMIUM_DEFAULT) ? CHROMIUM_DEFAULT : undefined;
+}
 export const ROOT = join(import.meta.dir, "..", "..", "..");
 export const CLIENT_DIR = join(ROOT, "packages", "client");
 
@@ -70,7 +82,7 @@ export async function startDevServer(port: number): Promise<DevServer> {
 
 export async function launchBrowser(): Promise<Browser> {
   return await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH ?? CHROMIUM_DEFAULT,
+    executablePath: chromiumExecutable(),
     headless: true,
     args: SWIFTSHADER_ARGS,
   });
