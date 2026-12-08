@@ -5,6 +5,10 @@ policy. There is no license restriction on committed assets; this file tracks
 provenance for third-party assets (name, author, source URL, license) where the
 source is known.
 
+The project's own code is under the MIT licence (`LICENSE`). That licence does
+not extend to the assets below that come from Future Cop: L.A.P.D. or carry a
+licence of their own — the README's "Licence" section says what is covered.
+
 ## In-house assets (CC0)
 
 Authored for this project and released under

@@ -125,3 +125,27 @@ per-tick FNV-1a hash sequences; `bun test` re-simulates them. Any sim change
 that alters hashes must bump `SIM_VERSION` and regenerate goldens in the same
 commit (`bun tools/determinism/src/cli.ts record drive-01 packages/sim/test/goldens/golden-01-drive.mrep`)
 with justification in the commit message.
+
+## Licence
+
+The project's own work is under the [MIT licence](LICENSE): the code in
+`packages/` and `tools/`, the specs and documentation, and the project's own
+and generated material that `CREDITS.md` does not place under another licence.
+
+**The MIT licence does not cover everything in this repository.** Not under it:
+
+- **Everything extracted or derived from Future Cop: L.A.P.D.** — the arena
+  meshes and textures, the unit, prop and X1-Alpha models and animations, the
+  sounds, voice lines, music and movies, the front end's and the HUD's bitmaps
+  and fonts, and the map, logic and rule data rebuilt from the original's
+  mission files. They remain the property of their owner, Electronic Arts; the
+  licence in `LICENSE` grants no rights to them.
+- **The names, logos and designs of Electronic Arts and Future Cop: L.A.P.D.**,
+  the X1-Alpha's design included. They are their owner's trademarks and designs.
+- **Third-party and separately licensed assets**, which keep their own
+  licences: the in-house assets released as CC0, any CC-BY item, and the Saira
+  SemiCondensed font (SIL OFL 1.1).
+
+[`CREDITS.md`](CREDITS.md) lists each asset's provenance and licence; for a
+file that is not the project's own code, it is the place to look before
+reusing it.
