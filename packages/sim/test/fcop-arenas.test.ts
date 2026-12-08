@@ -262,10 +262,15 @@ const ARENAS: ArenaExpectation[] = [
     // SIM_VERSION 94: the ground lattice keeps its own kerbs and shafts (the
     // carve used to read the bare snapshot and write it back over them): 2676
     // kerbs over all three lattices, 33 carved, 7 to reconnect.
-    wallsVPin: 1752677752,
+    // SIM_VERSION 118 (P17): the decks reach the cells the original's plates
+    // cover, and a kerb is measured against the deck there: wallsV moves.
+    wallsVPin: 2944918616,
     wallsHPin: 4213323856,
     // Slim's decks, less the lift shafts: the spawns' platforms and the bridges.
-    layerCells: [1847, 98],
+    // 1847 -> 2248 at SIM_VERSION 118 (P17): the bridgeheads and the raised
+    // road between the bridges, which the dump's per-point mark left out; 98 ->
+    // 134 on the second deck, the platforms' rims.
+    layerCells: [2248, 134],
     turretSpots: 29,
     outpostSpots: 4, // the original's four claim zones (fcop-re/outposts.md)
     dummySpots: 0,
@@ -289,12 +294,15 @@ const ARENAS: ArenaExpectation[] = [
     // 36 -> 33 at SIM_VERSION 65: the turret pad at (86-87, 135-136) is no
     // longer stamped into the ground (its deck carries it), and the 3 edges
     // across its rim are gone with the stamp.
-    steepLaneEdges: 33,
-    hardWallLaneEdges: 33, // of 640 edges; smallest blocking rise 0.85 m
+    // 33 -> 23 at SIM_VERSION 118 (P17): ten edges ran over a bridgehead, where
+    // the ground sloped into the trench under the deck; the hover's probe still
+    // meets them from below (walkerOnlyEdges 15 -> 25).
+    steepLaneEdges: 23,
+    hardWallLaneEdges: 23, // of 640 edges; smallest blocking rise 0.85 m
     steepLaneSteps: 3,
     hardWallLaneSteps: 3,
     hoverBlockedEdges: 42,
-    walkerOnlyEdges: 15,
+    walkerOnlyEdges: 25,
     hoverOnlyEdges: 6,
     hoverBlockedLaneSteps: 5,
     hoverDrivableTeams: 1,
@@ -369,9 +377,10 @@ const ARENAS: ArenaExpectation[] = [
     // lift shafts, 424 kerbs, 139 carved for the roads (was 312), 11 to
     // reconnect.
     // SIM_VERSION 94: as proving-ground, 2668 kerbs, 34 carved, 7 to reconnect.
+    // SIM_VERSION 118 (P17): as proving-ground.
     wallsVPin: 2597345913,
-    wallsHPin: 488937988,
-    layerCells: [1839, 98],
+    wallsHPin: 169201570,
+    layerCells: [2237, 134],
     turretSpots: 29,
     outpostSpots: 4, // the original's four claim zones (fcop-re/outposts.md)
     dummySpots: 0,
@@ -391,12 +400,13 @@ const ARENAS: ArenaExpectation[] = [
     // SIM_VERSION 39: as proving-ground (the same terrain): 43 -> 37 steep,
     // 13 -> 37 walls.
     // 37 -> 34 at SIM_VERSION 65, as proving-ground (the pad stamp is gone).
-    steepLaneEdges: 34,
-    hardWallLaneEdges: 34, // of 661 edges; smallest blocking rise 0.85 m
+    // 34 -> 24 at SIM_VERSION 118 (P17), as proving-ground.
+    steepLaneEdges: 24,
+    hardWallLaneEdges: 24, // of 661 edges; smallest blocking rise 0.85 m
     steepLaneSteps: 3,
     hardWallLaneSteps: 3,
     hoverBlockedEdges: 43,
-    walkerOnlyEdges: 16,
+    walkerOnlyEdges: 26,
     hoverOnlyEdges: 7,
     hoverBlockedLaneSteps: 5,
     hoverDrivableTeams: 2,

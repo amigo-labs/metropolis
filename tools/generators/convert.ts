@@ -30,7 +30,9 @@
 // Usage: bun tools/generators/convert.ts [arena-id|all] [src-dir] [--re-repo <path>]
 // src-dir defaults to <RE checkout>/extracted/heightmaps (reRepo.ts).
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { type PlateStack, plateStackOf } from "./fcopTerrain";
 import { requireReRepo } from "./reRepo";
 
 const HEIGHT_SCALE = 0.03125; // 1/32 m — keep in sync with packages/sim/src/map.ts
@@ -104,6 +106,9 @@ interface ArenaSpec {
    *  around it. Only Conft's ring grates are that; Slim's and Joke's few flush
    *  spots are holes the original's walker drops into, and stay as they are. */
   coveredPits?: boolean;
+  /** Carry each deck onto the cells at its ends the original's plates cover
+   *  (`coverBridgeheads` below): Slim's and Joke's bridges over the trench. */
+  bridgeheads?: boolean;
 }
 
 // --- Arena specs --------------------------------------------------------------
@@ -362,6 +367,7 @@ const PROVING_GROUND: ArenaSpec = {
   id: "proving-ground",
   mission: "Slim",
   layered: true,
+  bridgeheads: true,
   spawns: RIM_SPAWNS,
   basePlots: RIM_BASE_PLOTS,
   bases: RIM_BASES,
@@ -545,6 +551,7 @@ const BUG_HUNT: ArenaSpec = {
   id: "bug-hunt",
   mission: "Joke",
   layered: true,
+  bridgeheads: true,
   spawns: RIM_SPAWNS,
   basePlots: RIM_BASE_PLOTS,
   bases: RIM_BASES,
@@ -818,10 +825,99 @@ function coverPits(src: TerrainJson): number {
   return count;
 }
 
+/** World units a metre, and the dump's grid against the original's: one Til on x. */
+const WU = 8192;
+const DUMP_OFFSET_X = 16;
+/** A plate counts as the deck's when it lies this close to the deck's height, m. */
+const BRIDGEHEAD_EPS = 0.05;
+
+/**
+ * Bridgeheads (fcop-fidelity.md P17): carries a deck onto the cells at its
+ * ends that the original's own plates cover.
+ *
+ * The dump marks a deck per POINT, where a second floor stands over the
+ * ground, and the sim reads that mark per CELL, at the cell's low corner. A
+ * bridge that leaves flush ground has no second floor at the bank's points --
+ * there the ground IS the bridge -- so the cell between the bank and the first
+ * marked point is left to the ground, which the dump gives as the lowest floor
+ * at each point: it slopes from the bank into the trench, and a walker slides
+ * down it under the deck that begins a metre on.
+ *
+ * The original has no such cell: its walker stands on the highest plate below
+ * it (`terrain_surface_at` 0x00453ef0), and over that cell lie two plates, the
+ * trench's and the bridge's. So a cell that touches a deck (one of its corners
+ * is marked) takes the deck's mark when, at four points inside it, the
+ * original stacks a second plate at the deck's height over another, and the
+ * deck stands more than a step over the sim's ground at its middle. Lower decks first; a cell is
+ * given to one deck only. Returns the cells marked.
+ */
+function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
+  const [W, H] = src.size;
+  const g = src.walk_height;
+  const bilinear = (h: number[][], r: number, c: number, fy: number, fx: number): number => {
+    const top = h[r][c] + (h[r][c + 1] - h[r][c]) * fx;
+    const bottom = h[r + 1][c] + (h[r + 1][c + 1] - h[r + 1][c]) * fx;
+    return (top + (bottom - top) * fy) * HEIGHT_SCALE;
+  };
+  const taken = new Uint8Array(W * H);
+  let count = 0;
+  for (const deck of src.layers ?? []) {
+    const rows = deck.mask.map((row) => row.split(""));
+    const on = (r: number, c: number): boolean =>
+      r >= 0 && c >= 0 && r < H && c < W && rows[r][c] === "1";
+    // A cell is the deck's where the original has a floor at the deck's height
+    // at four points inside it and the sim's ground lies below it at one of them.
+    const plated = (r: number, c: number): boolean => {
+      let above = false;
+      for (const fy of [0.25, 0.75]) {
+        for (const fx of [0.25, 0.75]) {
+          const want = bilinear(deck.heights, r, c, fy, fx);
+          const plates = stack(
+            Math.round((r + fy) * WU),
+            Math.round((c + fx - DUMP_OFFSET_X) * WU),
+          );
+          if (!plates.some((p) => Math.abs(p / WU - want) <= BRIDGEHEAD_EPS)) return false;
+          if (want - bilinear(g, r, c, fy, fx) > BRIDGEHEAD_EPS) above = true;
+        }
+      }
+      return above;
+    };
+    // Outward from the deck's own cells until nothing more joins: a cell joins
+    // when a cell beside it is the deck's (the mark is the cell's low corner).
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (let r = 0; r < H - 1; r++) {
+        for (let c = 0; c < W - 1; c++) {
+          if (rows[r][c] === "1" || taken[r * W + c] === 1) continue;
+          if (!on(r - 1, c) && !on(r + 1, c) && !on(r, c - 1) && !on(r, c + 1)) continue;
+          if (!plated(r, c)) continue;
+          rows[r][c] = "1";
+          taken[r * W + c] = 1;
+          count++;
+          grew = true;
+        }
+      }
+    }
+    deck.mask = rows.map((row) => row.join(""));
+  }
+  return count;
+}
+
 async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   const srcPath = `${srcDir}/${spec.mission}_terrain.json`;
   const src = (await Bun.file(srcPath).json()) as TerrainJson;
   const pitPoints = spec.coveredPits ? coverPits(src) : 0;
+  const headCells = spec.bridgeheads
+    ? coverBridgeheads(
+        src,
+        plateStackOf(
+          new Uint8Array(
+            readFileSync(join(srcDir, "..", "..", "fixtures", "missions", spec.mission)),
+          ),
+        ),
+      )
+    : 0;
 
   const [SRC_W, SRC_H] = src.size;
   const wh = src.walk_height;
@@ -1141,6 +1237,7 @@ async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   );
   console.log(`  walls: ${wallVCount} vertical + ${wallHCount} horizontal segments`);
   if (spec.coveredPits) console.log(`  covered pits: ${pitPoints} points lifted onto their grates`);
+  if (spec.bridgeheads) console.log(`  bridgeheads: ${headCells} cells carried onto their decks`);
   const s0 = spec.spawns[0];
   const s1 = spec.spawns[1];
   console.log(

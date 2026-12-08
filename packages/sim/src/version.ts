@@ -1747,4 +1747,15 @@
 //     the contact model's foot height (SHAPE_STATE_WORDS 9). Maps without
 //     plates (the test maps, the sandbox) keep the wall lattice's 2D test.
 //     Every golden diverges.
-export const SIM_VERSION = 117;
+// v118: proving-ground's and bug-hunt's decks reach every cell the original's
+//     plates cover (fcop-fidelity.md P17; `terrain_surface_at` 0x00453ef0).
+//     The dump marks a deck per point, where a second floor stands over the
+//     ground, and the sim reads the mark at a cell's low corner: the cell
+//     between a bank and a bridge's first marked point was the ground's, which
+//     slopes from the bank into the trench, and a walker on the road slid under
+//     the bridge and stood in the trench. Stage 1 (convert.ts coverBridgeheads,
+//     ArenaSpec.bridgeheads) grows each deck over the cells beside it where the
+//     original has a floor at the deck's height and the sim's ground lies
+//     below: 437 cells on Slim, 434 on Joke. No golden plays on either arena;
+//     their hash sequences stand and only the version they carry moves.
+export const SIM_VERSION = 118;
