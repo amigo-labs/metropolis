@@ -5,6 +5,7 @@
 // state, and `bun test` can render these to a string.
 
 import type { ComponentChildren, JSX } from "preact";
+import { original, t } from "../../i18n/locale";
 import type { FeControl, FeDialog } from "../frontend/types";
 import {
   type BaseUnits,
@@ -47,7 +48,7 @@ export function dialogLayout(dialog: FeDialog): DialogLayout {
     bu,
     ctl,
     rect: (id) => mapDialogRect(ctl(id).dlu, bu),
-    text: (id) => ctl(id).text ?? "",
+    text: (id) => original(ctl(id).text ?? ""),
     at: (dlu) => mapDialogRect(dlu, bu),
   };
 }
@@ -79,7 +80,7 @@ export function W9Window(props: {
   const size = dialogWindowSize(d.dlu, layout.bu, hasCaption, edge);
   const extra = props.extraHeight ?? 0;
   const at = centreOnScreen(size.width, size.height + extra);
-  const caption = props.caption ?? d.caption ?? "";
+  const caption = props.caption ?? (d.caption ? original(d.caption) : "");
   return (
     <div class="w9-modal" onPointerDown={stop} onPointerUp={stop} onPointerMove={stop}>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a dialog takes its own keys */}
@@ -99,7 +100,7 @@ export function W9Window(props: {
               <button
                 type="button"
                 class="w9-close"
-                aria-label="Close"
+                aria-label={t("w9.close")}
                 tabIndex={-1}
                 onClick={props.onClose}
               />
@@ -291,7 +292,7 @@ export function W9Combo(props: {
         type="button"
         class="w9-combo-drop"
         tabIndex={-1}
-        aria-label={`Open ${props.label}`}
+        aria-label={t("w9.open", { label: props.label })}
         disabled={props.disabled}
         onClick={props.onToggle}
       />
@@ -452,7 +453,7 @@ export function W9MessageBox(props: {
           <button
             type="button"
             class="w9-close"
-            aria-label="Close"
+            aria-label={t("w9.close")}
             tabIndex={-1}
             onClick={() => props.onAnswer(props.buttons.includes("No") ? "No" : "OK")}
           />
@@ -476,7 +477,7 @@ export function W9MessageBox(props: {
                 width: btnW,
                 height: 23,
               }}
-              text={b}
+              text={original(b)}
               isDefault={i === 0}
               autoFocus={i === 0}
               onClick={() => props.onAnswer(b)}

@@ -11,6 +11,7 @@
 // them are text too: the 640 x 480 bitmaps blur at a modern window's size.
 
 import type { JSX } from "preact";
+import { original } from "../../i18n/locale";
 import { FE_CONNECTED_TO, FE_LOADING_SCREEN, FE_PORTRAITS } from "./frontendData.generated";
 import {
   type FeScreen,
@@ -58,7 +59,7 @@ function ConnectedTo(props: { peer: string }) {
         class="fe-gdi"
         style={`left:${c.caption.at[0]}px;top:${c.caption.at[1]}px;color:${rgb(c.caption.rgb)}`}
       >
-        {c.caption.text}
+        {original(c.caption.text)}
       </span>
       <span
         class="fe-gdi"
@@ -138,7 +139,7 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
           style={`left:${p.x + BTN_INSET}px;top:${p.y + BTN_INSET}px;width:${p.w - 2 * BTN_INSET}px;height:${p.h - 2 * BTN_INSET}px`}
           onClick={() => fire(role, i)}
         >
-          {name}
+          {original(name)}
         </button>,
       );
     }
@@ -154,7 +155,7 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
             data-fe={`${g.key}:m${i}`}
             style={`left:${m.x}px;top:${m.y}px;width:${e.w}px;height:${e.h}px`}
           >
-            {e.label}
+            {original(e.label)}
           </span>,
         );
     }

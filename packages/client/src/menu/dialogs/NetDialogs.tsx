@@ -19,6 +19,7 @@
 // Player Name is the lobby's name for this side, 15 characters.
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../../i18n/locale";
 import { hashLobbyPassword, storeP2pBootstrap } from "../../net/p2pSession";
 import { FE_DIALOGS } from "../frontend/frontendData.generated";
 import { loadPlayerName, NAME_LIMIT, type NetLobby, storePlayerName } from "../frontend/netLobby";
@@ -36,7 +37,9 @@ import {
 } from "../win9x/Win9x";
 
 /** Connection Type's two rows: the transports Metropolis has. */
-export const CONNECTION_TYPES: readonly string[] = ["Internet Lobby", "Internet Room Code"];
+export function connectionTypes(): readonly string[] {
+  return [t("net.type.lobby"), t("net.type.room")];
+}
 const LOBBY = 0;
 const ROOM = 1;
 const loadName = loadPlayerName;
@@ -127,7 +130,7 @@ export function HostDialog(props: NetDialogProps) {
       .then((b: { available: boolean } | null) => {
         if (!live || !b) return;
         setSoldOut(!b.available);
-        if (!b.available) setStatus("Sold out for today (midnight UTC)");
+        if (!b.available) setStatus(t("net.soldOut"));
       })
       .catch(() => {});
     return () => {
@@ -158,7 +161,7 @@ export function HostDialog(props: NetDialogProps) {
       <W9Group rect={L.rect(1156)} text={L.text(1156)} />
       <W9Combo
         rect={L.rect(1144)}
-        items={CONNECTION_TYPES}
+        items={connectionTypes()}
         selected={type}
         open={open}
         label={L.text(1156)}
@@ -167,7 +170,7 @@ export function HostDialog(props: NetDialogProps) {
         onPick={(i) => {
           setType(i);
           setOpen(false);
-          setStatus(i === ROOM ? `Share the room code ${code}` : "");
+          setStatus(i === ROOM ? t("net.shareCode", { code }) : "");
         }}
       />
       <W9Group rect={L.rect(1151)} text={L.text(1151)} />
@@ -197,11 +200,15 @@ export function HostDialog(props: NetDialogProps) {
       />
       <W9Button rect={L.rect(1147)} text={L.text(1147)} onClick={session.cancel} />
       {/* Metropolis: the lobby's password and listing. */}
-      <W9Group rect={L.at([7, 199, 167, 34])} text="Lobby" disabled={type !== LOBBY} />
-      <W9Static rect={L.at([14, 213, 36, 8])} text="Password" disabled={type !== LOBBY} />
+      <W9Group
+        rect={L.at([7, 199, 167, 34])}
+        text={t("net.lobbyGroup")}
+        disabled={type !== LOBBY}
+      />
+      <W9Static rect={L.at([14, 213, 36, 8])} text={t("net.password")} disabled={type !== LOBBY} />
       <W9Edit
         rect={L.at([52, 210, 70, 14])}
-        label="Lobby password (optional)"
+        label={t("net.passwordOptional")}
         value={password}
         password
         disabled={type !== LOBBY}
@@ -209,7 +216,7 @@ export function HostDialog(props: NetDialogProps) {
       />
       <W9Check
         rect={L.at([128, 212, 44, 10])}
-        text="Public"
+        text={t("net.public")}
         checked={isPublic}
         disabled={type !== LOBBY}
         onChange={setPublic}
@@ -234,18 +241,18 @@ export function JoinDialog(props: NetDialogProps) {
   useEffect(() => {
     if (type !== LOBBY) return;
     let live = true;
-    setStatus("Looking for games...");
+    setStatus(t("net.looking"));
     fetch(`${apiBase()}/api/lobbies`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data: { lobbies: Lobby[] }) => {
         if (!live) return;
         setLobbies(data.lobbies);
-        setStatus(data.lobbies.length ? "" : "No games available");
+        setStatus(data.lobbies.length ? "" : t("net.none"));
       })
       .catch(() => {
         if (!live) return;
         setLobbies([]);
-        setStatus("Lobby list unavailable");
+        setStatus(t("net.listUnavailable"));
       });
     return () => {
       live = false;
@@ -258,7 +265,7 @@ export function JoinDialog(props: NetDialogProps) {
     if (type === ROOM) {
       const c = normalizeRoomCode(code);
       if (!c) {
-        setStatus("Enter a 5-character room code");
+        setStatus(t("net.enterCode"));
         return;
       }
       session.open({ mode: "online", code: c }, player);
@@ -279,7 +286,7 @@ export function JoinDialog(props: NetDialogProps) {
       <W9Group rect={L.rect(1157)} text={L.text(1157)} />
       <W9Combo
         rect={L.rect(1142)}
-        items={CONNECTION_TYPES}
+        items={connectionTypes()}
         selected={type}
         open={open}
         label={L.text(1157)}
@@ -296,10 +303,10 @@ export function JoinDialog(props: NetDialogProps) {
       {type === ROOM ? (
         <>
           {/* Metropolis: a relay room is joined by its code. */}
-          <W9Static rect={L.at([16, 52, 40, 8])} text="Room Code" />
+          <W9Static rect={L.at([16, 52, 40, 8])} text={t("net.roomCode")} />
           <W9Edit
             rect={L.at([60, 49, 50, 14])}
-            label="Room code"
+            label={t("net.roomCodeLabel")}
             value={code}
             maxLength={5}
             onInput={(v) => setCode(v.toUpperCase())}
@@ -335,12 +342,12 @@ export function JoinDialog(props: NetDialogProps) {
       {/* Metropolis: a password-protected lobby's password. */}
       <W9Static
         rect={L.at([14, 227, 66, 8])}
-        text="Lobby password"
+        text={t("net.lobbyPassword")}
         disabled={!chosen?.hasPassword}
       />
       <W9Edit
         rect={L.at([82, 224, 92, 14])}
-        label="Lobby password"
+        label={t("net.lobbyPassword")}
         value={password}
         password
         disabled={!chosen?.hasPassword}

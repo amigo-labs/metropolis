@@ -7,6 +7,7 @@
 // (the PWA) and, on localhost only, the Fly and Sandbox debug modes.
 
 import type { ComponentChildren } from "preact";
+import { t } from "../i18n/locale";
 import type { Activate } from "./frontend/Panels";
 import { FrontScreen, LoadingScreen } from "./frontend/Screen";
 import { stageStyle } from "./frontend/stage";
@@ -38,10 +39,10 @@ export function App(props: AppProps) {
         {props.overlay}
       </div>
       {!state.loading && (props.installPrompt || props.showDebugModes) ? (
-        <nav class="fe-platform" aria-label="Platform">
+        <nav class="fe-platform" aria-label={t("app.platform")}>
           {props.installPrompt ? (
             <button type="button" class="fe-link" onClick={props.installPrompt}>
-              Install
+              {t("app.install")}
             </button>
           ) : null}
           {props.showDebugModes ? (

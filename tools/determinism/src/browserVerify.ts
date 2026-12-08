@@ -7,15 +7,16 @@
 //
 //   bun tools/determinism/src/browserVerify.ts
 //
-// Requires a Chromium binary; override the path via CHROMIUM_PATH.
+// Requires a Chromium binary: CHROMIUM_PATH, else this image's, else the one
+// `bun run browsers` (playwright-core install) downloaded — CI uses the last.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeReplay, firstDivergence, simulateReplayHashes } from "@metropolis/sim";
 import { chromium } from "playwright-core";
+import { chromiumExecutable } from "./browserLaunch";
 
 const GOLDENS_DIR = join(import.meta.dir, "..", "..", "..", "packages", "sim", "test", "goldens");
-const CHROMIUM = process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium";
 
 const bundle = await Bun.build({
   entrypoints: [join(import.meta.dir, "browserHarness.ts")],
@@ -27,7 +28,7 @@ if (!bundle.success) {
 }
 const harnessJs = await bundle.outputs[0].text();
 
-const browser = await chromium.launch({ executablePath: CHROMIUM });
+const browser = await chromium.launch({ executablePath: chromiumExecutable() });
 const page = await browser.newPage();
 await page.addScriptTag({ content: harnessJs });
 

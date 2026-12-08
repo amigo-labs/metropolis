@@ -4,6 +4,7 @@
 // the dialog whatever the worker did; the opener then shows the worker's box.
 
 import { useState } from "preact/hooks";
+import { t } from "../../i18n/locale";
 import { FE_DIALOGS } from "../frontend/frontendData.generated";
 import type { FeConfig } from "../frontend/model";
 import {
@@ -41,15 +42,15 @@ export function runSaveLoad(
     const loaded = loadFromSlot(file, slot);
     if (!loaded) {
       return {
-        box: box("Not a valid save.", "Load Game", "stop"),
+        box: box(t("load.invalid"), t("load.title"), "stop"),
         loaded: null,
       };
     }
-    return { box: box("Game Loaded Successfully", "Load Game", "info"), loaded };
+    return { box: box(t("load.done"), t("load.title"), "info"), loaded };
   }
   const refused = saveToSlot(file, slot, name, config);
-  if (refused) return { box: box(refused, "Save Game", "stop"), loaded: null };
-  return { box: box("Game Saved Successfully.", "Save Game", "info"), loaded: null };
+  if (refused) return { box: box(refused, t("save.title"), "stop"), loaded: null };
+  return { box: box(t("save.done"), t("save.title"), "info"), loaded: null };
 }
 
 function box(text: string, caption: string, icon: "info" | "stop"): W9Box {
@@ -73,10 +74,10 @@ export function SaveLoadDialog(props: {
     props.onDone(result);
   };
   return (
-    <W9Window layout={L} label={props.mode === "save" ? "Save Game" : "Load Game"}>
+    <W9Window layout={L} label={t(props.mode === "save" ? "save.title" : "load.title")}>
       <W9Static
         rect={L.rect(TITLE)}
-        text={props.mode === "save" ? "Save Game" : "Load Game"}
+        text={t(props.mode === "save" ? "save.title" : "load.title")}
         border
         middle
       />
@@ -87,7 +88,7 @@ export function SaveLoadDialog(props: {
         open={open}
         editable
         text={text}
-        label="Saved games"
+        label={t("save.slots")}
         lineHeight={13}
         onToggle={() => setOpen(!open)}
         onPick={(i) => {

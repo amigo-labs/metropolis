@@ -6,6 +6,7 @@
 // the template's three offers Metropolis' WASD layout (bindings.ts).
 
 import { useState } from "preact/hooks";
+import { original, t } from "../../i18n/locale";
 import { type Binding, PRESET_NAMES, presetTable, SLOT_NAMES } from "../../input/bindings";
 import { formatBinding } from "../../input/controlsStore";
 import { FE_DIALOGS } from "../frontend/frontendData.generated";
@@ -23,7 +24,7 @@ const CANCEL = 1134;
 export const PROFILE_ROW_SLOT: readonly number[] = [0, 1, 3, 2, 10, 11, 4, 12, 6, 5, 13, 7, 8, 9];
 /** A list line: the name padded to twenty characters, ": ", the binding. */
 export function profileLine(slot: number, b: Binding): string {
-  return `${SLOT_NAMES[slot].padEnd(20, " ").slice(0, 20)}: ${formatBinding(b)}`;
+  return `${original(SLOT_NAMES[slot]).padEnd(20, " ").slice(0, 20)}: ${formatBinding(b)}`;
 }
 
 export function profileLines(player: number, preset: number): string[] {
@@ -39,13 +40,17 @@ export function ProfileDialog(props: { player: number; onClose(preset: number | 
       {PRESET_BUTTONS.map((id, i) => (
         <W9Button key={id} rect={L.rect(id)} text={L.text(id)} onClick={() => setChosen(i)} />
       ))}
-      <W9Button rect={L.at(WASD_BUTTON_DLU)} text={PRESET_NAMES[3]} onClick={() => setChosen(3)} />
+      <W9Button
+        rect={L.at(WASD_BUTTON_DLU)}
+        text={original(PRESET_NAMES[3])}
+        onClick={() => setChosen(3)}
+      />
       <W9List
         rect={L.rect(LIST)}
         items={chosen === null ? [] : profileLines(props.player, chosen)}
         selected={-1}
         disabled
-        label={chosen === null ? "Preset" : PRESET_NAMES[chosen]}
+        label={chosen === null ? t("profile.preset") : original(PRESET_NAMES[chosen])}
       />
       <W9Button
         rect={L.rect(OK)}

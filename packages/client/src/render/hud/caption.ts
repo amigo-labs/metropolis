@@ -4,6 +4,7 @@
 // line of text (hudDom.ts), rewritten only when the name changes; shown and
 // hidden by its visibility.
 
+import { original } from "../../i18n/locale";
 import "../../ui/cockpit.css";
 import "./hud.css";
 import { CAMERA_CAPTION, CAMERA_NAMES } from "../fcopPresentation.generated";
@@ -29,6 +30,9 @@ export function createCameraCaption(parent: HTMLElement = document.body): Camera
   el.style.visibility = "hidden";
   const text = document.createTextNode("");
   el.appendChild(text);
+  // The names in the player's language, resolved once here: update() runs in
+  // the frame loop and only indexes this (AGENTS.md renderer rule 1).
+  const names = CAMERA_NAMES.map(original);
   let drawn = -1;
   let shown = false;
   return {
@@ -39,7 +43,7 @@ export function createCameraCaption(parent: HTMLElement = document.body): Camera
       }
       if (!visible || name === drawn) return;
       drawn = name;
-      text.data = CAMERA_NAMES[name] ?? "";
+      text.data = names[name] ?? "";
     },
     layout(vw, vh) {
       group.place(vw, vh);

@@ -1,0 +1,387 @@
+// The game's text in English and German.
+//
+// Two tables, because the text has two sources:
+//
+//   - MESSAGES: Metropolis' own strings, by key. Both languages must hold
+//     every key (the type enforces it, test/i18n.test.ts checks it again along
+//     with the {placeholders}).
+//   - ORIGINAL_DE: German for the strings the ORIGINAL ships in English and
+//     the generators import as data — dialog templates, front-end captions,
+//     action and camera names. Keyed by the English text; `original()` in
+//     locale.ts falls back to that text.
+//
+// What stays untranslated on purpose: the original's proper nouns (Precinct
+// Assault, Sky Captain, the weapons, the arenas, the Sky Captain's lines, the
+// gamepad products), key names in a binding ("Keyboard: NumPad8" — the
+// original's formatter), and everything drawn with the original's bitmap font
+// (the results page, the map screen's marks), which has no umlauts. The debug
+// text HUD, the sandbox bench and the verification pins are tooling and stay
+// English (docs/specs/ui.md §2: the text HUD's format is a contract).
+
+import type { Dictionary, Locale } from "./i18n";
+
+const EN = {
+  // --- the page's corners (menu/App.tsx) ------------------------------------
+  "app.platform": "Platform",
+  "app.install": "Install",
+
+  // --- the front end's pickers (menu/frontend/Panels.tsx) -------------------
+  "panel.slot.0": "Gun",
+  "panel.slot.1": "Heavy",
+  "panel.slot.2": "Special",
+  "panel.difficulty.0": "Hard",
+  "panel.difficulty.1": "Normal",
+  "panel.difficulty.2": "Easy",
+  "panel.firingRate": "Firing rate",
+  "panel.damage": "Damage",
+  "panel.barValue": "{label} {percent} of 100",
+  "panel.prevWeapon.0": "Previous gun weapon",
+  "panel.prevWeapon.1": "Previous heavy weapon",
+  "panel.prevWeapon.2": "Previous special weapon",
+  "panel.nextWeapon.0": "Next gun weapon",
+  "panel.nextWeapon.1": "Next heavy weapon",
+  "panel.nextWeapon.2": "Next special weapon",
+  "panel.loadout": "Player {n} loadout",
+  "panel.player": "Player {n}",
+  "panel.waiting": " · Waiting",
+  "panel.prevDifficulty": "Previous difficulty",
+  "panel.nextDifficulty": "Next difficulty",
+  "panel.opponent": "Opponent",
+  "panel.opponentTitle": "Opponent · Sky Captain",
+  "panel.level": "Level",
+  "panel.lowerLevel": "Lower level",
+  "panel.higherLevel": "Higher level",
+  "panel.allOpen": "Arena completed: every level is open.",
+  "panel.winToOpen": "Win at level {n} to open the next one.",
+  "panel.locked": "Locked",
+  "panel.lockedHint": "Complete the other arenas",
+  "panel.completed": "Completed",
+  "panel.levelN": "Level {n}",
+  "panel.arena": "Arena",
+  "panel.hostPicks": " · The host picks",
+  "panel.replayTitle": "Replay this arena's closing movie",
+  "panel.movie": "▶ Movie",
+
+  // --- PREFERENCES (menu/dialogs/OptionsDialog.tsx) -------------------------
+  "options.label": "Preferences",
+  "options.display": "Display",
+  "options.hdTextures": "HD textures",
+  "options.bloom": "Bloom (glow on weapon effects)",
+  "options.rules": "Game rules: extra weapons",
+  "options.language": "Language",
+  "options.language.auto": "Automatic",
+
+  // --- the other dialogs ----------------------------------------------------
+  "ingame.label": "Game Menu",
+  "profile.preset": "Preset",
+  "save.title": "Save Game",
+  "load.title": "Load Game",
+  "save.slots": "Saved games",
+  "save.done": "Game Saved Successfully.",
+  "save.nameRequired": "Must enter a name.",
+  "load.done": "Game Loaded Successfully",
+  "load.invalid": "Not a valid save.",
+  "w9.close": "Close",
+  "w9.open": "Open {label}",
+
+  // --- message boxes (menu/index.ts) ----------------------------------------
+  "box.network": "Network",
+  "box.peerGone": "The other player has dissconnected.",
+  "box.newGame.caption": "New Game",
+  "box.newGame": "Are You Sure You Want To Start A New Game?",
+  "box.quit.caption": "Quit",
+  "box.quit": "Metropolis runs in your browser: close this tab to quit.",
+  "box.players.caption": "Players",
+  "box.players":
+    "Two players on one screen are not available.\nUse HOST GAME or JOIN GAME to play against another player online.",
+  "box.mode.caption": "Game Mode",
+  "box.mode": "Precinct Assault is the only game mode in Metropolis.",
+
+  // --- HOST GAME / JOIN GAME (menu/dialogs/NetDialogs.tsx) ------------------
+  "net.type.lobby": "Internet Lobby",
+  "net.type.room": "Internet Room Code",
+  "net.soldOut": "Sold out for today (midnight UTC)",
+  "net.shareCode": "Share the room code {code}",
+  "net.lobbyGroup": "Lobby",
+  "net.password": "Password",
+  "net.passwordOptional": "Lobby password (optional)",
+  "net.public": "Public",
+  "net.looking": "Looking for games...",
+  "net.none": "No games available",
+  "net.listUnavailable": "Lobby list unavailable",
+  "net.enterCode": "Enter a 5-character room code",
+  "net.roomCode": "Room Code",
+  "net.roomCodeLabel": "Room code",
+  "net.lobbyPassword": "Lobby password",
+
+  // --- the session's status, in the dialogs and over a match (main.ts,
+  // net/p2pSession.ts) --------------------------------------------------------
+  "net.waitingJoin": "Waiting for someone to join",
+  "net.waitingConfirm": "Waiting for confirmation...",
+  "net.denied": "Connection Denied!",
+  "net.roomConnecting": "Room {code} — connecting…",
+  "net.lobbyConnecting": "Lobby {code} — connecting…",
+  "net.connectingOpponent": "Connecting to opponent…",
+  "net.lobbyOpen": "Lobby open — waiting for an opponent…",
+  "net.opponentLeft": "Opponent left — waiting for another…",
+  "net.lost": "Connection lost",
+  "net.waitingOpponent": "Waiting for opponent…",
+  "net.opponentDisconnected": "Opponent disconnected — waiting to reconnect…",
+  "net.desync": "Desync detected at tick {tick} — match ended. Replay downloaded.",
+  "net.lostRoom": "Connection lost — reload to rejoin room {code}.",
+  "net.lostOpponent": "Connection to opponent lost — match over. Return to the menu to rematch.",
+  "net.cannotJoinRoom": "Cannot join room {code}: {reason}",
+  "net.cannotJoinLobby": "Cannot join lobby {code}: {reason}",
+  "net.error.1": "version mismatch — update the game",
+  "net.error.2": "room is full",
+  "net.error.3": "cannot reconnect to that slot",
+  "net.error.4": "protocol error",
+  "net.error.unknown": "unknown error",
+  "net.lobbyFailed": "Lobby {code}: {reason}",
+  "p2p.error.protocol": "protocol error",
+  "p2p.error.closed": "lobby not found or already closed",
+  "p2p.error.full": "lobby is full",
+  "p2p.error.versionMismatch": "version mismatch — update the game",
+  "p2p.error.badPassword": "wrong password",
+  "p2p.error.noPeer": "peer left during signaling",
+  "p2p.error.soldOut": "sold out for today — free capacity resets at midnight UTC",
+  "p2p.error.unknown": "lobby error",
+  "p2p.close.ttl": "lobby timed out",
+  "p2p.close.hostLeft": "the host left",
+  "p2p.close.unknown": "lobby closed",
+  "p2p.connectionFailed": "connection failed",
+  "p2p.lobbyLost": "lobby connection lost",
+  "p2p.lobbyFailed": "lobby connection failed",
+} as const;
+
+export type MessageKey = keyof typeof EN;
+
+const DE: Dictionary<MessageKey> = {
+  "app.platform": "Plattform",
+  "app.install": "Installieren",
+
+  "panel.slot.0": "Kanone",
+  "panel.slot.1": "Schwer",
+  "panel.slot.2": "Spezial",
+  "panel.difficulty.0": "Schwer",
+  "panel.difficulty.1": "Normal",
+  "panel.difficulty.2": "Leicht",
+  "panel.firingRate": "Feuerrate",
+  "panel.damage": "Schaden",
+  "panel.barValue": "{label} {percent} von 100",
+  "panel.prevWeapon.0": "Vorherige Kanone",
+  "panel.prevWeapon.1": "Vorherige schwere Waffe",
+  "panel.prevWeapon.2": "Vorherige Spezialwaffe",
+  "panel.nextWeapon.0": "Nächste Kanone",
+  "panel.nextWeapon.1": "Nächste schwere Waffe",
+  "panel.nextWeapon.2": "Nächste Spezialwaffe",
+  "panel.loadout": "Ausrüstung von Spieler {n}",
+  "panel.player": "Spieler {n}",
+  "panel.waiting": " · Wartet",
+  "panel.prevDifficulty": "Vorheriger Schwierigkeitsgrad",
+  "panel.nextDifficulty": "Nächster Schwierigkeitsgrad",
+  "panel.opponent": "Gegner",
+  "panel.opponentTitle": "Gegner · Sky Captain",
+  "panel.level": "Level",
+  "panel.lowerLevel": "Niedrigeres Level",
+  "panel.higherLevel": "Höheres Level",
+  "panel.allOpen": "Arena abgeschlossen: Alle Level sind offen.",
+  "panel.winToOpen": "Gewinne auf Level {n}, um das nächste zu öffnen.",
+  "panel.locked": "Gesperrt",
+  "panel.lockedHint": "Schließe die anderen Arenen ab",
+  "panel.completed": "Abgeschlossen",
+  "panel.levelN": "Level {n}",
+  "panel.arena": "Arena",
+  "panel.hostPicks": " · Der Host wählt",
+  "panel.replayTitle": "Den Abschlussfilm dieser Arena noch einmal zeigen",
+  "panel.movie": "▶ Film",
+
+  "options.label": "Einstellungen",
+  "options.display": "Anzeige",
+  "options.hdTextures": "HD-Texturen",
+  "options.bloom": "Bloom (Waffenleuchten)",
+  "options.rules": "Spielregeln: Zusatzwaffen",
+  "options.language": "Sprache",
+  "options.language.auto": "Automatisch",
+
+  "ingame.label": "Spielmenü",
+  "profile.preset": "Vorlage",
+  "save.title": "Spiel speichern",
+  "load.title": "Spiel laden",
+  "save.slots": "Spielstände",
+  "save.done": "Spiel erfolgreich gespeichert.",
+  "save.nameRequired": "Bitte einen Namen eingeben.",
+  "load.done": "Spiel erfolgreich geladen",
+  "load.invalid": "Kein gültiger Spielstand.",
+  "w9.close": "Schließen",
+  "w9.open": "{label} öffnen",
+
+  "box.network": "Netzwerk",
+  "box.peerGone": "Der andere Spieler hat die Verbindung getrennt.",
+  "box.newGame.caption": "Neues Spiel",
+  "box.newGame": "Möchtest du wirklich ein neues Spiel beginnen?",
+  "box.quit.caption": "Beenden",
+  "box.quit": "Metropolis läuft in deinem Browser: Schließe diesen Tab, um das Spiel zu beenden.",
+  "box.players.caption": "Spieler",
+  "box.players":
+    "Zwei Spieler an einem Bildschirm sind nicht verfügbar.\nMit SPIEL HOSTEN oder SPIEL BEITRETEN spielst du online gegen einen anderen Spieler.",
+  "box.mode.caption": "Spielmodus",
+  "box.mode": "Precinct Assault ist der einzige Spielmodus in Metropolis.",
+
+  "net.type.lobby": "Internet-Lobby",
+  "net.type.room": "Internet-Raumcode",
+  "net.soldOut": "Für heute ausgebucht (bis Mitternacht UTC)",
+  "net.shareCode": "Teile den Raumcode {code}",
+  "net.lobbyGroup": "Lobby",
+  "net.password": "Passwort",
+  "net.passwordOptional": "Lobby-Passwort (optional)",
+  "net.public": "Öffentlich",
+  "net.looking": "Suche nach Spielen...",
+  "net.none": "Keine Spiele verfügbar",
+  "net.listUnavailable": "Lobby-Liste nicht verfügbar",
+  "net.enterCode": "Gib einen Raumcode mit 5 Zeichen ein",
+  "net.roomCode": "Raumcode",
+  "net.roomCodeLabel": "Raumcode",
+  "net.lobbyPassword": "Lobby-Passwort",
+
+  "net.waitingJoin": "Warte auf einen Mitspieler",
+  "net.waitingConfirm": "Warte auf Bestätigung...",
+  "net.denied": "Verbindung abgelehnt!",
+  "net.roomConnecting": "Raum {code} — verbinde…",
+  "net.lobbyConnecting": "Lobby {code} — verbinde…",
+  "net.connectingOpponent": "Verbinde mit dem Gegner…",
+  "net.lobbyOpen": "Lobby offen — warte auf einen Gegner…",
+  "net.opponentLeft": "Gegner ist gegangen — warte auf den nächsten…",
+  "net.lost": "Verbindung verloren",
+  "net.waitingOpponent": "Warte auf den Gegner…",
+  "net.opponentDisconnected": "Gegner getrennt — warte auf die Wiederverbindung…",
+  "net.desync": "Desync bei Tick {tick} erkannt — Match beendet. Replay heruntergeladen.",
+  "net.lostRoom": "Verbindung verloren — lade die Seite neu, um Raum {code} wieder beizutreten.",
+  "net.lostOpponent":
+    "Verbindung zum Gegner verloren — Match vorbei. Für eine Revanche zurück ins Menü.",
+  "net.cannotJoinRoom": "Beitritt zu Raum {code} nicht möglich: {reason}",
+  "net.cannotJoinLobby": "Beitritt zu Lobby {code} nicht möglich: {reason}",
+  "net.error.1": "Versionen passen nicht — aktualisiere das Spiel",
+  "net.error.2": "Raum ist voll",
+  "net.error.3": "Wiederverbindung mit diesem Platz nicht möglich",
+  "net.error.4": "Protokollfehler",
+  "net.error.unknown": "unbekannter Fehler",
+  "net.lobbyFailed": "Lobby {code}: {reason}",
+  "p2p.error.protocol": "Protokollfehler",
+  "p2p.error.closed": "Lobby nicht gefunden oder schon geschlossen",
+  "p2p.error.full": "Lobby ist voll",
+  "p2p.error.versionMismatch": "Versionen passen nicht — aktualisiere das Spiel",
+  "p2p.error.badPassword": "falsches Passwort",
+  "p2p.error.noPeer": "Gegenstelle ging während des Verbindungsaufbaus",
+  "p2p.error.soldOut": "für heute ausgebucht — freie Kapazität gibt es wieder ab Mitternacht UTC",
+  "p2p.error.unknown": "Lobby-Fehler",
+  "p2p.close.ttl": "Zeitlimit der Lobby abgelaufen",
+  "p2p.close.hostLeft": "der Host ist gegangen",
+  "p2p.close.unknown": "Lobby geschlossen",
+  "p2p.connectionFailed": "Verbindung fehlgeschlagen",
+  "p2p.lobbyLost": "Verbindung zur Lobby verloren",
+  "p2p.lobbyFailed": "Verbindung zur Lobby fehlgeschlagen",
+};
+
+export const MESSAGES: Readonly<Record<Locale, Dictionary<MessageKey>>> = { en: EN, de: DE };
+
+/**
+ * German for the original's own strings, by their English text (trimmed).
+ * test/i18n.test.ts walks the generated data and fails on a shown string that
+ * is neither here nor in ORIGINAL_KEPT.
+ */
+export const ORIGINAL_DE: Readonly<Record<string, string>> = {
+  // Windows' own buttons.
+  OK: "OK",
+  Ok: "OK",
+  Cancel: "Abbrechen",
+  Yes: "Ja",
+  No: "Nein",
+
+  // The front end's buttons and read-outs (frontendData: panel labels).
+  "NEW GAME": "NEUES SPIEL",
+  "LOAD GAME": "SPIEL LADEN",
+  "SAVE GAME": "SPIEL SPEICHERN",
+  "HOST GAME": "SPIEL HOSTEN",
+  "JOIN GAME": "SPIEL BEITRETEN",
+  PREFERENCES: "EINSTELLUNGEN",
+  HELP: "HILFE",
+  QUIT: "BEENDEN",
+  START: "START",
+  CANCEL: "ABBRECHEN",
+  BRIEFING: "BRIEFING",
+  map: "Karte",
+  mode: "Modus",
+  "1 PLAYER": "1 SPIELER",
+  "2 PLAYER": "2 SPIELER",
+  "Connected To:": "Verbunden mit:",
+
+  // PREFERENCES and its sub-dialogs (templates 0x65, 0x98, 0x71, 0xa5).
+  Fullscreen: "Vollbild",
+  "Controller Configuration": "Steuerung konfigurieren",
+  Audio: "Audio",
+  "Sound Effects Volume": "Lautstärke Effekte",
+  "Music Volume": "Lautstärke Musik",
+  "Movies Volume": "Lautstärke Filme",
+  Off: "Aus",
+  Max: "Max",
+  "Player 1": "Spieler 1",
+  "Player 2": "Spieler 2",
+  "Select Default Profile": "Standardprofil wählen",
+  "Choose Controller Profile": "Steuerungsprofil wählen",
+  Keyboard: "Tastatur",
+  "Keyboard (WASD)": "Tastatur (WASD)",
+
+  // The fourteen actions (input/bindings.ts SLOT_NAMES, the controls template).
+  "Move Forward": "Vorwärts",
+  "Move Backward": "Rückwärts",
+  "Turn Right": "Rechts drehen",
+  "Turn Left": "Links drehen",
+  "Gun Weapon": "Kanone",
+  "Action Key": "Aktionstaste",
+  "Special Weapon": "Spezialwaffe",
+  Jump: "Springen",
+  "Map Key": "Kartentaste",
+  "Camera Key": "Kamerataste",
+  "Jink Left": "Ausweichen links",
+  "Jink Right": "Ausweichen rechts",
+  "Heavy Weapon": "Schwere Waffe",
+  "Change Target": "Ziel wechseln",
+
+  // The in-game menu (template 0xa6).
+  "Resume Game": "Weiterspielen",
+  "Abort Game": "Spiel abbrechen",
+  Controller: "Steuerung",
+
+  // HOST GAME / JOIN GAME (templates 0xa8, 0xa7).
+  "Host Network Game": "Netzwerkspiel hosten",
+  "Join Network Game": "Netzwerkspiel beitreten",
+  "Connection type": "Verbindungstyp",
+  "Game Name": "Spielname",
+  "Player Name": "Spielername",
+  "Connection Status": "Verbindungsstatus",
+  "Network Games Available": "Verfügbare Netzwerkspiele",
+  Host: "Hosten",
+  Join: "Beitreten",
+
+  // The camera caption (fcopPresentation CAMERA_NAMES).
+  "Standard Camera": "Standardkamera",
+  "Close-Up Camera": "Nahkamera",
+  "Standard Side Camera": "Standard-Seitenkamera",
+  "Close-Up Side Camera": "Nah-Seitenkamera",
+  "Sky Camera": "Himmelskamera",
+  "Crowd Control Camera": "Crowd-Control-Kamera",
+  "Crowd Control Side Camera": "Crowd-Control-Seitenkamera",
+};
+
+/**
+ * The original's strings that are shown and deliberately NOT translated:
+ * proper nouns and product names. Listed so the coverage test can tell "kept"
+ * from "forgotten".
+ */
+export const ORIGINAL_KEPT: readonly string[] = [
+  "PRECINCT ASSAULT",
+  "CRIME WAR",
+  "Sidewinder Gamepad",
+  "Gravis Gamepad",
+];

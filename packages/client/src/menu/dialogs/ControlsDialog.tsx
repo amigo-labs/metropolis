@@ -13,6 +13,7 @@
 // controls file holds them, though Metropolis drives only player 1.
 
 import { useEffect, useState } from "preact/hooks";
+import { original } from "../../i18n/locale";
 import {
   type Binding,
   DEVICE_JOYSTICK,
@@ -112,12 +113,12 @@ export function ControlsDialog(props: {
 
   return (
     <>
-      <W9Window layout={L} label="Controller Configuration">
+      <W9Window layout={L} label={original("Controller Configuration")}>
         {LABELS.map((c) => (
           <W9Static
             key={c.id}
             rect={L.rect(c.id)}
-            text={c.text ?? ""}
+            text={original(c.text ?? "")}
             align={c.styles.includes("SS_CENTER") ? "center" : "left"}
             middle={c.styles.includes("SS_CENTERIMAGE")}
           />

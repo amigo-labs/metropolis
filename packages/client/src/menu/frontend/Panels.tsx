@@ -12,6 +12,7 @@
 // function of the screen, like Screen.tsx.
 
 import { GUNS, HEAVIES, SPECIALS, type WeaponDef } from "@metropolis/sim";
+import { t } from "../../i18n/locale";
 import { FE_PA_MAPS, FE_PORTRAITS } from "./frontendData.generated";
 import {
   entryWeapon,
@@ -39,8 +40,18 @@ export function isHtmlGroup(key: string): boolean {
 }
 
 const SIM_LISTS: readonly (readonly WeaponDef[])[] = [GUNS, HEAVIES, SPECIALS];
-const SLOT_NAMES: readonly string[] = ["Gun", "Heavy", "Special"];
-const DIFFICULTY_NAMES: readonly string[] = ["Hard", "Normal", "Easy"];
+const SLOT_KEYS = ["panel.slot.0", "panel.slot.1", "panel.slot.2"] as const;
+const PREV_WEAPON_KEYS = [
+  "panel.prevWeapon.0",
+  "panel.prevWeapon.1",
+  "panel.prevWeapon.2",
+] as const;
+const NEXT_WEAPON_KEYS = [
+  "panel.nextWeapon.0",
+  "panel.nextWeapon.1",
+  "panel.nextWeapon.2",
+] as const;
+const DIFFICULTY_KEYS = ["panel.difficulty.0", "panel.difficulty.1", "panel.difficulty.2"] as const;
 
 /** A 0..100 bar length for `value` against the largest in the catalogue, on a log scale. */
 export function barPercent(value: number, max: number): number {
@@ -82,7 +93,11 @@ function Bar(props: { label: string; percent: number; kind: string }) {
   return (
     <div class="fp-stat">
       <span class="fp-stat-name">{props.label}</span>
-      <span class="fp-bar" role="img" aria-label={`${props.label} ${props.percent} of 100`}>
+      <span
+        class="fp-bar"
+        role="img"
+        aria-label={t("panel.barValue", { label: props.label, percent: props.percent })}
+      >
         <span class={`fp-bar-fill fp-bar-fill--${props.kind}`} style={`width:${props.percent}%`} />
       </span>
     </div>
@@ -125,27 +140,31 @@ export function LoadoutPanel(props: {
         ) : null}
         <div class="fp-weapon-body">
           <div class="fp-weapon-head">
-            <span class="fp-slot">{SLOT_NAMES[slot]}</span>
+            <span class="fp-slot">{t(SLOT_KEYS[slot])}</span>
             <span class="fp-weapon-name" title={w?.blurb}>
               {name}
             </span>
           </div>
           <Bar
-            label="Firing rate"
+            label={t("panel.firingRate")}
             kind="rate"
             percent={w && w.cooldownTicks > 0 ? barPercent(1 / w.cooldownTicks, maxRate) : 0}
           />
-          <Bar label="Damage" kind="damage" percent={w ? barPercent(w.damage, maxDamage) : 0} />
+          <Bar
+            label={t("panel.damage")}
+            kind="damage"
+            percent={w ? barPercent(w.damage, maxDamage) : 0}
+          />
         </div>
         <div class="fp-weapon-steps">
           <Step
-            label={`Previous ${SLOT_NAMES[slot].toLowerCase()} weapon`}
+            label={t(PREV_WEAPON_KEYS[slot])}
             glyph="◀"
             disabled={locked}
             onPress={() => props.onActivate(role, slot + 3)}
           />
           <Step
-            label={`Next ${SLOT_NAMES[slot].toLowerCase()} weapon`}
+            label={t(NEXT_WEAPON_KEYS[slot])}
             glyph="▶"
             disabled={locked}
             onPress={() => props.onActivate(role, slot)}
@@ -157,14 +176,14 @@ export function LoadoutPanel(props: {
   return (
     <section
       class={`w9 fp fp-loadout${locked ? " is-locked" : ""}`}
-      aria-label={`Player ${which + 1} loadout`}
+      aria-label={t("panel.loadout", { n: which + 1 })}
       data-fe={group.key}
       style={`left:${group.origin[0]}px;top:${group.origin[1]}px`}
     >
       <div class="fp-side">
         <div class="fp-title">
-          Player {which + 1}
-          {waiting ? <span class="fp-waiting"> · Waiting</span> : null}
+          {t("panel.player", { n: which + 1 })}
+          {waiting ? <span class="fp-waiting">{t("panel.waiting")}</span> : null}
         </div>
         <img
           class="fp-portrait"
@@ -176,16 +195,16 @@ export function LoadoutPanel(props: {
         />
         <div class="fp-pick">
           <Step
-            label="Previous difficulty"
+            label={t("panel.prevDifficulty")}
             glyph="◀"
             disabled={locked}
             onPress={() => props.onActivate(role, 7)}
           />
           <span class="fp-pick-value" data-fe={`${group.key}:difficulty`}>
-            {DIFFICULTY_NAMES[difficulty] ?? ""}
+            {difficulty >= 0 && difficulty < 3 ? t(DIFFICULTY_KEYS[difficulty]) : ""}
           </span>
           <Step
-            label="Next difficulty"
+            label={t("panel.nextDifficulty")}
             glyph="▶"
             disabled={locked}
             onPress={() => props.onActivate(role, 6)}
@@ -217,17 +236,17 @@ export function LevelPanel(props: { screen: FeScreen; group: FeGroup; onActivate
   return (
     <section
       class="w9 fp fp-level"
-      aria-label="Opponent"
+      aria-label={t("panel.opponent")}
       data-fe={group.key}
       style={`left:${group.origin[0]}px;top:${group.origin[1]}px`}
     >
-      <div class="fp-title">Opponent · Sky Captain</div>
+      <div class="fp-title">{t("panel.opponentTitle")}</div>
       <p class="fp-taunt">“{taunt(group, level)}”</p>
       <div class="fp-level-row">
-        <span class="fp-label">Level</span>
+        <span class="fp-label">{t("panel.level")}</span>
         <div class="fp-pick">
           <Step
-            label="Lower level"
+            label={t("panel.lowerLevel")}
             glyph="◀"
             disabled={level <= 0}
             onPress={() => props.onActivate("right", 1)}
@@ -236,7 +255,7 @@ export function LevelPanel(props: { screen: FeScreen; group: FeGroup; onActivate
             {level + 1}
           </span>
           <Step
-            label="Higher level"
+            label={t("panel.higherLevel")}
             glyph="▶"
             disabled={level >= c.paLevel[c.pick0]}
             onPress={() => props.onActivate("right", 0)}
@@ -247,9 +266,7 @@ export function LevelPanel(props: { screen: FeScreen; group: FeGroup; onActivate
         </span>
       </div>
       <p class="fp-hint">
-        {c.paLevel[c.pick0] > 9
-          ? "Arena completed: every level is open."
-          : `Win at level ${reached + 1} to open the next one.`}
+        {c.paLevel[c.pick0] > 9 ? t("panel.allOpen") : t("panel.winToOpen", { n: reached + 1 })}
       </p>
     </section>
   );
@@ -285,13 +302,13 @@ export function MapPanel(props: { screen: FeScreen; group: FeGroup; onActivate: 
         data-fe={`${group.key}:${i}`}
         onClick={() => props.onActivate("radio", i)}
       >
-        <span class="fp-map-name">{hidden ? "Locked" : row.name}</span>
+        <span class="fp-map-name">{hidden ? t("panel.locked") : row.name}</span>
         <span class="fp-map-state">
           {hidden
-            ? "Complete the other arenas"
+            ? t("panel.lockedHint")
             : done
-              ? "Completed"
-              : `Level ${Math.min(LEVELS, c.paLevel[p.ordinal] + 1)}`}
+              ? t("panel.completed")
+              : t("panel.levelN", { n: Math.min(LEVELS, c.paLevel[p.ordinal] + 1) })}
         </span>
       </button>,
     );
@@ -299,21 +316,21 @@ export function MapPanel(props: { screen: FeScreen; group: FeGroup; onActivate: 
   return (
     <section
       class="w9 fp fp-maps"
-      aria-label="Arena"
+      aria-label={t("panel.arena")}
       data-fe={group.key}
       style={`left:${group.origin[0]}px;top:${group.origin[1]}px`}
     >
       <div class="fp-title">
-        Arena
-        {joiner ? <span class="fp-waiting"> · The host picks</span> : null}
+        {t("panel.arena")}
+        {joiner ? <span class="fp-waiting">{t("panel.hostPicks")}</span> : null}
         {replay >= 0 ? (
           <button
             type="button"
             class="fp-replay"
             onClick={() => props.onActivate("radio", replay)}
-            title="Replay this arena's closing movie"
+            title={t("panel.replayTitle")}
           >
-            ▶ Movie
+            {t("panel.movie")}
           </button>
         ) : null}
       </div>

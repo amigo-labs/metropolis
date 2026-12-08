@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import preact from "@preact/preset-vite";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { cspMetaTag, headersFile } from "./src/build/securityHeaders";
 
 /**
  * Short commit of the build, baked in for verification pins: a pin taken from a
@@ -19,10 +20,33 @@ function commitSha(): string {
   }
 }
 
+/**
+ * Production builds only: the Content-Security-Policy as a <meta> right after
+ * the charset, and Cloudflare's `_headers` file in the dist root
+ * (src/build/securityHeaders.ts says why each is where it is). The dev server
+ * is left alone — HMR needs the inline scripts the policy forbids.
+ */
+function securityHeaders(): Plugin {
+  return {
+    name: "metropolis-security-headers",
+    apply: "build",
+    transformIndexHtml(html) {
+      const charset = '<meta charset="utf-8" />';
+      if (!html.includes(charset)) {
+        throw new Error("index.html: charset meta not found; cannot place the CSP");
+      }
+      return html.replace(charset, `${charset}\n    ${cspMetaTag()}`);
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "_headers", source: headersFile() });
+    },
+  };
+}
+
 export default defineConfig({
   // Preact transforms the menu's .tsx only (docs/specs/ui.md §1). It never
   // reaches the renderer: nothing drawn while a match runs uses JSX.
-  plugins: [preact()],
+  plugins: [preact(), securityHeaders()],
   define: {
     __COMMIT__: JSON.stringify(commitSha()),
   },

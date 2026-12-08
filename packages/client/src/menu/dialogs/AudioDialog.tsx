@@ -6,6 +6,7 @@
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { AudioEngine, AudioLevels, LevelKind } from "../../audio/engine";
+import { original } from "../../i18n/locale";
 import { FE_DIALOGS } from "../frontend/frontendData.generated";
 import { dialogLayout, W9Button, W9Static, W9Trackbar, W9Window } from "../win9x/Win9x";
 
@@ -29,7 +30,7 @@ export function AudioDialog(props: { audio: AudioEngine; onClose(): void }) {
     props.onClose();
   };
   return (
-    <W9Window layout={L} label="Audio">
+    <W9Window layout={L} label={original("Audio")}>
       <W9Static rect={L.rect(OFF)} text={L.text(OFF)} />
       <W9Static rect={L.rect(MAX)} text={L.text(MAX)} />
       {AUDIO_ROWS.map(([track, label, kind]) => (

@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# Every job only reads the repository: checkout, build, test, replay. None
+# writes a comment, a status or a release, so the token gets nothing beyond
+# read access.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -19,3 +25,39 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run replay:verify
+
+  # Lockstep stands on every JS engine computing the same state. `check` proves
+  # the sim against the goldens in Bun (JavaScriptCore, Safari's engine); this
+  # job re-simulates them in Chromium (V8) as well and fails on the first tick
+  # where either engine leaves the committed hash sequence (AGENTS.md
+  # determinism rules 1-2).
+  determinism:
+    # The pinned playwright-core installs Chromium on Ubuntu up to 24.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      # The Chromium revision that matches tools/determinism's playwright-core.
+      - run: bun run browsers
+      - run: bun run replay:verify:browser
+
+  # The bundle a player downloads: built, booted in a real browser, and held to
+  # its size budget. `check` never builds the client, so a broken production
+  # build would otherwise first show at the deploy.
+  client:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run browsers
+      - run: bun run build
+      # Menu, START into a solo match, in-game menu, service worker — with no
+      # console error, failed request or Content-Security-Policy violation.
+      - run: bun run smoke
+      - run: bun run budget

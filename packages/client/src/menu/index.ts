@@ -15,6 +15,7 @@
 import type { Loadout } from "@metropolis/sim";
 import { type ComponentChildren, h, render } from "preact";
 import type { AudioEngine } from "../audio/engine";
+import { t } from "../i18n/locale";
 import type { Binding } from "../input/bindings";
 import type { TexPref } from "../render/texVariants";
 import "../ui/cockpit.css";
@@ -292,8 +293,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       // frontend_begin(1).
       open({
         kind: "box",
-        text: "The other player has dissconnected.",
-        caption: "Network",
+        text: t("box.peerGone"),
+        caption: t("box.network"),
         icon: "stop",
         buttons: ["OK"],
         after: leaveLobby,
@@ -334,8 +335,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       case "new_game":
         open({
           kind: "box",
-          text: "Are You Sure You Want To Start A New Game?",
-          caption: "New Game",
+          text: t("box.newGame"),
+          caption: t("box.newGame.caption"),
           icon: "none",
           buttons: ["Yes", "No"],
           after: (answer) => {
@@ -396,16 +397,13 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       // The three buttons a browser cannot honour have played sound 3
       // (model.ts); Metropolis says why instead of leaving a dead button.
       case "refused_quit":
-        info("Quit", "Metropolis runs in your browser: close this tab to quit.");
+        info(t("box.quit.caption"), t("box.quit"));
         return;
       case "refused_players":
-        info(
-          "Players",
-          "Two players on one screen are not available.\nUse HOST GAME or JOIN GAME to play against another player online.",
-        );
+        info(t("box.players.caption"), t("box.players"));
         return;
       case "refused_mode":
-        info("Game Mode", "Precinct Assault is the only game mode in Metropolis.");
+        info(t("box.mode.caption"), t("box.mode"));
         return;
       default:
         return;
@@ -553,7 +551,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
           onClose: close,
           onTexPref: opts.onTexPref,
           onBloom: opts.onBloom,
-          onControls: (t: Binding[][]) => opts.onControls(t[0]),
+          onControls: (tables: Binding[][]) => opts.onControls(tables[0]),
           // In the networked lobby the rules are the host's, the joiner's greyed.
           rules: { extraWeapons: state.lobby ? state.lobby.extraWeapons : config().extraWeapons },
           rulesLocked: !!state.lobby && !state.lobby.hosting,
