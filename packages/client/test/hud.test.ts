@@ -12,6 +12,7 @@ import {
   gaugeRgb,
   gaugeValue,
   iconLit,
+  lockPointOf,
   scoreColour,
   snapshotIndexOf,
   upperCount,
@@ -142,5 +143,36 @@ describe("the readouts", () => {
     expect([...counts]).toEqual([1, 0]);
     expect(snapshotIndexOf(snap, rows.length, 7)).toBe(4);
     expect(snapshotIndexOf(snap, rows.length, 8)).toBe(-1);
+  });
+});
+
+describe("the lock's target point (hud_draw_lock_beam 0x0043535b)", () => {
+  /** One snapshot record: id, then x (3), sim y (4), height (5). */
+  function record(id: number, x: number, y: number, h: number): Float32Array {
+    const snap = new Float32Array(SNAPSHOT_STRIDE);
+    snap[0] = id;
+    snap[3] = x;
+    snap[4] = y;
+    snap[5] = h;
+    return snap;
+  }
+  const point = new Float32Array(3);
+
+  test("is the target's own position: nothing is added to its height", () => {
+    // A tank's position is its model's origin (SIM_VERSION 114), 0.6 m over
+    // the road; the original copies the three words at the target's +0x5c.
+    const tank = record(54, 112, 149.5, 0.6);
+    expect(lockPointOf(tank, 1, tank, 1, 54, 0.5, point)).toBe(true);
+    expect(point[0]).toBeCloseTo(112, 5);
+    expect(point[1]).toBeCloseTo(0.6, 5);
+    expect(point[2]).toBeCloseTo(149.5, 5);
+  });
+
+  test("is interpolated between the two snapshots, and absent without the target", () => {
+    const prev = record(7, 10, 20, 1);
+    const curr = record(7, 12, 24, 2);
+    expect(lockPointOf(curr, 1, prev, 1, 7, 0.25, point)).toBe(true);
+    expect([...point]).toEqual([10.5, 1.25, 21]);
+    expect(lockPointOf(curr, 1, prev, 1, 8, 0.25, point)).toBe(false);
   });
 });

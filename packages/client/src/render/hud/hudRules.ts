@@ -111,3 +111,38 @@ export function snapshotIndexOf(snapshot: Float32Array, count: number, id: numbe
   }
   return -1;
 }
+
+/**
+ * The locked target's point (three frame: x, height, sim y) into `out`,
+ * interpolated between the two snapshots; false when `lock` is in neither.
+ * It is the target's position and nothing else: `hud_draw_lock_beam` copies
+ * the three words at the target's +0x5c (0x0043535b..0x00435373) and both the
+ * beam and the reticle go to that point.
+ */
+export function lockPointOf(
+  curr: Float32Array,
+  countCurr: number,
+  prev: Float32Array,
+  countPrev: number,
+  lock: number,
+  alpha: number,
+  out: Float32Array,
+): boolean {
+  const c = snapshotIndexOf(curr, countCurr, lock);
+  if (c < 0) return false;
+  const o = c * SNAPSHOT_STRIDE;
+  let tx = curr[o + 3];
+  let ty = curr[o + 5];
+  let tz = curr[o + 4];
+  const p = snapshotIndexOf(prev, countPrev, lock);
+  if (p >= 0) {
+    const po = p * SNAPSHOT_STRIDE;
+    tx = prev[po + 3] + (tx - prev[po + 3]) * alpha;
+    ty = prev[po + 5] + (ty - prev[po + 5]) * alpha;
+    tz = prev[po + 4] + (tz - prev[po + 4]) * alpha;
+  }
+  out[0] = tx;
+  out[1] = ty;
+  out[2] = tz;
+  return true;
+}

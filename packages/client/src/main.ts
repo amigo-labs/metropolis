@@ -177,7 +177,7 @@ import { bucketFor, createGreyboxMeshes } from "./render/greybox";
 import { type CameraCaption, createCameraCaption } from "./render/hud/caption";
 import { createMatchHud, type MatchHud } from "./render/hud/hud";
 import { hudScale } from "./render/hud/hudLayout";
-import { snapshotIndexOf } from "./render/hud/hudRules";
+import { lockPointOf } from "./render/hud/hudRules";
 import { loadLifts, updateLifts } from "./render/lifts";
 import { createLockBeam } from "./render/lockBeam";
 import {
@@ -2299,12 +2299,10 @@ function renderMapScreen(dtSec: number): void {
 }
 
 /**
- * The lock's two ends above the entities' feet, m: the beam's start before the
- * X1's rig has loaded (then it leaves the cockpit's model point 0), the
- * target's middle.
+ * The beam's start above the X1's feet, m, before its rig has loaded (then it
+ * leaves the cockpit's model point 0).
  */
 const LOCK_FROM_LIFT = 0.6;
-const LOCK_TO_LIFT = 0.5;
 
 /**
  * The graphical HUD for the local view: the snapshots, the 300 Hz frame clock
@@ -2358,7 +2356,7 @@ const lockPoint = new Float32Array(3);
 const beamFrom = new Float32Array(3);
 
 /**
- * The locked target's point for `view` (its middle, interpolated) into `out`;
+ * The locked target's point for `view` (its position, interpolated) into `out`;
  * false while there is no lock, the X1 is down or unseen (hud_draw_lock_beam's
  * gates: no `cact_view::lock`, `CACT_FLAG_DYING`).
  */
@@ -2367,23 +2365,8 @@ function lockTarget(view: PlayerView, alpha: number, out: Float32Array): boolean
   const mine = matchSlotOffset(view.slot);
   const lock = matchSnap[mine + MATCH_SLOT_LOCK] | 0;
   const down = (matchSnap[mine + MATCH_SLOT_RESPAWN_TICKS] | 0) > 0;
-  const c = lock >= 0 && !down && pose[3] !== 0 ? snapshotIndexOf(snapCurr, countCurr, lock) : -1;
-  if (c < 0) return false;
-  const o = c * SNAPSHOT_STRIDE;
-  let tx = snapCurr[o + 3];
-  let ty = snapCurr[o + 5];
-  let tz = snapCurr[o + 4];
-  const p = snapshotIndexOf(snapPrev, countPrev, lock);
-  if (p >= 0) {
-    const po = p * SNAPSHOT_STRIDE;
-    tx = snapPrev[po + 3] + (tx - snapPrev[po + 3]) * alpha;
-    ty = snapPrev[po + 5] + (ty - snapPrev[po + 5]) * alpha;
-    tz = snapPrev[po + 4] + (tz - snapPrev[po + 4]) * alpha;
-  }
-  out[0] = tx;
-  out[1] = ty + LOCK_TO_LIFT;
-  out[2] = tz;
-  return true;
+  if (lock < 0 || down || pose[3] === 0) return false;
+  return lockPointOf(snapCurr, countCurr, snapPrev, countPrev, lock, alpha, out);
 }
 
 /**
