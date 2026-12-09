@@ -848,6 +848,14 @@ const PLATE_TRACK_STEPS = 16;
 const PLATE_TRACK_JUMP = 0.2;
 /** How far inside its cell a corner or an edge is asked for, in cells. */
 const PLATE_INSET = 1 / 64;
+/** Where a marked cell is asked for any plate at all, as [fy, fx]. */
+const PHANTOM_PROBES: readonly (readonly [number, number])[] = [
+  [0.5, 0.5],
+  [0.25, 0.25],
+  [0.25, 0.75],
+  [0.75, 0.25],
+  [0.75, 0.75],
+];
 
 /**
  * Bridgeheads (fcop-fidelity.md P17): seats a deck on the original's plates
@@ -870,6 +878,10 @@ const PLATE_INSET = 1 / 64;
  * 1. Seat. A marked cell with a plate near the deck at its middle takes that
  *    plate's height at each corner, where every marked cell around the corner
  *    that has such a plate agrees.
+ *    A marked cell with no plate of the original's near the deck -- at its
+ *    middle or at four points inside it, the water's plates counted -- is
+ *    cleared: the dump's mark is a point's, and read at a cell's low corner
+ *    it lays one cell of floor in the air past the deck's far edges.
  * 2. Carry. A cell beside a deck cell joins it when the original continues the
  *    deck's surface across their edge as one plate over the whole cell, that
  *    plate stands over the sim's ground somewhere in it, and its corners agree
@@ -884,13 +896,21 @@ const PLATE_INSET = 1 / 64;
  *    sim's ground in it: a road's last cell before a drop, which the dump's
  *    lowest floor at the shared points turns into a slope into the drop. A
  *    rim ends its deck and carries it no further.
+ * 4. Moved marks. A cleared mark stood for a deck over one of the cells
+ *    around its point: one of them still unmarked, with a plate at the
+ *    point's height over the whole cell and RIM_MIN_DROP over the sim's
+ *    ground in it, takes the mark.
  *
  * A plate is given to one deck only, two plates over one cell to two decks.
  * Water plates are no floor (`dryPlatesOf`), a point that marked cells use
  * without a plate of their own keeps its height, and no deck point goes under
- * the ground. Returns the cells marked.
+ * the ground. Returns the cells marked and the cells cleared.
  */
-function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
+function coverBridgeheads(
+  src: TerrainJson,
+  stack: PlateStack,
+  every: PlateStack,
+): { carried: number; cleared: number } {
   const [W, H] = src.size;
   const g = src.walk_height;
   const bilinear = (h: number[][], r: number, c: number, fy: number, fx: number): number => {
@@ -962,7 +982,10 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
   // The plates carried so far, by cell: a plate joins one deck only.
   const taken = new Map<number, number[][]>();
   let count = 0;
+  let cleared = 0;
   for (const deck of src.layers ?? []) {
+    // The dump's own marks, before this pass moves any.
+    const marked = deck.mask;
     const rows = deck.mask.map((row) => row.split(""));
     const on = (r: number, c: number): boolean =>
       r >= 0 && c >= 0 && r < H - 1 && c < W - 1 && rows[r][c] === "1";
@@ -1009,9 +1032,65 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
       }
     };
     seatPoints();
+    // Clear (step 1). A marked cell over which the original has no plate at all near
+    // the deck -- at its middle or at four points inside it, the water's
+    // plates counted, since the dump lays a deck on the water -- is the far
+    // side of a point-wide mark, a floor in the air one cell past the deck's
+    // edge. It is no deck cell.
+    /** Makes (r, c) a cell of the deck, on the plate with these corners. */
+    const join = (r: number, c: number, corners: number[]): void => {
+      rows[r][c] = "1";
+      seat.set(r * W + c, corners);
+      for (let k = 0; k < CORNERS.length; k++) {
+        // Never under the ground: where the plate comes down to it, the
+        // two meet at the ground's own quantum.
+        const pr = r + CORNERS[k][0];
+        const pc = c + CORNERS[k][1];
+        deck.heights[pr][pc] = Math.max(Math.round(corners[k] / HEIGHT_SCALE), g[pr][pc]);
+      }
+      taken.set(r * W + c, [...(taken.get(r * W + c) ?? []), corners]);
+    };
     // The cells carried in from the ground (a cliff's rim): they end a deck
     // and carry it no further.
     const rims = new Set<number>();
+    const phantoms: [number, number, number][] = [];
+    for (let r = 0; r < H - 1; r++) {
+      for (let c = 0; c < W - 1; c++) {
+        if (rows[r][c] !== "1" || seatOf(r, c)) continue;
+        // The deck's height is known at the cell's marked corners only (its
+        // low corner at least): a plate between those heights, or at the
+        // deck's surface as its corners give it, is the deck's.
+        let low = Number.POSITIVE_INFINITY;
+        let high = Number.NEGATIVE_INFINITY;
+        for (const [dr, dc] of CORNERS) {
+          if (marked[r + dr]?.[c + dc] !== "1") continue;
+          const h = deck.heights[r + dr][c + dc] * HEIGHT_SCALE;
+          if (h < low) low = h;
+          if (h > high) high = h;
+        }
+        let plated = false;
+        for (const [fy, fx] of PHANTOM_PROBES) {
+          const all = every(
+            Math.round((r + fy) * WU),
+            Math.round((c + fx - DUMP_OFFSET_X) * WU),
+          ).map((p) => p / WU);
+          if (
+            all.some((p) => p >= low - DECK_SEAT_REACH && p <= high + DECK_SEAT_REACH) ||
+            !Number.isNaN(nearest(all, bilinear(deck.heights, r, c, fy, fx), DECK_SEAT_REACH))
+          ) {
+            plated = true;
+            break;
+          }
+        }
+        if (plated) continue;
+        phantoms.push([r, c, deck.heights[r][c] * HEIGHT_SCALE]);
+      }
+    }
+    for (const [r, c] of phantoms) {
+      rows[r][c] = "0";
+      seat.delete(r * W + c);
+      cleared++;
+    }
     /** Whether the cell `carried` last answered for came in from the ground. */
     let fromGround = false;
     /** Whether the sim's ground in cell (r, c) is a plate of the original's, at its middle and at (fy, fx). */
@@ -1094,24 +1173,44 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
             continue;
           }
           if (fromGround) rims.add(r * W + c);
-          rows[r][c] = "1";
-          seat.set(r * W + c, corners);
-          for (let k = 0; k < CORNERS.length; k++) {
-            // Never under the ground: where the plate comes down to it, the
-            // two meet at the ground's own quantum.
-            const pr = r + CORNERS[k][0];
-            const pc = c + CORNERS[k][1];
-            deck.heights[pr][pc] = Math.max(Math.round(corners[k] / HEIGHT_SCALE), g[pr][pc]);
-          }
-          taken.set(r * W + c, [...others, corners]);
+          join(r, c, corners);
           count++;
           grew = true;
         }
       }
     }
+    // A cleared mark was the point's, and the deck it stood for may lie over
+    // any of the cells around that point: one of them still unmarked once the
+    // deck has grown, with a plate at the point's height standing clear of the
+    // sim's ground, is the cell the mark was for.
+    for (const [r, c, at] of phantoms) {
+      for (const [dr, dc] of CORNERS) {
+        const nr = r - dr;
+        const nc = c - dc;
+        if (nr < 0 || nc < 0 || on(nr, nc)) continue;
+        const mid = nearest(platesAt(nr, nc, 0.5, 0.5), at, DECK_SEAT_REACH);
+        if (Number.isNaN(mid)) continue;
+        const corners = cornersOf(nr, nc, 0.5, 0.5, mid);
+        if (!corners) continue;
+        // As a rim joins: one plate over the whole cell and a drop above the
+        // sim's ground somewhere in it. It carries the deck no further.
+        let above = false;
+        let whole = true;
+        for (const sy of [0.25, 0.75]) {
+          for (const sx of [0.25, 0.75]) {
+            const v = track(nr, nc, 0.5, 0.5, mid, sy, sx);
+            if (Number.isNaN(v)) whole = false;
+            else if (v - bilinear(g, nr, nc, sy, sx) > RIM_MIN_DROP) above = true;
+          }
+        }
+        if (!whole || !above) continue;
+        join(nr, nc, corners);
+        count++;
+      }
+    }
     deck.mask = rows.map((row) => row.join(""));
   }
-  return count;
+  return { carried: count, cleared };
 }
 
 /** The material byte of the original's water (Hk and Ovmp: surface code 1). */
@@ -1134,16 +1233,14 @@ async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   const srcPath = `${srcDir}/${spec.mission}_terrain.json`;
   const src = (await Bun.file(srcPath).json()) as TerrainJson;
   const pitPoints = spec.coveredPits ? coverPits(src) : 0;
-  const headCells = spec.bridgeheads
-    ? coverBridgeheads(
-        src,
-        dryPlatesOf(
-          new Uint8Array(
-            readFileSync(join(srcDir, "..", "..", "fixtures", "missions", spec.mission)),
-          ),
-        ),
-      )
-    : 0;
+  let heads = { carried: 0, cleared: 0 };
+  if (spec.bridgeheads) {
+    const container = new Uint8Array(
+      readFileSync(join(srcDir, "..", "..", "fixtures", "missions", spec.mission)),
+    );
+    const every = platesOf(container);
+    heads = coverBridgeheads(src, dryPlatesOf(container), (x, z) => every(x, z).map((p) => p.h));
+  }
 
   const [SRC_W, SRC_H] = src.size;
   const wh = src.walk_height;
@@ -1463,7 +1560,11 @@ async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   );
   console.log(`  walls: ${wallVCount} vertical + ${wallHCount} horizontal segments`);
   if (spec.coveredPits) console.log(`  covered pits: ${pitPoints} points lifted onto their grates`);
-  if (spec.bridgeheads) console.log(`  bridgeheads: ${headCells} cells carried onto their decks`);
+  if (spec.bridgeheads) {
+    console.log(
+      `  bridgeheads: ${heads.carried} cells carried onto their decks, ${heads.cleared} cleared off them`,
+    );
+  }
   const s0 = spec.spawns[0];
   const s1 = spec.spawns[1];
   console.log(

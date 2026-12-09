@@ -320,7 +320,11 @@ const SURFACE_MATCH = 0.6;
  * JSON as `groundY`. Matched by height and not by index, because stage 1's
  * decks are a clustering of those plates (two plates half a metre apart are
  * one surface), so the original's "topmost" is not the sim's topmost deck at
- * the edge of one. The lower layer wins a tie.
+ * the edge of one. The lower layer wins a tie, but for a deck lying on the
+ * ground in the point's own cell: where a plate is the original's only floor
+ * the sim has it twice, as the ground's crest under it and as the deck, and the
+ * deck is the one a walker stands on a step further (the pads the mechs start
+ * on in urban-jungle).
  */
 function layerAtHeight(map: MapData, x: number, y: number, groundY: number | null): number {
   if (groundY === null) throw new Error(`no plate under (${x}, ${y}): the original answers 0`);
@@ -328,6 +332,20 @@ function layerAtHeight(map: MapData, x: number, y: number, groundY: number | nul
   for (const q of surfacesAt(map, x, y)) {
     const d = Math.abs(q.h - groundY);
     if (d < best.d) best = { ...q, d };
+  }
+  if (best.layer === 0) {
+    const s = map.size;
+    const k =
+      Math.min(s - 2, Math.max(0, Math.floor(y / map.cellSize))) * s +
+      Math.min(s - 2, Math.max(0, Math.floor(x / map.cellSize)));
+    for (let L = 0; L < map.layerHeights.length; L++) {
+      if (map.layerMask[L][k] !== 1) continue;
+      const h = resolveHeight(map, x, y, L + 1);
+      if (h === best.h) {
+        best = { layer: L + 1, h, d: best.d };
+        break;
+      }
+    }
   }
   if (best.d > SURFACE_MATCH) {
     throw new Error(
