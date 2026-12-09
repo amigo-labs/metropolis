@@ -12,9 +12,8 @@
 //
 // What stays untranslated on purpose: the original's proper nouns (Precinct
 // Assault, Sky Captain, the weapons, the arenas, the Sky Captain's lines, the
-// gamepad products), key names in a binding ("Keyboard: NumPad8" — the
-// original's formatter), and everything drawn with the original's bitmap font
-// (the results page, the map screen's marks), which has no umlauts. The debug
+// gamepad products) and key names in a binding ("Keyboard: NumPad8" — the
+// original's formatter). The debug
 // text HUD, the sandbox bench and the verification pins are tooling and stay
 // English (docs/specs/ui.md §2: the text HUD's format is a contract).
 
@@ -69,6 +68,10 @@ const EN = {
   "options.bloom": "Bloom (glow on weapon effects)",
   "options.rules": "Game rules: extra weapons",
   "menu.language": "Language",
+  "map.title": "Map",
+  "map.centre": "Centre on me",
+  "map.close": "Back to the game",
+  "map.hint": "Pan with the movement keys",
   "results.again": "Play again",
   "results.next": "Next level",
   "results.quit": "Back to menu",
@@ -237,6 +240,10 @@ const DE: Dictionary<MessageKey> = {
   "options.bloom": "Bloom (Waffenleuchten)",
   "options.rules": "Spielregeln: Zusatzwaffen",
   "menu.language": "Sprache",
+  "map.title": "Karte",
+  "map.centre": "Auf mich zentrieren",
+  "map.close": "Zurück zum Spiel",
+  "map.hint": "Mit den Bewegungstasten verschieben",
   "results.again": "Nochmal spielen",
   "results.next": "Nächstes Level",
   "results.quit": "Zum Menü",

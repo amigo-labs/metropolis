@@ -65,7 +65,7 @@ import {
   upperCount,
   upperCountColour,
 } from "./hudRules";
-import { createMapOverlay, type MapOverlay } from "./mapOverlay";
+import { createMapOverlay, type MapOverlay, type MapOverlayOptions } from "./mapOverlay";
 import { createRadar, type Radar } from "./radar";
 import { armScreenFlash, createScreenFlash, stepScreenFlash } from "./screenFlash";
 
@@ -78,6 +78,8 @@ export interface MatchHudOptions {
    * Captain's would, and no level caption is drawn.
    */
   readonly online: boolean;
+  /** The map screen's bar: what its two buttons do. */
+  readonly map?: MapOverlayOptions;
 }
 
 export interface MatchHud {
@@ -147,7 +149,7 @@ export function createMatchHud(
   root.className = "mhud";
   parent.appendChild(root);
   // First, so the HUD draws over the map screen's marks, as the original's does.
-  const map = createMapOverlay(opts.mapId, root);
+  const map = createMapOverlay(opts.mapId, root, opts.map);
   const reticles = hudReticles();
   const other = slot === 0 ? 1 : 0;
   const ownColour = sideTextColour(sideOfTeam(opts.mapId, slot));

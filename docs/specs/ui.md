@@ -100,8 +100,8 @@ HUD is built from HTML (`hudDom.ts`) and rasterised at the display's own pixels:
 - **Text** — the scores, the tanks/jets counts, the magazine counts, the level
   and the camera caption — is DOM text in the cockpit face (Saira
   SemiCondensed, `ui/cockpit.css`) in the original's text colours, at the
-  original's pens; the bitmap font 3 no longer draws the HUD (it still draws the
-  map screen's marks).
+  original's pens; the bitmap font 3 draws nothing any more (the results page and
+  the map screen's "P" were its last).
 - **Plates and gauges** are boxes: the half-alpha plates, the gauge's backing,
   its fill (the colour ramp under an edge-to-centre gradient, the two Gouraud
   quads) and its five ticks.
@@ -365,6 +365,23 @@ the sim stops under it; online the lockstep runs on (`fcop-fidelity.md` F16).
 `menu/routing.ts` as pure functions, unit-tested without a DOM — keep it that
 way, because it is what the test harnesses drive.
 
+### The map screen
+
+The Map Key's screen (`render/mapScreen.ts`, `render/hud/mapOverlay.ts`,
+`fcop-fidelity.md` V4) is the original's: the terrain from straight above,
+the arrows and the rings on a canvas. By the owner's decision of 2026-12-09
+it carries HTML too:
+
+- the "P" over an X1 is DOM text in the cockpit face, at the original's pen;
+- a bar over the map — Metropolis' own, the original draws nothing there —
+  with two buttons, **Centre on me** (the Action key's re-centring) and
+  **Back to the game** (the Map Key), and a line saying that the movement keys
+  pan. It sits at the top between the radar and the scores, and under them on
+  a narrow view. The keys still do the same.
+
+Frame-loop world: the bar is built with the HUD and shown or hidden when the
+screen opens or closes; a label is moved only when its pen moves.
+
 ### The results page
 
 When the sim freezes on a winner the results page opens
@@ -404,9 +421,8 @@ The text has two sources and so two tables (`src/i18n/messages.ts`):
 **Kept as they are:** the original's proper nouns — Precinct Assault, Sky
 Captain and his lines, the weapons, the arenas, the gamepad products — and the
 key names inside a binding ("Keyboard: NumPad8", the original's formatter).
-**Not translated:** what is drawn with the original's bitmap font, which has no
-umlauts (the map screen's marks), and the tooling surfaces
-(the debug text HUD of §2, the sandbox bench, the verification pins).
+**Not translated:** the tooling surfaces (the debug text HUD of §2, the sandbox
+bench, the verification pins).
 
 The two UI worlds of §1 use the language differently:
 

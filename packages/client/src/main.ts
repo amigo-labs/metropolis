@@ -620,6 +620,18 @@ keyboard.onMap = () => {
     else audio.resume();
   }
 };
+/** The map screen's "back" button: the Map Key's press. */
+function closeMapScreen(): void {
+  if (mapScreen.open) keyboard.onMap?.();
+}
+/** The map screen's "centre" button: the Action key's re-centring (mapScreen.ts). */
+function centreMapScreen(): void {
+  const view = views[0];
+  if (!mapScreen.open || !view) return;
+  const pose = avatarPoses[view.slot];
+  mapScreen.cx = pose[0];
+  mapScreen.cy = pose[1];
+}
 // The Camera Key cycles the local view's chase camera (render/camera.ts). A
 // client-local choice like the original's: the bit never reaches the sim.
 keyboard.onCamera = () => {
@@ -2723,7 +2735,11 @@ function startMatch(localPlayers: readonly { slot: number; input: LocalInputSour
   matchHud =
     flyMode || orbitMode
       ? undefined
-      : createMatchHud(views[0]?.slot ?? 0, { mapId: map.id, online: netMode });
+      : createMatchHud(views[0]?.slot ?? 0, {
+          mapId: map.id,
+          online: netMode,
+          map: { onClose: closeMapScreen, onCentre: centreMapScreen },
+        });
   matchHud?.layout(innerWidth, innerHeight);
   layoutViews(views, "v", innerWidth, innerHeight, textHudInset());
   // The camera caption rides with the chase camera: not under fly or orbit.

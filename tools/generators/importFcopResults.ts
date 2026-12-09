@@ -8,7 +8,8 @@
 //     -> packages/client/src/render/results/fcopResults.generated.ts
 //
 // The font (Cfnt 3) and the text colours are the HUD's, imported by
-// `gen:presentation` (render/hud/bitmapText.ts, fcopPresentation.generated.ts).
+// `gen:presentation` (fcopPresentation.generated.ts); the client draws the page
+// as HTML and uses only the colours.
 //
 // Usage: bun run gen:results [--re-repo <RE checkout>]
 // Authoring-time only: the client reads the generated module, never the RE.

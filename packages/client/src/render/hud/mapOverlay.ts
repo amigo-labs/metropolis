@@ -24,7 +24,10 @@
 //
 // Raw DOM: one full-view canvas, redrawn per frame while the screen is open (the
 // rings pulse on the clock), without allocating — colours and ring sprites are
-// built once.
+// built once. The "P" is DOM text in the cockpit face since the owner's
+// decision of 2026-12-09 (ui.md "The map screen"), moved only when its pen
+// moves; and over the map sits a bar of HTML: what the screen is, how to pan
+// it, and buttons for the Action key's re-centring and the Map Key's way back.
 
 import {
   ANIM_HOVER,
@@ -39,6 +42,7 @@ import {
   TURRET_CAPTURABLE,
   wardenLevel,
 } from "@metropolis/sim";
+import { t } from "../../i18n/locale";
 import { SCENERY_PLACEMENTS } from "../arenaScenery.generated";
 import {
   ARENA_PRESENTATION,
@@ -47,7 +51,7 @@ import {
   UNIT_MARKERS,
 } from "../fcopPresentation.generated";
 import { SIDE_BLUE, SIDE_RED, sideOfTeam } from "../sides";
-import { drawChar, hudFont } from "./bitmapText";
+import { TEXT_CSS } from "./hudDom";
 import { markerOf, outpostSidesOf, standsAt } from "./radar";
 
 /** World units a metre: the unit boxes' (gen:presentation `unitBoxes`). */
@@ -58,6 +62,18 @@ const PLAYER_SCALE = 3;
 const LABEL_OFFSET_PX = 8;
 /** The "P" label's colour in a team game (PAUSE_MAP_LABEL_TEAM_COLOUR). */
 const LABEL_COLOUR = 8;
+/** The label's size at 640 x 480, the HUD's text size (hud.css `.mhud-g`). */
+const LABEL_FONT_PX = 17;
+/** Below this width the bar does not fit between the radar and the scores. */
+const BAR_NARROW_PX = 900;
+/** At most this many X1s carry a label: one a team slot. */
+const LABELS = 2;
+
+/** The bar's buttons (main.ts): the Map Key's way back and the Action key's re-centring. */
+export interface MapOverlayOptions {
+  readonly onClose?: () => void;
+  readonly onCentre?: () => void;
+}
 /** Ring sprites are drawn at this radius and scaled. */
 const RING_PX = 64;
 /** A record angle's turn, 4096ths, to radians. */
@@ -239,12 +255,74 @@ export interface MapOverlay {
   destroy(): void;
 }
 
-export function createMapOverlay(mapId: string, parent: HTMLElement = document.body): MapOverlay {
+export function createMapOverlay(
+  mapId: string,
+  parent: HTMLElement = document.body,
+  opts: MapOverlayOptions = {},
+): MapOverlay {
   const el = document.createElement("canvas");
   el.className = "mhud-map";
   parent.appendChild(el);
   const ctx = el.getContext("2d") as CanvasRenderingContext2D;
-  const font = hudFont();
+
+  // The "P" labels: one element an X1, moved only when its pen moves.
+  const labels: HTMLElement[] = [];
+  const labelX = new Float64Array(LABELS).fill(Number.NaN);
+  const labelY = new Float64Array(LABELS).fill(Number.NaN);
+  for (let k = 0; k < LABELS; k++) {
+    const p = document.createElement("span");
+    p.textContent = "P";
+    p.hidden = true;
+    const st = p.style;
+    st.position = "absolute";
+    st.left = "0";
+    st.top = "0";
+    st.font = "inherit";
+    st.fontWeight = "800";
+    st.fontFamily = '"Saira SemiCondensed", sans-serif';
+    st.color = TEXT_CSS[LABEL_COLOUR];
+    parent.appendChild(p);
+    labels.push(p);
+  }
+  let labelScale = 0;
+
+  // The bar over the map: Metropolis' own, not the original's (which draws
+  // nothing but the map). Its strings are resolved here, once.
+  const bar = document.createElement("div");
+  bar.hidden = true;
+  bar.setAttribute("role", "toolbar");
+  bar.setAttribute("aria-label", t("map.title"));
+  const barStyle = bar.style;
+  barStyle.position = "absolute";
+  barStyle.left = "0";
+  barStyle.right = "0";
+  barStyle.top = "10px";
+  barStyle.textAlign = "center";
+  barStyle.font = '700 12px "Saira SemiCondensed", sans-serif';
+  barStyle.color = "#cfdcff";
+  barStyle.textShadow = "0 1px 2px #000";
+  const addButton = (text: string, onClick: (() => void) | undefined): void => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "fe-btn";
+    b.textContent = text;
+    b.style.width = "190px";
+    b.style.margin = "0 6px 6px";
+    b.style.pointerEvents = "auto";
+    b.addEventListener("click", () => {
+      // The key that pressed it must not press it again on its next repeat.
+      b.blur();
+      onClick?.();
+    });
+    bar.appendChild(b);
+  };
+  addButton(t("map.centre"), opts.onCentre);
+  addButton(t("map.close"), opts.onClose);
+  const hint = document.createElement("div");
+  hint.textContent = t("map.hint");
+  bar.appendChild(hint);
+  parent.appendChild(bar);
+  let barShown = false;
   const presentation = ARENA_PRESENTATION[mapId];
   const contacts = presentation?.contacts ?? [];
   let map: MapData | null = null;
@@ -340,11 +418,25 @@ export function createMapOverlay(mapId: string, parent: HTMLElement = document.b
         ctx.clearRect(0, 0, el.width, el.height);
         drawn = false;
       }
-      if (!open) return;
+      if (open !== barShown) {
+        barShown = open;
+        bar.hidden = !open;
+      }
+      if (!open) {
+        for (let k = 0; k < LABELS; k++) {
+          if (!labels[k].hidden) labels[k].hidden = true;
+        }
+        return;
+      }
       drawn = true;
+      let avatars = 0;
       const x0 = cx - vw / pps / 2;
       const y0 = cy - vh / pps / 2;
       const s = pps / 20; // the HUD's scale: 20 px a sample at 640 x 480
+      if (s !== labelScale) {
+        labelScale = s;
+        for (let k = 0; k < LABELS; k++) labels[k].style.fontSize = `${LABEL_FONT_PX * s}px`;
+      }
 
       // --- the contact rings: 2 x (clock & 0xff) raw units, a quarter px each.
       const r = ((clock & 0xff) / 2) * s;
@@ -420,20 +512,27 @@ export function createMapOverlay(mapId: string, parent: HTMLElement = document.b
         const py = (snapshot[o + 4] - y0) * pps;
         if (px < -reach || py < -reach || px > vw + reach || py > vh + reach) continue;
         drawArrow(ctx, px, py, snapshot[o + 6], cx, cz, lx, lz, pps, marker & 0x1f);
-        if (avatar) {
+        if (avatar && avatars < LABELS) {
           // "P", its pen at four times the arrow's centroid less 8 px
-          // (labelPen), font 3 at the HUD's scale; off the view it is clipped.
+          // (labelPen), at the HUD's scale; off the view it is clipped.
           labelPen(
             (corners[0] + corners[2] + corners[4]) / 3,
             (corners[1] + corners[3] + corners[5]) / 3,
             s,
             pen,
           );
-          ctx.setTransform(s, 0, 0, s, pen[0], pen[1]);
-          ctx.imageSmoothingEnabled = false;
-          drawChar(ctx, font, 80, 0, 0, LABEL_COLOUR);
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          const k = avatars++;
+          const label = labels[k];
+          if (pen[0] !== labelX[k] || pen[1] !== labelY[k]) {
+            labelX[k] = pen[0];
+            labelY[k] = pen[1];
+            label.style.transform = `translate(${pen[0]}px, ${pen[1]}px)`;
+          }
+          if (label.hidden) label.hidden = false;
         }
+      }
+      for (let k = avatars; k < LABELS; k++) {
+        if (!labels[k].hidden) labels[k].hidden = true;
       }
     },
     layout(w, h) {
@@ -443,10 +542,16 @@ export function createMapOverlay(mapId: string, parent: HTMLElement = document.b
       el.height = Math.round(vh);
       el.style.width = `${vw}px`;
       el.style.height = `${vh}px`;
+      // On a narrow view the bar goes under the radar and the scores, which
+      // reach 120 of the 640 x 480 screen's pixels down.
+      const hud = Math.min(vw / 640, vh / 480);
+      barStyle.top = `${vw < BAR_NARROW_PX ? Math.round(120 * hud) + 10 : 10}px`;
       drawn = false;
     },
     destroy() {
       el.remove();
+      bar.remove();
+      for (let k = 0; k < LABELS; k++) labels[k].remove();
     },
   };
 }
