@@ -101,9 +101,8 @@ try {
   const page = await context.newPage();
   await watch(page);
 
-  // 1. Bare URL: the front end. ?movies=0 leaves the boot movie out (23 MB of
-  // video is not what this checks).
-  await page.goto(`${server.base}/?movies=0`);
+  // 1. Bare URL: the front end.
+  await page.goto(`${server.base}/`);
   // The policy must be in force, or "no CSP violation" below proves nothing.
   const csp = await page
     .locator('meta[http-equiv="Content-Security-Policy"]')
@@ -149,7 +148,7 @@ try {
   // 4. German: `?lang=de` renders the front end in the other language.
   const german = await context.newPage();
   await watch(german);
-  await german.goto(`${server.base}/?movies=0&lang=de`);
+  await german.goto(`${server.base}/?lang=de`);
   await german.waitForSelector(START, { timeout: 60_000 });
   const newGame = await german.locator('button[data-fe="main_offline:0"]').textContent();
   if (newGame !== "NEUES SPIEL") failures.push(`german: NEW GAME reads "${newGame}"`);

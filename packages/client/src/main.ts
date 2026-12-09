@@ -3206,9 +3206,8 @@ if (online) {
   startMatch([{ slot: 0, input: localInput }]);
 } else {
   // Bare URL: the original's front end; a choice starts its mode in-process.
-  // The boot's movies first, as game_main plays them (`?movies=0` skips them).
   document.body.style.cursor = "default";
-  menuHandle = runMenu({ ...menuOptions(), bootMovies: params.get("movies") !== "0" });
+  menuHandle = runMenu(menuOptions());
   // The install prompt usually fires after the menu mounts; reveal it then.
   addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();

@@ -140,8 +140,9 @@ decompiled C in `src/game/frontend/`) and imported unchanged by
 ### The screen
 
 A 640 x 480 bitmap screen (`menu/frontend/`), drawn on a stage scaled to the
-viewport — a whole-number scale when that keeps 80 % of the fit, letterboxed in
-black, the bitmaps pixelated. It is composed exactly as `frontend_first_frame`
+viewport — the largest scale that fits, so the screen fills the viewport's
+height or width (owner's decision 2026-12-09), letterboxed in black on the
+other axis, the bitmaps pixelated. It is composed exactly as `frontend_first_frame`
 draws it: one **screen set** of four groups (main, left, right, radio), each its
 backdrop at its origin, its extra, its panels, then its menus.
 
@@ -190,7 +191,7 @@ for WS_CAPTION, the client edge for WS_EX_CLIENTEDGE. **Not** the system's grey
 front end's own colours (navy panels, the menu buttons' blue line, light text;
 `win9x.css`), and the in-game menu dims the paused match instead of clearing
 the screen to grey -- an exception to "only the original counts", alongside
-the boot's `ea_logo`, which is not played.
+the boot's `ea_logo` and `intro`, which are not played.
 PREFERENCES → options (0x65), Controller Configuration → the controls screen
 (0x71, both players), Select Default Profile → 0xa5, Audio → 0x98 (applied on
 Ok), LOAD / SAVE GAME → 0xa3, NEW GAME → its MessageBox, HOST / JOIN → the
@@ -251,10 +252,10 @@ The original's movies (`menu/frontend/movie.ts`; RE `docs/formats/movies.md`,
 under `/movies/` at their own size and 30 fps. One `<video>` over everything on
 the 640 x 480 stage, stretched to the rectangle the original's call pushes:
 
-- **at boot** (bare URL only; `?movies=0` leaves it out): `intro`, full width
-  at (0, 41) 640 x 398 on black (game_main). The original plays `ea_logo`
-  first; Metropolis does not (owner's decision 2026-12-06 — the file stays
-  imported, it is only never played);
+- **at boot:** none. The original plays `ea_logo` and then `intro`
+  (game_main); Metropolis opens on the front end (owner's decisions 2026-12-06
+  for the logo, 2026-12-09 for the intro — both files stay imported, they are
+  only never played);
 - **HELP:** `multibrf` in the 512 x 288 box at (64, 30), (60, 30) in
   fullscreen; **BRIEFING** the row's briefing in the same box (disabled in PA);
 - **the film strip:** the row's `po_*` full width, on black;

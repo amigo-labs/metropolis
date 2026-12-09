@@ -1,20 +1,18 @@
 // The original draws its front end in a 640 x 480 mode; Metropolis draws that
-// screen on a 640 x 480 stage scaled to the viewport, letterboxed, with the
-// bitmaps pixelated. Pure, for `bun test`.
+// screen on a 640 x 480 stage scaled to fill the viewport, letterboxed on the
+// axis that is left over, with the bitmaps pixelated. Pure, for `bun test`.
 
 export const SCREEN_W = 640;
 export const SCREEN_H = 480;
 
 /**
- * The largest scale that fits, snapped down to a whole number when that keeps
- * at least 80 % of it: whole scales keep every source pixel the same size.
+ * The largest scale that fits: the screen fills the viewport's height or its
+ * width, whichever it meets first (owner's decision 2026-12-09; until then a
+ * whole-number scale was preferred, which left a border all round at 1080p).
  */
 export function stageScale(viewW: number, viewH: number): number {
   const fit = Math.min(viewW / SCREEN_W, viewH / SCREEN_H);
-  if (!(fit > 0)) return 1;
-  const whole = Math.floor(fit);
-  if (whole >= 1 && whole / fit >= 0.8) return whole;
-  return fit;
+  return fit > 0 ? fit : 1;
 }
 
 /** A client point to the screen's pixel, whole numbers as WM_MOUSEMOVE gives them. */
