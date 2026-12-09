@@ -1762,4 +1762,20 @@
 //     the same plate covers over the sim's ground, the ramps off the bridges
 //     included: 558 cells on Slim, 557 on Joke. No golden plays on either
 //     arena; their hash sequences stand and only the version they carry moves.
-export const SIM_VERSION = 118;
+// v119: every FCOP arena's decks sit on the original's plates (v118's pass,
+//     on for Conft, Mp, Hk and Ovmp too), and a cliff's rim is a deck cell.
+//     Venice Beach's bridge at (143, 141-147) stood a metre and more under the
+//     original's deck with a 1 m step at each end, urban-jungle's road at
+//     (151, 78) dropped a walker 3 m, and la-cantina's hub roads sloped into
+//     the drop beside them from a metre before their edge: a mech on foot was
+//     stuck at each. The pass now also takes a cell beside true ground whose
+//     plate continues that ground and stands 1.04 m (the walker's slope gate
+//     over a cell) over the sim's ground, leaves the water plates out, keeps
+//     points the dump's water deck uses, gives two plates over one cell to
+//     two decks and holds every deck point at or over the ground. Carried:
+//     564 cells on Conft, 1247 on Mp, 832 on Slim, 828 on Joke, 1511 on Hk,
+//     1892 on Ovmp. A mech walks every lane-graph edge of all six in either
+//     direction but one on urban-jungle, where the terrain is the original's.
+//     The goldens on urban-jungle (02, 04, 05) and la-cantina (03, 07)
+//     diverge; 01 and 06 play on test maps and only carry the version.
+export const SIM_VERSION = 119;

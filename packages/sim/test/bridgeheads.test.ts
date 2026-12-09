@@ -17,9 +17,22 @@
 // under the deck and dropped into the trench. Stage 1 now takes a deck's
 // corner heights from the original's plates and follows the plate onto the
 // ramp.
+//
+// SIM_VERSION 119 switches the pass on for the other four arenas, and lets a
+// cliff's rim join from the ground beside it: where a road's last cell ends in
+// a drop, the dump's lowest floor at the shared points made that cell a slope
+// into the drop, a metre before the original's edge.
 
 import { describe, expect, it } from "bun:test";
-import { BUG_HUNT_ID, getMapById, PROVING_GROUND_ID, sampleHeight } from "../src/map";
+import {
+  BUG_HUNT_ID,
+  getMapById,
+  LA_CANTINA_ID,
+  PROVING_GROUND_ID,
+  sampleHeight,
+  URBAN_JUNGLE_ID,
+  VENICE_BEACH_ID,
+} from "../src/map";
 import { resolveWalker } from "../src/units";
 
 /** The road over the two bridges south of base 0, bank to bank. */
@@ -78,4 +91,46 @@ describe("the trench bridges", () => {
       }
     });
   }
+});
+
+describe("the other arenas' decks and rims", () => {
+  /** The same walk there and back. */
+  const bothWays = (id: string, line: readonly (readonly [number, number])[]): number =>
+    Math.min(lowestOnWalk(id, line), lowestOnWalk(id, [...line].reverse()));
+
+  it("venice-beach: the bridge at (143, 141-147) carries a walker both ways", () => {
+    // Ramp foot to ramp foot at -2 m, the deck at -1 m between them. The dump
+    // had the deck's cells a metre and more lower, and a 1 m step at each end.
+    for (const x of [142.5, 143, 143.5]) {
+      expect(
+        bothWays(VENICE_BEACH_ID, [
+          [x, 136],
+          [x, 152],
+        ]),
+      ).toBeGreaterThanOrEqual(-2.01);
+    }
+  });
+
+  it("urban-jungle: the road at (151, 76-82) no longer drops a walker 3 m", () => {
+    expect(
+      bothWays(URBAN_JUNGLE_ID, [
+        [151.1, 82.2],
+        [151.3, 76],
+      ]),
+    ).toBeGreaterThanOrEqual(-0.01);
+  });
+
+  it("la-cantina: the hub road's last metre before its edge is flat, as the original's plate", () => {
+    // The road's plate runs to y 90 at 0 m and the ground beyond lies 2 m
+    // down; the sim's ground sloped from y 89. Onto the last metre from the
+    // road, along it, and back onto the road.
+    expect(
+      bothWays(LA_CANTINA_ID, [
+        [102.6, 88.5],
+        [102.6, 89.75],
+        [106.2, 89.75],
+        [106.2, 88.5],
+      ]),
+    ).toBeGreaterThanOrEqual(-0.01);
+  });
 });

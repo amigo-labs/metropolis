@@ -86,7 +86,10 @@
 // twice; no breach. Since SIM_VERSION 116 the aircraft fire from their model's
 // points (the captain's gun and missile alternating between two): seven tanks,
 // three jets and the claim, the captain not shot down, the player down twice;
-// no breach.
+// no breach. Since SIM_VERSION 119 urban-jungle's decks sit on the original's
+// plates and reach the cells those cover (fcop-fidelity.md P17): the same
+// seven tanks, three jets and claim, the player down twice (94 s, 140 s), and
+// it shoots the captain down once, at 138 s; no breach.
 
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -147,7 +150,7 @@ describe("golden-04-warden beats", () => {
     expect(bought.get(ARCHETYPE.RUNNER)).toBe(7);
     expect(bought.get(ARCHETYPE.GUARDIAN)).toBe(3);
     expect(claims).toBe(1);
-    expect(wardenDeaths).toBe(0);
+    expect(wardenDeaths).toBe(1);
     expect(avatarDeaths).toBe(2);
     expect(breachTick).toBe(-1);
     expect(breachTeam).toBe(-1);

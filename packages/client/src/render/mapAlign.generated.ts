@@ -96,6 +96,6 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 127.5,
     maxY: 3.5,
     maxZ: 127.5,
-    match: 0.999,
+    match: 0.997,
   },
 };
