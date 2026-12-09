@@ -69,6 +69,9 @@ const EN = {
   "options.bloom": "Bloom (glow on weapon effects)",
   "options.rules": "Game rules: extra weapons",
   "menu.language": "Language",
+  "results.again": "Play again",
+  "results.next": "Next level",
+  "results.quit": "Back to menu",
 
   // --- the other dialogs ----------------------------------------------------
   "ingame.label": "Game Menu",
@@ -234,6 +237,9 @@ const DE: Dictionary<MessageKey> = {
   "options.bloom": "Bloom (Waffenleuchten)",
   "options.rules": "Spielregeln: Zusatzwaffen",
   "menu.language": "Sprache",
+  "results.again": "Nochmal spielen",
+  "results.next": "Nächstes Level",
+  "results.quit": "Zum Menü",
 
   "ingame.label": "Spielmenü",
   "profile.preset": "Vorlage",
@@ -438,6 +444,25 @@ export const ORIGINAL_DE: Readonly<Record<string, string>> = {
   "Sky Camera": "Himmelskamera",
   "Crowd Control Camera": "Crowd-Control-Kamera",
   "Crowd Control Side Camera": "Crowd-Control-Seitenkamera",
+
+  // The results page (render/results/fcopResults.generated.ts).
+  "W I N N E R": "S I E G E R",
+  "L O S E R": "V E R L I E R E R",
+  Created: "Gebaut",
+  Destroyed: "Zerstört",
+  Claimed: "Erobert",
+  Deaths: "Tode",
+  Kills: "Abschüsse",
+  Tanks: "Panzer",
+  Turrets: "Geschütze",
+  "Outposts Claimed": "Eroberte Außenposten",
+  "Current Points": "Aktuelle Punkte",
+  "Points Scored": "Erzielte Punkte",
+  "Total Time": "Gesamtzeit",
+  "First Death": "Erster Tod",
+  "First Outpost": "Erster Außenposten",
+  "Time as Walker": "Zeit als Walker",
+  "Time as Hovercraft": "Zeit als Hovercraft",
 };
 
 /**
@@ -448,6 +473,11 @@ export const ORIGINAL_DE: Readonly<Record<string, string>> = {
 export const ORIGINAL_KEPT: readonly string[] = [
   "PRECINCT ASSAULT",
   "CRIME WAR",
+  // The results page: the original's unit names.
+  "Jets",
+  "Dreadnoughts",
+  "Flying Fortresses",
+  "Walkers",
   "Sidewinder Gamepad",
   "Gravis Gamepad",
 ];

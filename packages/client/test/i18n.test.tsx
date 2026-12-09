@@ -21,6 +21,7 @@ import { createScreen, newGameConfig } from "../src/menu/frontend/model";
 import { loadSaveFile } from "../src/menu/frontend/progress";
 import type { MenuState } from "../src/menu/state";
 import { CAMERA_NAMES } from "../src/render/fcopPresentation.generated";
+import { RESULTS_TEXTS, TEXT_AGAIN } from "../src/render/results/fcopResults.generated";
 
 afterEach(() => setLocale("en"));
 
@@ -82,6 +83,9 @@ function shownOriginals(): string[] {
     for (const m of g.menus) for (const e of m.entries) if (e?.label) out.add(e.label);
   }
   for (const list of [SLOT_NAMES, PRESET_NAMES, CAMERA_NAMES]) for (const s of list) out.add(s);
+  // The results page's heads and labels (not the level's format, not the
+  // footer's key lines, which the page replaces with buttons).
+  for (const s of RESULTS_TEXTS.slice(0, TEXT_AGAIN)) if (!s.includes("%")) out.add(s);
   return [...out].filter((s) => !NOT_DRAWN.includes(s));
 }
 

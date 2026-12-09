@@ -101,7 +101,7 @@ HUD is built from HTML (`hudDom.ts`) and rasterised at the display's own pixels:
   and the camera caption — is DOM text in the cockpit face (Saira
   SemiCondensed, `ui/cockpit.css`) in the original's text colours, at the
   original's pens; the bitmap font 3 no longer draws the HUD (it still draws the
-  map screen's marks and the results page).
+  map screen's marks).
 - **Plates and gauges** are boxes: the half-alpha plates, the gauge's backing,
   its fill (the colour ramp under an edge-to-centre gradient, the two Gouraud
   quads) and its five ticks.
@@ -365,6 +365,21 @@ the sim stops under it; online the lockstep runs on (`fcop-fidelity.md` F16).
 `menu/routing.ts` as pure functions, unit-tested without a DOM — keep it that
 way, because it is what the test harnesses drive.
 
+### The results page
+
+When the sim freezes on a winner the results page opens
+(`render/results/resultsPage.ts`, `fcop-fidelity.md` V7): the original's page —
+the two heads in their sides' colours, the level, the eleven columns of
+figures, the green bar — each line where the original puts it on its
+640 x 480 screen and in its colour, scaled to the HUD's 4:3 box. By the
+owner's decision of 2026-12-09 it is HTML, not the bitmap font on a canvas:
+DOM text in the cockpit face, sharp at any size and in the player's language
+(the unit names stay), and instead of the footer's "press the MAP key to play
+again or the CAMERA key to quit" the bar carries buttons: **Play again** (or
+**Next level** after a solo win) and **Back to menu**; online only the latter.
+The Map Key and the Camera Key still do the same. Frame-loop world: built once
+when it opens, and a frame writes only the level's blink when it flips.
+
 ## 6. Languages: English and German
 
 The interface speaks English and German (owner's request, 2026-12). The setting
@@ -390,7 +405,7 @@ The text has two sources and so two tables (`src/i18n/messages.ts`):
 Captain and his lines, the weapons, the arenas, the gamepad products — and the
 key names inside a binding ("Keyboard: NumPad8", the original's formatter).
 **Not translated:** what is drawn with the original's bitmap font, which has no
-umlauts (the results page, the map screen's marks), and the tooling surfaces
+umlauts (the map screen's marks), and the tooling surfaces
 (the debug text HUD of §2, the sandbox bench, the verification pins).
 
 The two UI worlds of §1 use the language differently:

@@ -1217,7 +1217,8 @@ function refreshCapture(): void {
 // --- The results page -----------------------------------------------------------
 // The original's page (render/results/resultsPage.ts; fcop-fidelity.md V7),
 // opened as the sim freezes on a winner — the outro was the original's
-// countdown — on the figures of that moment. Its two keys are the way out: the
+// countdown — on the figures of that moment. Its buttons and its two keys are
+// the way out: the
 // Map Key plays again (the next level after a solo win against the Sky
 // Captain), the Camera Key quits; online only the Camera Key.
 const results = createResultsPage({
@@ -1436,7 +1437,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   e.preventDefault();
-  // The results page answers only its two keys (render/results/resultsPage.ts).
+  // The results page answers its buttons and its two keys, not Escape.
   if (matchEndShown) return;
   // The in-game menu's procedure ignores IDCANCEL: Escape opens it, and only
   // Resume Game closes it.

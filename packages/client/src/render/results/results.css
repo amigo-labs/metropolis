@@ -1,21 +1,29 @@
 /* The results page (render/results/resultsPage.ts): the original's 640 x 480
-   page in the HUD's 4:3 box (its size is set when the page opens), centred,
-   its texels kept square. Above the pause card (40): once the match is
-   decided, the page owns the screen. The world stays visible behind its
-   half-alpha rects. */
+   page as HTML, centred and scaled to the HUD's 4:3 box (the scale is set when
+   the page opens). Above the pause card (40): once the match is decided, the
+   page owns the screen. The world stays visible behind its half-alpha rects.
+   Only the buttons take the pointer. */
 #results-page {
   position: fixed;
-  inset: 0;
+  left: 50%;
+  top: 50%;
   z-index: 45;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  cursor: default;
+  width: 640px;
+  height: 480px;
+  margin: -240px -320px;
+  font:
+    800 15px/18px "Saira SemiCondensed",
+    sans-serif;
+  white-space: pre;
   pointer-events: none;
 }
-#results-page.is-open {
-  display: flex;
+#results-page > * {
+  position: absolute;
 }
-#results-page canvas {
-  image-rendering: pixelated;
+/* The buttons wear the front end's button (menu.css `.fe-btn`). */
+#results-page .fe-btn {
+  width: 150px;
+  height: 20px;
+  margin: 2px 8px;
+  pointer-events: auto;
 }
