@@ -4,7 +4,7 @@
 // rectangles (dlu.ts). Hook-free on purpose: the stateful dialogs own the
 // state, and `bun test` can render these to a string.
 
-import type { ComponentChildren, JSX } from "preact";
+import type { ComponentChildren, KeyboardEventHandler } from "preact";
 import { original, t } from "../../i18n/locale";
 import type { FeControl, FeDialog } from "../frontend/types";
 import {
@@ -91,7 +91,7 @@ export function W9Window(props: {
         aria-label={props.label ?? caption ?? d.what}
         data-dialog={d.id}
         style={`left:${at.left}px;top:${at.top}px;width:${size.width}px;height:${size.height + extra}px;font:${layout.bu.css}`}
-        onKeyDown={props.onKeyDown as JSX.KeyboardEventHandler<HTMLDivElement> | undefined}
+        onKeyDown={props.onKeyDown as KeyboardEventHandler<HTMLDivElement> | undefined}
       >
         {hasCaption ? (
           <div class="w9-caption">
@@ -222,7 +222,7 @@ export function W9Edit(props: {
     <input
       class="w9-edit"
       style={pos(props.rect)}
-      type={props.password ? "password" : "text"}
+      {...(props.password ? { type: "password" as const } : { type: "text" as const })}
       value={props.value}
       readOnly={props.readOnly}
       disabled={props.disabled}
