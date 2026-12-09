@@ -1,11 +1,16 @@
 // The front end as a page of HTML that fills the viewport (ui.md "The screen",
 // owner's decision 2026-12-09): the original's 640 x 480 screen is 4:3 and
 // left black bars on every other shape, so Metropolis lays the same groups out
-// again -- the main group's buttons, the mode read-outs, the arena list and
-// START in a dossier on top, the two bottom groups under it -- in a grid that
+// again -- the main group's buttons, the arena list and START in a dossier
+// on top, the two bottom groups under it -- in a grid that
 // takes whatever room the window has, and in one scrolling column on a
 // portrait screen. Nothing is placed by the original's pixel any more and its
 // backdrops are not drawn.
+//
+// Only what does something in a browser is on the page (owner's decision
+// 2026-12-09, fcop-fidelity.md F8, F11, F21): NEW GAME, QUIT, the PRECINCT
+// ASSAULT / CRIME WAR and 1 PLAYER / 2 PLAYER buttons and their two read-outs
+// are not drawn. The model still knows them.
 //
 // What is drawn is still the model's: which group a set shows, which panels
 // are disabled or hidden, what a menu reads, and every button fires the panel
@@ -21,7 +26,6 @@ import {
   FLAG_HIDDEN,
   type GroupRole,
   groupOf,
-  menuSelection,
   panelFlags,
 } from "./model";
 import { type Activate, LevelPanel, LoadoutPanel, MapPanel } from "./Panels";
@@ -53,8 +57,17 @@ function panelName(label: string | undefined): string {
 
 const NO_ACTIVATE: Activate = () => {};
 
-/** The callbacks of the two buttons beside the read-outs, by the read-out's menu. */
-const MODE_BUTTONS = ["frontend_panel_game_mode", "frontend_panel_players"] as const;
+/**
+ * The panels the page leaves out: a browser has nothing to quit to, the mode
+ * and the player count have one value each, and NEW GAME only reset picks
+ * that are one press away.
+ */
+const NOT_DRAWN: readonly string[] = [
+  "frontend_panel_new_game",
+  "frontend_panel_quit",
+  "frontend_panel_game_mode",
+  "frontend_panel_players",
+];
 /** The buttons under the arena list. */
 const ACTIONS: readonly string[] = ["frontend_panel_briefing", "frontend_panel_start"];
 
@@ -103,7 +116,7 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
   const actions: JSX.Element[] = [];
   for (let i = 0; i < g.panels.length; i++) {
     const p = g.panels[i];
-    if ((MODE_BUTTONS as readonly string[]).includes(p.callback)) continue;
+    if (NOT_DRAWN.includes(p.callback)) continue;
     const b = button(i);
     if (!b) continue;
     if (ACTIONS.includes(p.callback)) {
@@ -129,24 +142,6 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
     );
   }
 
-  // The read-outs (PRECINCT ASSAULT, 1 PLAYER), each with the button the
-  // original puts beside it where the set has one.
-  const modes: JSX.Element[] = [];
-  for (let i = 0; i < g.menus.length; i++) {
-    const sel = menuSelection(screen, g, i);
-    const e = sel >= 0 ? g.menus[i].entries[sel] : undefined;
-    if (!e) continue;
-    const at = g.panels.findIndex((p) => p.callback === MODE_BUTTONS[i]);
-    modes.push(
-      <div class="fe-mode-row" key={i}>
-        <span class="fe-field" data-fe={`${g.key}:m${i}`}>
-          {original(e.label)}
-        </span>
-        {at >= 0 ? button(at) : null}
-      </div>,
-    );
-  }
-
   const net = g.extra?.name === "frontend_group_extra_409e70";
   return (
     <div class={`fe-screen${screen.net ? " is-net" : ""}`} data-fe="screen">
@@ -156,7 +151,6 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
           {blocks}
         </nav>
         <div class="fe-picks">
-          <div class="fe-mode">{modes}</div>
           <MapPanel screen={screen} group={groupOf(screen, "radio")} onActivate={fire} />
           <div class="fe-actions">{actions}</div>
         </div>

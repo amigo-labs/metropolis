@@ -34,7 +34,6 @@ import {
   type FeAction,
   type FeResult,
   loadoutOfEntries,
-  newGameConfig,
   pointerButton,
   SND_CLICK,
   rowOfMap,
@@ -348,28 +347,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     draw();
   };
 
-  const info = (caption: string, text: string): void =>
-    open({ kind: "box", text, caption, icon: "info", buttons: ["OK"] });
-
   const act = (a: FeAction): void => {
     switch (a) {
-      case "new_game":
-        open({
-          kind: "box",
-          text: t("box.newGame"),
-          caption: t("box.newGame.caption"),
-          icon: "none",
-          buttons: ["Yes", "No"],
-          after: (answer) => {
-            if (answer !== "Yes") return;
-            // The game rules are a preference, not a game: NEW GAME keeps them.
-            const rule = config().extraWeapons;
-            state.screen.config = newGameConfig();
-            state.screen.config.extraWeapons = rule;
-            storeConfig(state.screen.config);
-          },
-        });
-        return;
       case "load_game":
         open({ kind: "load" });
         return;
@@ -416,17 +395,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       case "net_map":
         state.lobby?.setMapRow(config().pick0);
         return;
-      // The three buttons a browser cannot honour have played sound 3
-      // (model.ts); Metropolis says why instead of leaving a dead button.
-      case "refused_quit":
-        info(t("box.quit.caption"), t("box.quit"));
-        return;
-      case "refused_players":
-        info(t("box.players.caption"), t("box.players"));
-        return;
-      case "refused_mode":
-        info(t("box.mode.caption"), t("box.mode"));
-        return;
+      // NEW GAME, QUIT and the mode and player buttons are not on the page
+      // (Screen.tsx); the model's actions for them have no effect here.
       default:
         return;
     }

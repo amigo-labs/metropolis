@@ -151,8 +151,8 @@ original's pixel any more and the backdrops are not drawn:
   (`frontend/stage.ts` `pageLayout`): the scale that would fit that screen,
   with the room left over on the other axis laid out too. A grid
   (`frontend/Screen.tsx`, `menu.css`) puts the main group in a dossier on top —
-  its buttons in the original's blocks on the left; the read-outs with their
-  buttons, the arena list and BRIEFING / START on the right — and the left and
+  its buttons in the original's blocks on the left; the arena list and START
+  on the right — and the left and
   right groups side by side under it. The grid is centred and at most 720 of
   those pixels wide (600 high): on a wide window the backdrop takes the sides
   and the controls are not stretched (owner, same day).
@@ -162,20 +162,18 @@ original's pixel any more and the backdrops are not drawn:
 - The dialogs and the movies keep the original's 640 x 480 shape on a stage
   scaled to fit and centred over the page; the page is dimmed under a dialog.
 
-- **Solo:** the set `pa_1p` — the dossier (NEW GAME, LOAD GAME, SAVE GAME, HOST
-  GAME, JOIN GAME, PREFERENCES, HELP, QUIT; PRECINCT ASSAULT and 1 PLAYER with
-  their buttons; START), player 1's column (three weapon slots with rank arrows,
+- **Solo:** the set `pa_1p` — the dossier (LOAD GAME, SAVE GAME, HOST GAME,
+  JOIN GAME, PREFERENCES, HELP; START), player 1's column (three weapon slots with rank arrows,
   the red walker, HARD / NORMAL / EASY), the Sky Captain (level 1-10 and its
   taunt) and the Precinct Assault map.
-- **Online:** the set `net_pa` — CANCEL, PREFERENCES, the mode plate, START, the
+- **Online:** the set `net_pa` — CANCEL, PREFERENCES, START, the
   "Connected To:" caption, both players' columns and the map. It opens once the
   HOST / JOIN dialog has linked the peer ("Waiting for someone to join" /
   "Waiting for confirmation..." until then) and runs the original's lobby
   (`menu/frontend/netLobby.ts`, netcode.spec §4): "Connected To:" the peer's
   name; this side edits its own column (the host player 1's, the joiner player
   2's) and the host the map, each change sent at once; the peer's column shows
-  its picks live, its arrows drawn but refusing a press; the plate reads
-  2 PLAYER and the mode button is the host's. START sets this side's ready bit
+  its picks live, its arrows drawn but refusing a press. START sets this side's ready bit
   and goes off while it is set, any mouse button takes it back, WAITING blinks
   over a ready player, and both ready is the map's loading screen and the
   match on the host's agreed config. The peer leaving puts up "The other
@@ -210,7 +208,7 @@ the screen to grey -- an exception to "only the original counts", alongside
 the boot's `ea_logo` and `intro`, which are not played.
 PREFERENCES → options (0x65), Controller Configuration → the controls screen
 (0x71, both players), Select Default Profile → 0xa5, Audio → 0x98 (applied on
-Ok), LOAD / SAVE GAME → 0xa3, NEW GAME → its MessageBox, HOST / JOIN → the
+Ok), LOAD / SAVE GAME → 0xa3, HOST / JOIN → the
 host and join dialogs (0xa8 / 0xa7) dressing Metropolis' lobby.
 
 ### The pickers and the buttons (Metropolis' own)
@@ -221,9 +219,8 @@ which blur at a modern window's size. Three things are HTML in the dialogs'
 colours instead:
 
 - **The main group's buttons and read-outs** (`frontend/Screen.tsx`): every
-  panel with a caption is a real `<button>` showing that caption as text;
-  PRECINCT ASSAULT and 1 PLAYER are text too. The browser's hover, focus and
-  press light them.
+  panel with a caption is a real `<button>` showing that caption as text. The
+  browser's hover, focus and press light them.
 - **The pickers** (`frontend/Panels.tsx`): the arena list instead of the map of
   Los Angeles (one row per map with the level reached, "Completed", the locked
   sixth, the closing movie's replay); each player's loadout column (portrait,
@@ -239,11 +236,16 @@ messages and the saved config are the model's. The model's pointer walk
 (`pointerMove` / `pointerButton`, the original's hit test) is kept and tested,
 but since the page is no longer the original's geometry the client hands it
 only the press that lands on no button: UI sound 3, and a ready side taking
-its ready back. A refused button now says why in a
-message box after its two sounds: QUIT ("close this tab to quit"), "map" (no
-Crime War) and "mode" (no local second player).
+its ready back.
 
 ### Platform exceptions on the screen
+
+Only what does something in a browser is on the page (owner's decision
+2026-12-09, `fcop-fidelity.md` F8, F11, F21). Not drawn, though the model
+still knows their panels: QUIT (a tab has nothing to quit to), the PRECINCT
+ASSAULT / CRIME WAR and 1 PLAYER / 2 PLAYER buttons with their read-outs
+(Metropolis has one mode and no local second player, so neither is a choice)
+and NEW GAME (it only reset picks that are each one press away).
 
 In the page's bottom-right corner, small links:
 Install (the PWA, once the browser offers it) and, on localhost only, Fly and

@@ -118,20 +118,6 @@
   flex-direction: column;
   gap: 8px;
 }
-.fe-mode {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.fe-mode-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.fe-mode-row .fe-btn {
-  flex: 0 0 84px;
-  width: 84px;
-}
 .fe-actions {
   display: flex;
   justify-content: flex-end;

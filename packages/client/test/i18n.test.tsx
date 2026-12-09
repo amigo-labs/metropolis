@@ -161,18 +161,15 @@ describe("the menu in German", () => {
 
   test("the tests' default is English whatever the machine speaks", () => {
     expect(getLocale()).toBe("en");
-    expect(render(<App state={state()} />)).toContain(">NEW GAME<");
+    expect(render(<App state={state()} />)).toContain(">LOAD GAME<");
   });
 
   test("the front end's buttons, read-outs and pickers are German", () => {
     setLocale("de");
     const html = render(<App state={state()} installPrompt={() => {}} />);
     for (const text of [
-      ">NEUES SPIEL<",
       ">SPIEL LADEN<",
       ">EINSTELLUNGEN<",
-      ">BEENDEN<",
-      ">1 SPIELER<",
       ">Installieren<",
       "Spieler 1",
       "Feuerrate",
@@ -183,9 +180,8 @@ describe("the menu in German", () => {
       expect(html, text).toContain(text);
     }
     // Proper nouns of the original stay.
-    expect(html).toContain(">PRECINCT ASSAULT<");
     expect(html).toContain("Urban Jungle");
-    for (const english of [">NEW GAME<", "Firing rate", "Locked", ">Install<"]) {
+    for (const english of [">LOAD GAME<", "Firing rate", "Locked", ">Install<"]) {
       expect(html, english).not.toContain(english);
     }
   });
