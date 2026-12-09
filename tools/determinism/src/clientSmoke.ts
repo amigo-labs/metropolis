@@ -112,10 +112,15 @@ try {
   const gl = await webglRenderer(page);
   if (gl === null) failures.push("no WebGL2 context — nothing can render");
   await page.waitForSelector(START, { timeout: 60_000 });
-  // The boot's intro lies over the front end and takes the first press.
-  const intro = await page.locator('[data-fe="intro"]').count();
+  // The boot's intro lies over the front end and takes the first press: wait
+  // it out. A slow machine may only get here after it has gone, so that it
+  // played is read from the mark it leaves, not from catching it on screen.
   await page.waitForSelector('[data-fe="intro"]', { state: "detached", timeout: 30_000 });
-  if (intro === 0) failures.push("menu: no intro at boot");
+  const seen = await page.evaluate(() => {
+    const g = globalThis as unknown as { sessionStorage: { getItem(k: string): string | null } };
+    return g.sessionStorage.getItem("metropolis.intro.seen");
+  });
+  if (seen !== "1") failures.push("menu: no intro at boot");
   const buttons = await page.locator(".fe-btn").count();
   console.log(`menu: front end up with ${buttons} buttons (WebGL2: ${gl})`);
   if (buttons < 8) failures.push(`menu: only ${buttons} front-end buttons`);
