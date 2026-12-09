@@ -68,8 +68,7 @@ const EN = {
   "options.hdTextures": "HD textures",
   "options.bloom": "Bloom (glow on weapon effects)",
   "options.rules": "Game rules: extra weapons",
-  "options.language": "Language",
-  "options.language.auto": "Automatic",
+  "menu.language": "Language",
 
   // --- the other dialogs ----------------------------------------------------
   "ingame.label": "Game Menu",
@@ -234,8 +233,7 @@ const DE: Dictionary<MessageKey> = {
   "options.hdTextures": "HD-Texturen",
   "options.bloom": "Bloom (Waffenleuchten)",
   "options.rules": "Spielregeln: Zusatzwaffen",
-  "options.language": "Sprache",
-  "options.language.auto": "Automatisch",
+  "menu.language": "Sprache",
 
   "ingame.label": "Spielmenü",
   "profile.preset": "Vorlage",

@@ -10,6 +10,7 @@
 // debug modes.
 
 import type { ComponentChildren } from "preact";
+import type { Locale } from "../i18n/i18n";
 import { t } from "../i18n/locale";
 import type { Activate } from "./frontend/Panels";
 import { Intro, LoadScene } from "./frontend/Scenes";
@@ -28,6 +29,8 @@ export interface AppProps {
   overlay?: ComponentChildren;
   /** A panel fired by the keyboard or by an HTML picker (model.ts `activate`). */
   onActivate?: Activate;
+  /** The front end's language switch. */
+  onLocale?: (locale: Locale) => void;
 }
 
 export function App(props: AppProps) {
@@ -43,7 +46,11 @@ export function App(props: AppProps) {
         <LoadScene name={state.loading.name} fill={state.loading.fill} tip={state.loading.tip} />
       ) : (
         <div class={`fe-page${state.dialog ? " is-under" : ""}`} data-page style={pageStyle(page)}>
-          <FrontScreen screen={state.screen} onActivate={props.onActivate} />
+          <FrontScreen
+            screen={state.screen}
+            onActivate={props.onActivate}
+            onLocale={props.onLocale}
+          />
         </div>
       )}
       {help ? (

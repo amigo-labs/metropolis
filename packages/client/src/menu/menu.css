@@ -107,6 +107,20 @@
   flex-direction: column;
   gap: 6px;
 }
+.fe-lang {
+  align-self: center;
+  width: 50%;
+  display: flex;
+  gap: 6px;
+}
+.fe-lang .fe-btn.is-on {
+  border-color: #ffd76a;
+  color: #ffd76a;
+}
+.fe-root.is-tall .fe-lang {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
 .fe-connected {
   display: flex;
   flex-direction: column;

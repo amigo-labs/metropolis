@@ -368,9 +368,12 @@ way, because it is what the test harnesses drive.
 ## 6. Languages: English and German
 
 The interface speaks English and German (owner's request, 2026-12). The setting
-is PREFERENCES' **Language** list — Automatic (the first of the browser's
-languages the game speaks, else English), English, Deutsch — stored client-side
-like the graphics and audio settings (`metropolis.locale.v1`). `?lang=en|de`
+is a switch on the front end itself, under the main buttons (owner's decision
+2026-12-09; it was a list in PREFERENCES before): one button per language, EN
+and DE, the current one lit; a press switches at once. Until a player presses
+it the language is the first of the browser's languages the game speaks, else
+English. The choice is stored client-side like the graphics and audio settings
+(`metropolis.locale.v1`). `?lang=en|de`
 forces a language for one page load without storing it.
 
 The text has two sources and so two tables (`src/i18n/messages.ts`):
@@ -392,13 +395,13 @@ umlauts (the results page, the map screen's marks), and the tooling surfaces
 
 The two UI worlds of §1 use the language differently:
 
-- The menu calls `t()` / `original()` while it renders. Ok in PREFERENCES
-  switches the language before the dialog closes, and closing re-renders.
+- The menu calls `t()` / `original()` while it renders. The switch sets the
+  language and re-renders the page.
 - The frame-loop world resolves text **once**: when an element is built (the
   camera caption maps the seven names at construction) or when a status
   changes (the net-status card). Nothing looks a string up per frame. The
-  language cannot change during a match — the in-game menu has no Language
-  list — so what a HUD resolved at its construction holds for its life.
+  language cannot change during a match — the in-game menu has no language
+  switch — so what a HUD resolved at its construction holds for its life.
 
 The module-level language is English until `initLocale()` runs at boot
 (`main.ts`); `bun test` never calls it, so every pure render in the tests is

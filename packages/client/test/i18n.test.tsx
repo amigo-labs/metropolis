@@ -10,7 +10,6 @@ import { MESSAGES, ORIGINAL_DE, ORIGINAL_KEPT } from "../src/i18n/messages";
 import { PRESET_NAMES, SLOT_NAMES } from "../src/input/bindings";
 import { App } from "../src/menu/App";
 import { connectionTypes } from "../src/menu/dialogs/NetDialogs";
-import { languageNames } from "../src/menu/dialogs/OptionsDialog";
 import { profileLine } from "../src/menu/dialogs/ProfileDialog";
 import { runSaveLoad } from "../src/menu/dialogs/SaveLoadDialog";
 import {
@@ -138,12 +137,6 @@ describe("choosing the language", () => {
     expect(fill("Room {code} — {state}", { code: "ABCDE" })).toBe("Room ABCDE — {state}");
     expect(t("net.shareCode", { code: "ABCDE" })).toBe("Share the room code ABCDE");
   });
-
-  test("the language list names each language in itself", () => {
-    expect(languageNames()).toEqual(["Automatic", "English", "Deutsch"]);
-    setLocale("de");
-    expect(languageNames()).toEqual(["Automatisch", "English", "Deutsch"]);
-  });
 });
 
 describe("the menu in German", () => {
@@ -158,6 +151,15 @@ describe("the menu in German", () => {
       netStart: null,
     };
   }
+
+  test("the front end's switch has a button per language, the current one pressed", () => {
+    const menu = (): string => render(<App state={state()} />);
+    expect(menu()).toMatch(/aria-pressed="true"[^>]*data-fe="lang:en"[^>]*>EN</);
+    expect(menu()).toMatch(/aria-pressed="false"[^>]*data-fe="lang:de"[^>]*>DE</);
+    setLocale("de");
+    expect(menu()).toMatch(/aria-pressed="true"[^>]*data-fe="lang:de"/);
+    expect(menu()).toMatch(/aria-label="Sprache"/);
+  });
 
   test("the tests' default is English whatever the machine speaks", () => {
     expect(getLocale()).toBe("en");
