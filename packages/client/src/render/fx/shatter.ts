@@ -438,7 +438,7 @@ export class Shatter {
     const mask = g.getAttribute(TEAM_UV_MASK) as THREE.BufferAttribute | undefined;
     const peers = rec.peeredFaces === PEER_ALL ? n : rec.peeredFaces;
     for (let m = 0; m < n; m++) {
-      const f = kind.count;
+      const f: number = kind.count;
       let t = m;
       if (!whole) {
         const r = m + Math.floor(Math.random() * (pickable - m));
@@ -512,7 +512,7 @@ export class Shatter {
         // The four-corner mean: a triangle weighs corner 0 twice, a quad takes
         // its first triangle's three corners and the second's one that is new.
         const l = kind.local;
-        const a = f * 9;
+        const a: number = f * 9;
         let mx: number;
         let my: number;
         let mz: number;
