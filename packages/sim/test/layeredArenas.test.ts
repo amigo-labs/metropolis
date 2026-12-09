@@ -48,8 +48,8 @@ const PINS: Record<string, Pins> = {
   [HOLLYWOOD_KEYS_ID]: {
     size: 289,
     heights: 3740312999,
-    layerHeights: [2966691537, 2221393336],
-    layerMasks: [4116498832, 916033415],
+    layerHeights: [3829343314, 3879206715],
+    layerMasks: [628994056, 1358488127],
     // Stage 1 re-run with its per-deck walls and the kerbs opened on every
     // lattice (SIM_VERSION 94); the carve opens nothing more.
     wallsV: 276205368,
@@ -58,8 +58,8 @@ const PINS: Record<string, Pins> = {
   [VENICE_BEACH_ID]: {
     size: 305,
     heights: 2525341779,
-    layerHeights: [4052660016, 3653950216],
-    layerMasks: [3285736237, 2088511773],
+    layerHeights: [4012650188, 1836626645],
+    layerMasks: [4040906397, 2121589108],
     // SIM_VERSION 94: stage 1 re-run with its per-deck walls, the kerbs opened
     // on every lattice.
     wallsV: 242533927,
@@ -296,12 +296,14 @@ describe("the layered arenas carry the original's layout on its decks (issue #33
         }
         expect(onDeck(nodes)).toBe(nodes.length);
         expect(map.bases.flatMap((b) => b.turrets).filter((t) => t.layer === 2).length).toBe(10);
-        expect(onDeck(map.turretSpots)).toBe(23);
+        // 23 until SIM_VERSION 120: one more stands where its deck lies on the ground's crest (P17).
+        expect(onDeck(map.turretSpots)).toBe(24);
       } else {
         // Ovmp's spawns are dry ground; about a quarter of its road is a deck.
         expect(onDeck(map.spawns)).toBe(0);
         // 123 until SIM_VERSION 119: nine nodes stand on plates the decks now reach (P17).
-        expect(onDeck(nodes)).toBe(132);
+        // 134 since SIM_VERSION 120: two more where the deck lies on the ground's crest.
+        expect(onDeck(nodes)).toBe(134);
         expect(onDeck(map.pickups)).toBe(6);
       }
     });

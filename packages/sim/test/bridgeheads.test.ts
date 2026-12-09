@@ -33,7 +33,7 @@ import {
   URBAN_JUNGLE_ID,
   VENICE_BEACH_ID,
 } from "../src/map";
-import { resolveWalker } from "../src/units";
+import { resolveWalker, surfaceBelow } from "../src/units";
 
 /** The road over the two bridges south of base 0, bank to bank. */
 const ROAD: readonly (readonly [number, number])[] = [
@@ -132,5 +132,31 @@ describe("the other arenas' decks and rims", () => {
         [106.2, 88.5],
       ]),
     ).toBeGreaterThanOrEqual(-0.01);
+  });
+});
+
+// SIM_VERSION 120. The dump's mark is a point's, and the sim reads it at a
+// cell's low corner: on a deck's far edges that left one cell of floor in the
+// air past the original's last plate, and on its near edges a cell of the deck
+// unmarked. Stage 1 now moves a mark with no plate under it onto the cell
+// around the point that has one, and clears it where none has.
+describe("a deck ends where the original's plate ends", () => {
+  it("la-cantina: no floor hangs in the air past the hub road's edge", () => {
+    // The road's plate ends at y 90; the original has the ground only, 2 m
+    // down, in the cells (102-106, 90).
+    const map = getMapById(LA_CANTINA_ID);
+    for (const x of [102.5, 103.5, 104.5, 105.5]) {
+      const under = surfaceBelow(map, x, 90.5, 0.2);
+      expect(under.layer).toBe(0);
+      expect(under.height).toBeLessThan(-1.9);
+    }
+  });
+
+  it("urban-jungle: the slab at (95.5-97, 89-90) is a floor over its whole plate", () => {
+    // One plate at 0 m, a cell deep, the ground falling 1.4 m around it; the
+    // dump marked the points on its far side and not its own cell.
+    const map = getMapById(URBAN_JUNGLE_ID);
+    expect(surfaceBelow(map, 96.25, 89.875, 0.2).height).toBeCloseTo(0, 2);
+    expect(surfaceBelow(map, 96.5, 90.5, 0.2).height).toBeLessThan(-1.3);
   });
 });

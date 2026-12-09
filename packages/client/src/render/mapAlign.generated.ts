@@ -36,7 +36,7 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 103.5,
     maxY: 2.78125,
     maxZ: 103.5,
-    match: 0.98,
+    match: 0.964,
   },
   "proving-ground": {
     x: 120.5,
@@ -48,7 +48,7 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 103.5,
     maxY: 3.96875,
     maxZ: 103.5,
-    match: 0.99,
+    match: 0.976,
   },
   "la-cantina": {
     x: 112.5,
@@ -60,7 +60,7 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 95.5,
     maxY: 3.90625,
     maxZ: 95.5,
-    match: 0.982,
+    match: 0.966,
   },
   "bug-hunt": {
     x: 120.5,
@@ -72,7 +72,7 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 103.5,
     maxY: 3.96875,
     maxZ: 103.5,
-    match: 0.991,
+    match: 0.977,
   },
   "hollywood-keys": {
     x: 152.5,
@@ -84,7 +84,7 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 135.5,
     maxY: 3.90625,
     maxZ: 103.5,
-    match: 0.991,
+    match: 0.966,
   },
   "venice-beach": {
     x: 144.5,
@@ -96,6 +96,6 @@ export const MAP_ALIGN: Readonly<Record<string, MapAlign>> = {
     maxX: 127.5,
     maxY: 3.5,
     maxZ: 127.5,
-    match: 0.997,
+    match: 0.991,
   },
 };

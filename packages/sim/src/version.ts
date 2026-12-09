@@ -1778,4 +1778,19 @@
 //     direction but one on urban-jungle, where the terrain is the original's.
 //     The goldens on urban-jungle (02, 04, 05) and la-cantina (03, 07)
 //     diverge; 01 and 06 play on test maps and only carry the version.
-export const SIM_VERSION = 119;
+// v120: a deck ends where the original's plate ends (convert.ts
+//     coverBridgeheads, step 0). The dump marks a deck per point and the sim
+//     reads the mark at a cell's low corner, so past a deck's far edges one
+//     cell of floor hung in the air where the original has the ground only
+//     (la-cantina (102-106, 90): a walker could stand 2 m over the pit), and
+//     on its near edges a cell of the deck went unmarked. A marked cell with
+//     no plate of the original's near the deck moves its mark onto the cell
+//     around the point that has one, standing clear of the ground, and is
+//     cleared: 914 cells on urban-jungle, 1076 la-cantina, 808 proving-ground,
+//     804 bug-hunt, 3078 hollywood-keys, 1091 venice-beach. Stage 2 stands a
+//     record on the deck where the deck lies on the ground's crest in its own
+//     cell (enrichArena.ts layerAtHeight): urban-jungle's start pads, whose
+//     ground under the pad is no longer walked into from the ramp's foot. All
+//     six maps regenerated; goldens 02-05 and 07 move (urban-jungle,
+//     la-cantina and proving-ground decks), 01 and 06 keep their hashes.
+export const SIM_VERSION = 120;

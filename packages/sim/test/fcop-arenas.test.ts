@@ -199,7 +199,7 @@ const ARENAS: ArenaExpectation[] = [
     // since SIM_VERSION 99 less the grates over the covered pits (now ground).
     // 1878 and 17 until SIM_VERSION 119 (P17): the decks reach the cells the
     // original's plates cover, and the cliffs' rims are theirs.
-    layerCells: [2007, 448],
+    layerCells: [1149, 432],
     turretSpots: 32,
     outpostSpots: 4, // the original's four claim zones (fcop-re/outposts.md)
     dummySpots: 0,
@@ -276,7 +276,7 @@ const ARENAS: ArenaExpectation[] = [
     // mark left out; 98 -> 179 on the second deck, the platforms' rims.
     // 2324 and 179 until SIM_VERSION 119: the cliffs' rims join, and a plate
     // two decks reached goes to the one it continues.
-    layerCells: [2320, 457],
+    layerCells: [1599, 419],
     turretSpots: 29,
     outpostSpots: 4, // the original's four claim zones (fcop-re/outposts.md)
     dummySpots: 0,
@@ -344,7 +344,7 @@ const ARENAS: ArenaExpectation[] = [
     // Mp's two bridge decks: 2398 cells over the roads, and 108 above those.
     // 2398 and 108 until SIM_VERSION 119 (P17): with the cells the original's
     // plates cover and the rims of the hub roads.
-    layerCells: [3032, 721],
+    layerCells: [2049, 670],
     turretSpots: 32, // every original NeutralTurret pad
     outpostSpots: 4, // the original's four claim zones (fcop-re/outposts.md)
     dummySpots: 0, // no original counterpart
@@ -389,7 +389,7 @@ const ARENAS: ArenaExpectation[] = [
     // SIM_VERSION 118 (P17): as proving-ground.
     wallsVPin: 2584139390,
     wallsHPin: 2722027021,
-    layerCells: [2311, 454],
+    layerCells: [1592, 415],
     turretSpots: 29,
     outpostSpots: 4, // the original's four claim zones (fcop-re/outposts.md)
     dummySpots: 0,
