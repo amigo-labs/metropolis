@@ -8,6 +8,15 @@
 // bank on (`terrain_surface_at` 0x00453ef0); stage 1 (convert.ts
 // coverBridgeheads) carries the deck onto every cell the original's plates
 // cover.
+//
+// The same holds coming back. South of the second bridge the original's road
+// is a one-cell ramp, 0.5 m at the bridge down to the ground two cells on, and
+// its plate is that cell's only floor: the dump, which keeps the lowest floor
+// at each point, has the neighbours' ground there, and gave the bridge's last
+// cell a corner a metre up. A walker going north met a 0.66 m step, walked
+// under the deck and dropped into the trench. Stage 1 now takes a deck's
+// corner heights from the original's plates and follows the plate onto the
+// ramp.
 
 import { describe, expect, it } from "bun:test";
 import { BUG_HUNT_ID, getMapById, PROVING_GROUND_ID, sampleHeight } from "../src/map";
@@ -46,6 +55,15 @@ function lowestOnWalk(mapId: string, line: readonly (readonly [number, number])[
 
 describe("the trench bridges", () => {
   for (const id of [PROVING_GROUND_ID, BUG_HUNT_ID]) {
+    it(`${id}: a walker crosses both bridges northwards too`, () => {
+      const back = [[115.375, 103] as const, ...[...ROAD].reverse()];
+      expect(lowestOnWalk(id, back)).toBeGreaterThanOrEqual(0);
+      for (const dx of [0.25, 0.5]) {
+        const line = back.map(([x, y]) => [x + dx, y] as const);
+        expect(lowestOnWalk(id, line)).toBeGreaterThanOrEqual(0);
+      }
+    });
+
     it(`${id}: a walker on the road crosses both bridges without dropping into the trench`, () => {
       // The trench floor is 2 m down; the road and the bridges stand at 0 to 0.5 m.
       expect(lowestOnWalk(id, ROAD)).toBeGreaterThanOrEqual(0);
