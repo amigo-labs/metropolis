@@ -347,6 +347,16 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+/**
+ * What a response says about a caught error: its message and nothing else.
+ * Never the error object itself -- stringified, that can carry a stack trace
+ * with this machine's paths (CodeQL js/stack-trace-exposure) -- so anything
+ * thrown that is not an Error gets a fixed text.
+ */
+function reasonOf(e: unknown): string {
+  return e instanceof Error ? e.message : "a non-Error value was thrown";
+}
+
 function serveControl(session: Session): { port: number; stop: () => void } {
   const server = Bun.serve({
     port: CONTROL_PORT,
@@ -363,7 +373,7 @@ function serveControl(session: Session): { port: number; stop: () => void } {
       try {
         body = (await req.json()) as { verb?: string; args?: Args };
       } catch (e) {
-        return json({ error: `bad JSON: ${e instanceof Error ? e.message : String(e)}` }, 400);
+        return json({ error: `bad JSON: ${reasonOf(e)}` }, 400);
       }
       const verb = body.verb ?? "";
       const args = body.args ?? {};
@@ -381,8 +391,10 @@ function serveControl(session: Session): { port: number; stop: () => void } {
         // it is the agent's only feedback on a failed verb ("no page — run
         // `goto` first"), this endpoint sends no CORS header so no page can
         // read it, and its one client is a local script that already has
-        // filesystem access anyway.
-        return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);
+        // filesystem access anyway. Only the message goes out; the whole
+        // error, stack included, stays in this terminal.
+        console.error(`pin:drive: ${verb} failed`, e);
+        return json({ ok: false, error: reasonOf(e) }, 500);
       }
     },
   });
