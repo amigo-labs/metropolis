@@ -18,7 +18,8 @@
 // screen.
 
 import type { JSX } from "preact";
-import { original } from "../../i18n/locale";
+import { LOCALES, type Locale } from "../../i18n/i18n";
+import { getLocale, original, t } from "../../i18n/locale";
 import { FE_CONNECTED_TO } from "./frontendData.generated";
 import {
   type FeScreen,
@@ -58,6 +59,30 @@ function panelName(label: string | undefined): string {
 const NO_ACTIVATE: Activate = () => {};
 
 /**
+ * The language switch under the main buttons (ui.md §6, owner's decision
+ * 2026-12-09): one button per language, the current one lit.
+ */
+function LanguageSwitch(props: { onLocale?: (locale: Locale) => void }) {
+  const current = getLocale();
+  return (
+    <div class="fe-lang" role="group" aria-label={t("menu.language")}>
+      {LOCALES.map((locale) => (
+        <button
+          type="button"
+          key={locale}
+          class={`fe-btn${locale === current ? " is-on" : ""}`}
+          aria-pressed={locale === current}
+          data-fe={`lang:${locale}`}
+          onClick={() => props.onLocale?.(locale)}
+        >
+          {locale.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The panels the page leaves out: a browser has nothing to quit to, the mode
  * and the player count have one value each, and NEW GAME only reset picks
  * that are one press away.
@@ -80,7 +105,16 @@ function Side(props: { screen: FeScreen; side: "left" | "right"; fire: Activate 
   return <LoadoutPanel screen={props.screen} role={props.side} group={g} onActivate={props.fire} />;
 }
 
-export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActivate?: Activate }) {
+export function FrontScreen({
+  screen,
+  onActivate,
+  onLocale,
+}: {
+  screen: FeScreen;
+  onActivate?: Activate;
+  /** The language switch was pressed (index.ts stores it and re-renders). */
+  onLocale?: (locale: Locale) => void;
+}) {
   const fire = onActivate ?? NO_ACTIVATE;
   const role: GroupRole = "main";
   const g: FeGroup = groupOf(screen, role);
@@ -149,6 +183,7 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
         <nav class="fe-nav">
           {net ? <ConnectedTo peer={screen.net?.peer ?? ""} /> : null}
           {blocks}
+          <LanguageSwitch onLocale={onLocale} />
         </nav>
         <div class="fe-picks">
           <MapPanel screen={screen} group={groupOf(screen, "radio")} onActivate={fire} />

@@ -107,6 +107,20 @@
   flex-direction: column;
   gap: 6px;
 }
+.fe-lang {
+  align-self: center;
+  width: 50%;
+  display: flex;
+  gap: 6px;
+}
+.fe-lang .fe-btn.is-on {
+  border-color: #ffd76a;
+  color: #ffd76a;
+}
+.fe-root.is-tall .fe-lang {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
 .fe-connected {
   display: flex;
   flex-direction: column;
@@ -195,7 +209,7 @@
   text-overflow: ellipsis;
 }
 
-/* The main group's buttons and read-outs as text (Screen.tsx), in the dialogs'
+/* The main group's buttons as text (Screen.tsx), in the dialogs'
    colours. */
 .fe-btn {
   box-sizing: border-box;
@@ -238,28 +252,6 @@
 .fe-btn:disabled {
   opacity: 0.45;
   cursor: default;
-}
-.fe-field {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 22px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgb(2 7 36 / 70%);
-  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 35%);
-  color: #cfdcff;
-  font:
-    700 12px / 1 "Saira SemiCondensed",
-    "Arial Narrow",
-    Arial,
-    sans-serif;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 /* The HTML pickers (frontend/Panels.tsx): the arena list, the loadout columns

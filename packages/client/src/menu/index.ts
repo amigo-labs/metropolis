@@ -15,7 +15,7 @@
 import type { Loadout } from "@metropolis/sim";
 import { type ComponentChildren, h, render } from "preact";
 import type { AudioEngine } from "../audio/engine";
-import { t } from "../i18n/locale";
+import { getLocale, saveLocalePref, setLocale, t } from "../i18n/locale";
 import type { Binding } from "../input/bindings";
 import type { TexPref } from "../render/texVariants";
 import "../ui/cockpit.css";
@@ -657,6 +657,13 @@ export function runMenu(opts: MenuOptions): MenuHandle {
         onActivate: (role, index) => {
           if (blocked()) return;
           handle(activate(state.screen, role, index));
+        },
+        onLocale: (locale) => {
+          if (blocked() || locale === getLocale()) return;
+          saveLocalePref(locale);
+          setLocale(locale);
+          uiSounds.playAll([SND_CLICK]);
+          draw();
         },
       }),
       root,

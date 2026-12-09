@@ -1,7 +1,7 @@
 // The results page's layout maths (render/results/resultsLayout.ts;
 // fcop-fidelity.md V7) against the original's rules: results.c's centring and
-// line positions, cfnt_text_width / cfnt_text_draw at 640 x 480 (the HUD's
-// font), the figures' formats, the heads in their sides' colours and the footer.
+// line positions (as the centre and top the HTML page places a line at), the
+// figures' formats, the heads in their sides' colours and the buttons.
 
 import { describe, expect, test } from "bun:test";
 import {
@@ -12,7 +12,6 @@ import {
   STAT_TANKS_CREATED,
   STAT_TOTAL_TIME,
 } from "@metropolis/sim";
-import { FONT3_GLYPHS } from "../src/render/fcopPresentation.generated";
 import {
   RESULTS_COLUMNS,
   RESULTS_RECTS,
@@ -20,20 +19,15 @@ import {
 } from "../src/render/results/fcopResults.generated";
 import {
   COLOUR_BLINK,
-  footerText,
+  columnCentre,
   formatFigure,
   headTexts,
   layoutPage,
-  layoutText,
   levelText,
-  lineX,
-  pageTextWidth,
-  spanX,
-  type TextRun,
+  pageButtons,
+  spanCentre,
 } from "../src/render/results/resultsLayout";
 import { SIDE_BLUE, SIDE_RED } from "../src/render/sides";
-
-const advance = (c: string): number => FONT3_GLYPHS[c.charCodeAt(0) - 32]?.[4] ?? 0;
 
 describe("the generated page data", () => {
   test("carries the 25 strings, the four rects and the eleven columns", () => {
@@ -64,34 +58,17 @@ describe("the generated page data", () => {
   });
 });
 
-describe("text metrics", () => {
-  test("measures the advances of the printable bytes only", () => {
-    expect(advance("A")).toBeGreaterThan(0);
-    expect(pageTextWidth("AA")).toBe(2 * advance("A"));
-    expect(pageTextWidth("A\x13A\x12")).toBe(2 * advance("A"));
+describe("where a line sits", () => {
+  test("a column's lines are centred on twice its x of 320", () => {
+    expect(columnCentre(160)).toBe(320);
+    expect(columnCentre(40)).toBe(80);
   });
 
-  test("centres a line on its column, truncating toward zero", () => {
-    const w = pageTextWidth("Tanks");
-    expect(lineX(160, "Tanks")).toBe(160 - Math.trunc(w / 4));
-    expect(spanX(300, 10, "W I N N E R")).toBe(
-      Math.trunc((300 - pageTextWidth("W I N N E R")) / 4) + 10,
-    );
-  });
-
-  test("starts the pen at (2x, 2y) and splits a run at each colour code", () => {
-    const out: TextRun[] = [];
-    layoutText("ab\x13cd\x12e", 10, 20, 8, out);
-    expect(out).toEqual([
-      { text: "ab", x: 20, y: 40, colour: 8 },
-      { text: "cd", x: 20 + advance("a") + advance("b"), y: 40, colour: 9 },
-      {
-        text: "e",
-        x: 20 + advance("a") + advance("b") + advance("c") + advance("d"),
-        y: 40,
-        colour: 8,
-      },
-    ]);
+  test("a head, the level and the bar are centred in their span", () => {
+    // (span - width) / 4 + x of 320 is the left edge: the centre is span / 2 + 2x.
+    expect(spanCentre(300, 10)).toBe(170);
+    expect(spanCentre(300, 160)).toBe(470);
+    expect(spanCentre(600, 10)).toBe(320);
   });
 });
 
@@ -121,10 +98,12 @@ describe("heads and footer", () => {
   });
 
   test("offers only quit online, the next level after a solo win, else play again", () => {
-    expect(footerText(true, false, 0)).toBe(RESULTS_TEXTS[24]);
-    expect(footerText(false, true, 0)).toBe(RESULTS_TEXTS[23]);
-    expect(footerText(false, true, 1)).toBe(RESULTS_TEXTS[22]);
-    expect(footerText(false, false, 0)).toBe(RESULTS_TEXTS[22]);
+    expect(pageButtons(true, false, 0).map((b) => b.caption)).toEqual(["quit"]);
+    expect(pageButtons(false, true, 0).map((b) => b.caption)).toEqual(["next", "quit"]);
+    expect(pageButtons(false, true, 1).map((b) => b.caption)).toEqual(["again", "quit"]);
+    expect(pageButtons(false, false, 0).map((b) => b.caption)).toEqual(["again", "quit"]);
+    // The next level is the Map Key's way out, as another round is.
+    expect(pageButtons(false, true, 0).map((b) => b.action)).toEqual(["again", "quit"]);
   });
 });
 
@@ -151,20 +130,29 @@ describe("the page", () => {
     expect(blue.rects[2].rgb).toEqual(RESULTS_RECTS[1].rgb);
   });
 
-  test("draws each side's figures in its own columns, the level blinking", () => {
+  test("shows each side's figures in its own columns, the level blinking", () => {
     const solo = layoutPage({ figures, winner: 0, online: false, level: 4, sides: [1, 2] });
     const online = layoutPage({ figures, winner: 0, online: true, level: 0, sides: [1, 2] });
     // The level line is the only blinking text, and only in one viewport.
-    expect(solo.runs.filter((r) => r.colour === COLOUR_BLINK).map((r) => r.text)).toEqual([
+    expect(solo.lines.filter((l) => l.colour === COLOUR_BLINK).map((l) => l.text)).toEqual([
       "LEVEL 04",
     ]);
-    expect(online.runs.some((r) => r.colour === COLOUR_BLINK)).toBe(false);
+    expect(online.lines.some((l) => l.colour === COLOUR_BLINK)).toBe(false);
     // Tanks Created: x 40 (left) and 280 (right) of 320, y 42.
-    expect(solo.runs).toContainEqual({ text: "7", x: lineX(40, "7") * 2, y: 84, colour: 8 });
-    expect(solo.runs).toContainEqual({ text: "3", x: lineX(280, "3") * 2, y: 84, colour: 8 });
-    // The footer's key names in yellow (colour 9), the rest white (8).
-    const footer = solo.runs.filter((r) => r.y === 420);
-    expect(footer.map((r) => r.colour)).toEqual([8, 9, 8, 9, 8]);
-    expect(footer[1].text).toBe("the MAP key");
+    expect(solo.lines).toContainEqual({ text: "7", cx: 80, y: 84, colour: 8, figure: true });
+    expect(solo.lines).toContainEqual({ text: "3", cx: 560, y: 84, colour: 8, figure: true });
+    // The heads over their rects, the labels down the middle.
+    expect(solo.lines[0]).toEqual({
+      text: "W I N N E R",
+      cx: 170,
+      y: 40,
+      colour: 8,
+      figure: false,
+    });
+    expect(solo.lines).toContainEqual({ text: "Tanks", cx: 320, y: 84, colour: 9, figure: false });
+    // The original's footer line is the page's buttons.
+    expect(solo.lines.some((l) => l.text.includes("press"))).toBe(false);
+    expect(solo.buttons.map((b) => b.caption)).toEqual(["next", "quit"]);
+    expect(online.buttons.map((b) => b.caption)).toEqual(["quit"]);
   });
 });

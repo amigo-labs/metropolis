@@ -80,7 +80,7 @@ describe("the main screen", () => {
     expect(html).toContain(">La Cantina<");
     // Urban Jungle (row 1) is the pick; exactly one row is pressed.
     expect(html).toMatch(/class="fp-map is-picked"[^>]*data-fe="radio_pa:1"/);
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html.match(/class="fp-map[^"]*"[^>]*aria-pressed="true"/g)).toHaveLength(1);
     expect(html).not.toContain(">Bug Hunt<");
     expect(html).toContain(">Locked<");
     expect(html).not.toContain(">Completed<");

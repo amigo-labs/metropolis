@@ -12,9 +12,8 @@
 //
 // What stays untranslated on purpose: the original's proper nouns (Precinct
 // Assault, Sky Captain, the weapons, the arenas, the Sky Captain's lines, the
-// gamepad products), key names in a binding ("Keyboard: NumPad8" — the
-// original's formatter), and everything drawn with the original's bitmap font
-// (the results page, the map screen's marks), which has no umlauts. The debug
+// gamepad products) and key names in a binding ("Keyboard: NumPad8" — the
+// original's formatter). The debug
 // text HUD, the sandbox bench and the verification pins are tooling and stay
 // English (docs/specs/ui.md §2: the text HUD's format is a contract).
 
@@ -68,8 +67,14 @@ const EN = {
   "options.hdTextures": "HD textures",
   "options.bloom": "Bloom (glow on weapon effects)",
   "options.rules": "Game rules: extra weapons",
-  "options.language": "Language",
-  "options.language.auto": "Automatic",
+  "menu.language": "Language",
+  "map.title": "Map",
+  "map.centre": "Centre on me",
+  "map.close": "Back to the game",
+  "map.hint": "Pan with the movement keys",
+  "results.again": "Play again",
+  "results.next": "Next level",
+  "results.quit": "Back to menu",
 
   // --- the other dialogs ----------------------------------------------------
   "ingame.label": "Game Menu",
@@ -234,8 +239,14 @@ const DE: Dictionary<MessageKey> = {
   "options.hdTextures": "HD-Texturen",
   "options.bloom": "Bloom (Waffenleuchten)",
   "options.rules": "Spielregeln: Zusatzwaffen",
-  "options.language": "Sprache",
-  "options.language.auto": "Automatisch",
+  "menu.language": "Sprache",
+  "map.title": "Karte",
+  "map.centre": "Auf mich zentrieren",
+  "map.close": "Zurück zum Spiel",
+  "map.hint": "Mit den Bewegungstasten verschieben",
+  "results.again": "Nochmal spielen",
+  "results.next": "Nächstes Level",
+  "results.quit": "Zum Menü",
 
   "ingame.label": "Spielmenü",
   "profile.preset": "Vorlage",
@@ -440,6 +451,25 @@ export const ORIGINAL_DE: Readonly<Record<string, string>> = {
   "Sky Camera": "Himmelskamera",
   "Crowd Control Camera": "Crowd-Control-Kamera",
   "Crowd Control Side Camera": "Crowd-Control-Seitenkamera",
+
+  // The results page (render/results/fcopResults.generated.ts).
+  "W I N N E R": "S I E G E R",
+  "L O S E R": "V E R L I E R E R",
+  Created: "Gebaut",
+  Destroyed: "Zerstört",
+  Claimed: "Erobert",
+  Deaths: "Tode",
+  Kills: "Abschüsse",
+  Tanks: "Panzer",
+  Turrets: "Geschütze",
+  "Outposts Claimed": "Eroberte Außenposten",
+  "Current Points": "Aktuelle Punkte",
+  "Points Scored": "Erzielte Punkte",
+  "Total Time": "Gesamtzeit",
+  "First Death": "Erster Tod",
+  "First Outpost": "Erster Außenposten",
+  "Time as Walker": "Zeit als Walker",
+  "Time as Hovercraft": "Zeit als Hovercraft",
 };
 
 /**
@@ -450,6 +480,11 @@ export const ORIGINAL_DE: Readonly<Record<string, string>> = {
 export const ORIGINAL_KEPT: readonly string[] = [
   "PRECINCT ASSAULT",
   "CRIME WAR",
+  // The results page: the original's unit names.
+  "Jets",
+  "Dreadnoughts",
+  "Flying Fortresses",
+  "Walkers",
   "Sidewinder Gamepad",
   "Gravis Gamepad",
 ];

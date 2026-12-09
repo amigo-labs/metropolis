@@ -1,18 +1,14 @@
 // The results page's layout maths, pure and DOM-free (fcop-fidelity.md V7):
-// what the original's page draws where on its 640 x 480 screen, in the order
-// and colours it draws it (RE mission/results.c 0x004080a0 and its column
-// formatter 0x004084b0), as text runs for the HUD's font (render/hud/
-// bitmapText.ts: cfnt_text_width and cfnt_text_draw at Resolution 4). This file
-// allocates only when a page opens.
+// what the original's page shows where on its 640 x 480 screen and in which
+// colours (RE mission/results.c 0x004080a0 and its column formatter
+// 0x004084b0). Since the owner's decision of 2026-12-09 the page is HTML
+// (resultsPage.ts), so a line is its text, the x it is centred on and its top,
+// not a pen position in the bitmap font; and the footer's "press the MAP key"
+// line is the page's buttons. This file allocates only when a page opens.
 
 import { STAT_FIRST_TIME_KEY, STAT_KEYS } from "@metropolis/sim";
-import { textWidth } from "../hud/bitmapText";
 import { SIDE_BLUE } from "../sides";
 import {
-  FOOTER_COLOUR,
-  FOOTER_SPAN,
-  FOOTER_X,
-  FOOTER_Y,
   HEAD_COLOUR,
   HEAD_LEFT_X,
   HEAD_RIGHT_X,
@@ -24,17 +20,11 @@ import {
   RESULTS_COLUMNS,
   RESULTS_RECTS,
   RESULTS_TEXTS,
-  TEXT_AGAIN,
   TEXT_LOSER,
-  TEXT_NEXT,
-  TEXT_QUIT,
   TEXT_WINNER,
 } from "./fcopResults.generated";
 
-/** A byte in [0x0a, 0x20) switches the colour to byte - 10 (cfnt_text_draw). */
-const COLOUR_CODE_FIRST = 0x0a;
-const COLOUR_CODE_END = 0x20;
-/** The run colour of the level line, whose colour blinks (the page fills it in). */
+/** The colour of the level line, whose colour blinks (the page fills it in). */
 export const COLOUR_BLINK = -1;
 
 /** C's signed division: truncates toward zero. */
@@ -42,19 +32,14 @@ function idiv(a: number, b: number): number {
   return Math.trunc(a / b);
 }
 
-/** `cfnt_text_width` at 640 x 480: the printable bytes' advances, colour codes skipped. */
-export function pageTextWidth(text: string): number {
-  return textWidth(text);
+/** The x a column's lines are centred on, 640 units (0x004085b6: x - width / 4 of 320). */
+export function columnCentre(x: number): number {
+  return x * 2;
 }
 
-/** A column line's left edge in 320 units: centred on `x`, `x - width / 4` (0x004085b6). */
-export function lineX(x: number, text: string): number {
-  return x - idiv(pageTextWidth(text), 4);
-}
-
-/** A head's, the level's or the footer's left edge: `(span - width) / 4 + x`. */
-export function spanX(span: number, x: number, text: string): number {
-  return idiv(span - pageTextWidth(text), 4) + x;
+/** The centre of a head, the level or the footer: `(span - width) / 4 + x` of 320. */
+export function spanCentre(span: number, x: number): number {
+  return span / 2 + x * 2;
 }
 
 /** printf's `%02ld`: at least two characters, zero-padded, the sign counted. */
@@ -89,14 +74,26 @@ export function headTexts(winner: number): readonly [string, string] {
   ];
 }
 
+/** A way out of the page: the Map Key's (another round) or the Camera Key's (quit). */
+export type PageAction = "again" | "quit";
+/** A button: what it does and which caption it carries. */
+export interface PageButton {
+  readonly action: PageAction;
+  readonly caption: "again" | "next" | "quit";
+}
+
+const BUTTON_AGAIN: PageButton = { action: "again", caption: "again" };
+const BUTTON_NEXT: PageButton = { action: "again", caption: "next" };
+const BUTTON_QUIT: PageButton = { action: "quit", caption: "quit" };
+
 /**
- * The footer (0x00408398): quit only in a network session; the next level with
- * one viewport after slot 0 won; play again otherwise.
+ * The ways out, as the original's footer offers them (0x00408398): quit only
+ * in a network session; the next level with one viewport after slot 0 won;
+ * play again otherwise.
  */
-export function footerText(online: boolean, solo: boolean, winner: number): string {
-  if (online) return RESULTS_TEXTS[TEXT_QUIT];
-  if (solo && winner === 0) return RESULTS_TEXTS[TEXT_NEXT];
-  return RESULTS_TEXTS[TEXT_AGAIN];
+export function pageButtons(online: boolean, solo: boolean, winner: number): readonly PageButton[] {
+  if (online) return [BUTTON_QUIT];
+  return [solo && winner === 0 ? BUTTON_NEXT : BUTTON_AGAIN, BUTTON_QUIT];
 }
 
 /** What the page shows, read once when it opens. */
@@ -105,7 +102,7 @@ export interface ResultsInput {
   readonly figures: Float32Array;
   /** The winning team (slot). */
   readonly winner: number;
-  /** An online match: only the Camera Key, which quits. */
+  /** An online match: the only way out is to quit. */
   readonly online: boolean;
   /** The Sky Captain's level just played (1..10), 0 for none: one viewport. */
   readonly level: number;
@@ -119,54 +116,29 @@ export interface PageRect {
   readonly rgb: readonly number[];
 }
 
-/** One run of text: its pen at (x, y) in 640 units and its colour (COLOUR_BLINK: the level's). */
-export interface TextRun {
+/** One line of text: centred on `cx`, its top at `y`, 640 units. */
+export interface PageLine {
   readonly text: string;
-  readonly x: number;
+  readonly cx: number;
   readonly y: number;
+  /** The HUD's text colour (COLOUR_BLINK: the level's). */
   readonly colour: number;
+  /** A figure, as opposed to one of the original's strings (which have a German). */
+  readonly figure: boolean;
 }
 
-/** The page: its rects and its text runs, in the original's draw order. */
+/** The page: its rects, its lines in the original's draw order, and its buttons. */
 export interface PageLayout {
   readonly rects: readonly PageRect[];
-  readonly runs: readonly TextRun[];
-}
-
-/**
- * Appends `text` at (x, y) in 320 units as runs: the pen starts at (2x, 2y) and
- * a colour-code byte switches the colour for the rest of the string, drawing
- * nothing — so a run ends at every code and the next starts where it ended.
- */
-export function layoutText(
-  text: string,
-  x: number,
-  y: number,
-  colour: number,
-  out: TextRun[],
-): void {
-  let pen = x * 2;
-  let c = colour;
-  let start = 0;
-  for (let i = 0; i <= text.length; i++) {
-    const code = i < text.length ? text.charCodeAt(i) : 0;
-    const isCode = code >= COLOUR_CODE_FIRST && code < COLOUR_CODE_END;
-    if (i < text.length && !isCode) continue;
-    if (i > start) {
-      const run = text.slice(start, i);
-      out.push({ text: run, x: pen, y: y * 2, colour: c });
-      pen += pageTextWidth(run);
-    }
-    if (isCode) c = code - 10;
-    start = i + 1;
-  }
+  readonly lines: readonly PageLine[];
+  readonly buttons: readonly PageButton[];
 }
 
 /**
  * The page for `input`: the page rect, each head in its slot's side colour (the
  * original's slot 0 is always side 1, red, and so is Metropolis' since
- * SIM_VERSION 79), the footer bar; then the heads, the level, the eleven columns
- * and the footer.
+ * SIM_VERSION 79), the footer bar; then the heads, the level and the eleven
+ * columns, and the buttons on the bar.
  */
 export function layoutPage(input: ResultsInput): PageLayout {
   const [page, red, blue, bar] = RESULTS_RECTS;
@@ -177,27 +149,34 @@ export function layoutPage(input: ResultsInput): PageLayout {
     { rect: blue.rect, rgb: headRgb(input.sides[1]) },
     { rect: bar.rect, rgb: bar.rgb },
   ];
-  const runs: TextRun[] = [];
+  const lines: PageLine[] = [];
   const [left, right] = headTexts(input.winner);
-  layoutText(left, spanX(HEAD_SPAN, HEAD_LEFT_X, left), HEAD_Y, HEAD_COLOUR, runs);
-  layoutText(right, spanX(HEAD_SPAN, HEAD_RIGHT_X, right), HEAD_Y, HEAD_COLOUR, runs);
+  const head = (text: string, x: number): PageLine => ({
+    text,
+    cx: spanCentre(HEAD_SPAN, x),
+    y: HEAD_Y * 2,
+    colour: HEAD_COLOUR,
+    figure: false,
+  });
+  lines.push(head(left, HEAD_LEFT_X), head(right, HEAD_RIGHT_X));
   if (input.level > 0) {
-    const level = levelText(input.level);
-    layoutText(level, spanX(LEVEL_SPAN, LEVEL_X, level), LEVEL_Y, COLOUR_BLINK, runs);
+    lines.push({
+      text: levelText(input.level),
+      cx: spanCentre(LEVEL_SPAN, LEVEL_X),
+      y: LEVEL_Y * 2,
+      colour: COLOUR_BLINK,
+      figure: true,
+    });
   }
   for (const col of RESULTS_COLUMNS) {
     for (const line of col.lines) {
-      let text: string;
-      if (line.key !== undefined) {
-        const base = (col.side === 1 ? 1 : 0) * STAT_KEYS;
-        text = formatFigure(line.key, input.figures[base + line.key]);
-      } else {
-        text = RESULTS_TEXTS[line.text ?? 0];
-      }
-      layoutText(text, lineX(col.x, text), line.y, col.colour, runs);
+      const figure = line.key !== undefined;
+      const text =
+        line.key !== undefined
+          ? formatFigure(line.key, input.figures[(col.side === 1 ? 1 : 0) * STAT_KEYS + line.key])
+          : RESULTS_TEXTS[line.text ?? 0];
+      lines.push({ text, cx: columnCentre(col.x), y: line.y * 2, colour: col.colour, figure });
     }
   }
-  const footer = footerText(input.online, input.level > 0, input.winner);
-  layoutText(footer, spanX(FOOTER_SPAN, FOOTER_X, footer), FOOTER_Y, FOOTER_COLOUR, runs);
-  return { rects, runs };
+  return { rects, lines, buttons: pageButtons(input.online, input.level > 0, input.winner) };
 }

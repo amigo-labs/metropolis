@@ -10,7 +10,6 @@ import { MESSAGES, ORIGINAL_DE, ORIGINAL_KEPT } from "../src/i18n/messages";
 import { PRESET_NAMES, SLOT_NAMES } from "../src/input/bindings";
 import { App } from "../src/menu/App";
 import { connectionTypes } from "../src/menu/dialogs/NetDialogs";
-import { languageNames } from "../src/menu/dialogs/OptionsDialog";
 import { profileLine } from "../src/menu/dialogs/ProfileDialog";
 import { runSaveLoad } from "../src/menu/dialogs/SaveLoadDialog";
 import {
@@ -22,6 +21,7 @@ import { createScreen, newGameConfig } from "../src/menu/frontend/model";
 import { loadSaveFile } from "../src/menu/frontend/progress";
 import type { MenuState } from "../src/menu/state";
 import { CAMERA_NAMES } from "../src/render/fcopPresentation.generated";
+import { RESULTS_TEXTS, TEXT_AGAIN } from "../src/render/results/fcopResults.generated";
 
 afterEach(() => setLocale("en"));
 
@@ -83,6 +83,9 @@ function shownOriginals(): string[] {
     for (const m of g.menus) for (const e of m.entries) if (e?.label) out.add(e.label);
   }
   for (const list of [SLOT_NAMES, PRESET_NAMES, CAMERA_NAMES]) for (const s of list) out.add(s);
+  // The results page's heads and labels (not the level's format, not the
+  // footer's key lines, which the page replaces with buttons).
+  for (const s of RESULTS_TEXTS.slice(0, TEXT_AGAIN)) if (!s.includes("%")) out.add(s);
   return [...out].filter((s) => !NOT_DRAWN.includes(s));
 }
 
@@ -138,12 +141,6 @@ describe("choosing the language", () => {
     expect(fill("Room {code} — {state}", { code: "ABCDE" })).toBe("Room ABCDE — {state}");
     expect(t("net.shareCode", { code: "ABCDE" })).toBe("Share the room code ABCDE");
   });
-
-  test("the language list names each language in itself", () => {
-    expect(languageNames()).toEqual(["Automatic", "English", "Deutsch"]);
-    setLocale("de");
-    expect(languageNames()).toEqual(["Automatisch", "English", "Deutsch"]);
-  });
 });
 
 describe("the menu in German", () => {
@@ -158,6 +155,15 @@ describe("the menu in German", () => {
       netStart: null,
     };
   }
+
+  test("the front end's switch has a button per language, the current one pressed", () => {
+    const menu = (): string => render(<App state={state()} />);
+    expect(menu()).toMatch(/aria-pressed="true"[^>]*data-fe="lang:en"[^>]*>EN</);
+    expect(menu()).toMatch(/aria-pressed="false"[^>]*data-fe="lang:de"[^>]*>DE</);
+    setLocale("de");
+    expect(menu()).toMatch(/aria-pressed="true"[^>]*data-fe="lang:de"/);
+    expect(menu()).toMatch(/aria-label="Sprache"/);
+  });
 
   test("the tests' default is English whatever the machine speaks", () => {
     expect(getLocale()).toBe("en");

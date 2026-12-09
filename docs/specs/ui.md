@@ -100,8 +100,8 @@ HUD is built from HTML (`hudDom.ts`) and rasterised at the display's own pixels:
 - **Text** — the scores, the tanks/jets counts, the magazine counts, the level
   and the camera caption — is DOM text in the cockpit face (Saira
   SemiCondensed, `ui/cockpit.css`) in the original's text colours, at the
-  original's pens; the bitmap font 3 no longer draws the HUD (it still draws the
-  map screen's marks and the results page).
+  original's pens; the bitmap font 3 draws nothing any more (the results page and
+  the map screen's "P" were its last).
 - **Plates and gauges** are boxes: the half-alpha plates, the gauge's backing,
   its fill (the colour ramp under an edge-to-centre gradient, the two Gouraud
   quads) and its five ticks.
@@ -365,12 +365,47 @@ the sim stops under it; online the lockstep runs on (`fcop-fidelity.md` F16).
 `menu/routing.ts` as pure functions, unit-tested without a DOM — keep it that
 way, because it is what the test harnesses drive.
 
+### The map screen
+
+The Map Key's screen (`render/mapScreen.ts`, `render/hud/mapOverlay.ts`,
+`fcop-fidelity.md` V4) is the original's: the terrain from straight above,
+the arrows and the rings on a canvas. By the owner's decision of 2026-12-09
+it carries HTML too:
+
+- the "P" over an X1 is DOM text in the cockpit face, at the original's pen;
+- a bar over the map — Metropolis' own, the original draws nothing there —
+  with two buttons, **Centre on me** (the Action key's re-centring) and
+  **Back to the game** (the Map Key), and a line saying that the movement keys
+  pan. It sits at the top between the radar and the scores, and under them on
+  a narrow view. The keys still do the same.
+
+Frame-loop world: the bar is built with the HUD and shown or hidden when the
+screen opens or closes; a label is moved only when its pen moves.
+
+### The results page
+
+When the sim freezes on a winner the results page opens
+(`render/results/resultsPage.ts`, `fcop-fidelity.md` V7): the original's page —
+the two heads in their sides' colours, the level, the eleven columns of
+figures, the green bar — each line where the original puts it on its
+640 x 480 screen and in its colour, scaled to the HUD's 4:3 box. By the
+owner's decision of 2026-12-09 it is HTML, not the bitmap font on a canvas:
+DOM text in the cockpit face, sharp at any size and in the player's language
+(the unit names stay), and instead of the footer's "press the MAP key to play
+again or the CAMERA key to quit" the bar carries buttons: **Play again** (or
+**Next level** after a solo win) and **Back to menu**; online only the latter.
+The Map Key and the Camera Key still do the same. Frame-loop world: built once
+when it opens, and a frame writes only the level's blink when it flips.
+
 ## 6. Languages: English and German
 
 The interface speaks English and German (owner's request, 2026-12). The setting
-is PREFERENCES' **Language** list — Automatic (the first of the browser's
-languages the game speaks, else English), English, Deutsch — stored client-side
-like the graphics and audio settings (`metropolis.locale.v1`). `?lang=en|de`
+is a switch on the front end itself, under the main buttons (owner's decision
+2026-12-09; it was a list in PREFERENCES before): one button per language, EN
+and DE, the current one lit; a press switches at once. Until a player presses
+it the language is the first of the browser's languages the game speaks, else
+English. The choice is stored client-side like the graphics and audio settings
+(`metropolis.locale.v1`). `?lang=en|de`
 forces a language for one page load without storing it.
 
 The text has two sources and so two tables (`src/i18n/messages.ts`):
@@ -386,19 +421,18 @@ The text has two sources and so two tables (`src/i18n/messages.ts`):
 **Kept as they are:** the original's proper nouns — Precinct Assault, Sky
 Captain and his lines, the weapons, the arenas, the gamepad products — and the
 key names inside a binding ("Keyboard: NumPad8", the original's formatter).
-**Not translated:** what is drawn with the original's bitmap font, which has no
-umlauts (the results page, the map screen's marks), and the tooling surfaces
-(the debug text HUD of §2, the sandbox bench, the verification pins).
+**Not translated:** the tooling surfaces (the debug text HUD of §2, the sandbox
+bench, the verification pins).
 
 The two UI worlds of §1 use the language differently:
 
-- The menu calls `t()` / `original()` while it renders. Ok in PREFERENCES
-  switches the language before the dialog closes, and closing re-renders.
+- The menu calls `t()` / `original()` while it renders. The switch sets the
+  language and re-renders the page.
 - The frame-loop world resolves text **once**: when an element is built (the
   camera caption maps the seven names at construction) or when a status
   changes (the net-status card). Nothing looks a string up per frame. The
-  language cannot change during a match — the in-game menu has no Language
-  list — so what a HUD resolved at its construction holds for its life.
+  language cannot change during a match — the in-game menu has no language
+  switch — so what a HUD resolved at its construction holds for its life.
 
 The module-level language is English until `initLocale()` runs at boot
 (`main.ts`); `bun test` never calls it, so every pure render in the tests is
