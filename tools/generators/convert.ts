@@ -32,7 +32,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type PlateStack, plateStackOf } from "./fcopTerrain";
+import { type PlateStack, platesOf } from "./fcopTerrain";
 import { requireReRepo } from "./reRepo";
 
 const HEIGHT_SCALE = 0.03125; // 1/32 m — keep in sync with packages/sim/src/map.ts
@@ -106,8 +106,8 @@ interface ArenaSpec {
    *  around it. Only Conft's ring grates are that; Slim's and Joke's few flush
    *  spots are holes the original's walker drops into, and stay as they are. */
   coveredPits?: boolean;
-  /** Carry each deck onto the cells at its ends the original's plates cover
-   *  (`coverBridgeheads` below): Slim's and Joke's bridges over the trench. */
+  /** Seat each deck on the original's plates and carry it onto the cells
+   *  those cover (`coverBridgeheads` below). On for every FCOP arena. */
   bridgeheads?: boolean;
 }
 
@@ -123,6 +123,7 @@ interface ArenaSpec {
 const URBAN_JUNGLE: ArenaSpec = {
   id: "urban-jungle",
   mission: "Conft",
+  bridgeheads: true,
   layered: true,
   coveredPits: true,
   spawns: [
@@ -398,6 +399,7 @@ const PROVING_GROUND: ArenaSpec = {
 const LA_CANTINA: ArenaSpec = {
   id: "la-cantina",
   mission: "Mp",
+  bridgeheads: true,
   layered: true,
   spawns: [
     { x: 96.5, y: 69.5, yaw: Math.PI / 2 }, // X1Alpha S base, faces +y
@@ -568,6 +570,7 @@ const BUG_HUNT: ArenaSpec = {
 const HOLLYWOOD_KEYS: ArenaSpec = {
   id: "hollywood-keys",
   mission: "Hk",
+  bridgeheads: true,
   layered: true,
   spawns: [
     { x: 63.5, y: 127.5, yaw: -0.085 },
@@ -638,6 +641,7 @@ const HOLLYWOOD_KEYS: ArenaSpec = {
 const VENICE_BEACH: ArenaSpec = {
   id: "venice-beach",
   mission: "Ovmp",
+  bridgeheads: true,
   layered: true,
   spawns: [
     { x: 128.5, y: 42.5, yaw: Math.PI / 2 },
@@ -830,6 +834,13 @@ const WU = 8192;
 const DUMP_OFFSET_X = 16;
 /** A plate counts as the deck's when it lies this close to the deck's height, m. */
 const BRIDGEHEAD_EPS = 0.05;
+/**
+ * A cell beside true ground is a cliff's rim when its plate stands this far
+ * over the sim's ground in it, m: the walker's slope gate over one cell
+ * (AVATAR_WALKER_MAX_SLOPE in packages/sim/src/balance.ts), under which the
+ * ground's slope there is a kerb the walker climbs and stays as it is.
+ */
+const RIM_MIN_DROP = 1.04;
 /** A marked cell holds the deck's plate when one lies this close to its middle, m. */
 const DECK_SEAT_REACH = 0.3;
 /** Following one plate across a cell: the steps a cell side, and the most it may move a step, m. */
@@ -867,7 +878,17 @@ const PLATE_INSET = 1 / 64;
  *    is the cell's only floor while the dump keeps its lower neighbours'
  *    ground at the shared points, becomes part of the deck it leads to.
  *
- * A cell is given to one deck only. Returns the cells marked.
+ * 3. Rims. A cell beside ground that is the original's own floor joins the
+ *    deck too when the original continues that ground across their edge as
+ *    one plate over the whole cell and the plate stands RIM_MIN_DROP over the
+ *    sim's ground in it: a road's last cell before a drop, which the dump's
+ *    lowest floor at the shared points turns into a slope into the drop. A
+ *    rim ends its deck and carries it no further.
+ *
+ * A plate is given to one deck only, two plates over one cell to two decks.
+ * Water plates are no floor (`dryPlatesOf`), a point that marked cells use
+ * without a plate of their own keeps its height, and no deck point goes under
+ * the ground. Returns the cells marked.
  */
 function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
   const [W, H] = src.size;
@@ -938,7 +959,8 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
     }
     return out;
   };
-  const taken = new Uint8Array(W * H);
+  // The plates carried so far, by cell: a plate joins one deck only.
+  const taken = new Map<number, number[][]>();
   let count = 0;
   for (const deck of src.layers ?? []) {
     const rows = deck.mask.map((row) => row.split(""));
@@ -974,15 +996,30 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
       }
       return h;
     };
+    /** Whether a marked cell has point (pr, pc) for a corner. */
+    const used = (pr: number, pc: number): boolean =>
+      on(pr, pc) || on(pr - 1, pc) || on(pr, pc - 1) || on(pr - 1, pc - 1);
     const seatPoints = (): void => {
       for (let pr = 0; pr < H; pr++) {
         for (let pc = 0; pc < W; pc++) {
           const h = pointOf(pr, pc);
-          if (!Number.isNaN(h)) deck.heights[pr][pc] = Math.round(h / HEIGHT_SCALE);
+          if (!Number.isNaN(h))
+            deck.heights[pr][pc] = Math.max(Math.round(h / HEIGHT_SCALE), g[pr][pc]);
         }
       }
     };
     seatPoints();
+    // The cells carried in from the ground (a cliff's rim): they end a deck
+    // and carry it no further.
+    const rims = new Set<number>();
+    /** Whether the cell `carried` last answered for came in from the ground. */
+    let fromGround = false;
+    /** Whether the sim's ground in cell (r, c) is a plate of the original's, at its middle and at (fy, fx). */
+    const grounded = (r: number, c: number, fy: number, fx: number): boolean =>
+      !Number.isNaN(
+        nearest(platesAt(r, c, 0.5, 0.5), bilinear(g, r, c, 0.5, 0.5), BRIDGEHEAD_EPS),
+      ) &&
+      !Number.isNaN(nearest(platesAt(r, c, fy, fx), bilinear(g, r, c, fy, fx), BRIDGEHEAD_EPS));
     // The neighbours a cell may join from: [row step, column step, and the
     // middle of the shared edge inside the cell].
     const SIDES: readonly (readonly [number, number, number, number])[] = [
@@ -994,15 +1031,22 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
     /** The deck's plate over cell (r, c), carried in from a deck cell beside it; null when there is none. */
     const carried = (r: number, c: number): number[] | null => {
       for (const [dr, dc, fy, fx] of SIDES) {
-        if (!on(r + dr, c + dc) || !seatOf(r + dr, c + dc)) continue;
-        // The deck's height at the middle of the shared edge, from the far side.
-        const want = bilinear(
-          deck.heights,
-          r + dr,
-          c + dc,
-          dr < 0 ? HI : dr > 0 ? LO : 0.5,
-          dc < 0 ? HI : dc > 0 ? LO : 0.5,
-        );
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr < 0 || nc < 0 || nr >= H - 1 || nc >= W - 1) continue;
+        // The far side of the shared edge, and the surface there: the deck's,
+        // or the ground's where the ground is the original's own floor.
+        const ey = dr < 0 ? HI : dr > 0 ? LO : 0.5;
+        const ex = dc < 0 ? HI : dc > 0 ? LO : 0.5;
+        let want: number;
+        let reach = BRIDGEHEAD_EPS;
+        if (on(nr, nc)) {
+          if (rims.has(nr * W + nc) || !seatOf(nr, nc)) continue;
+          want = bilinear(deck.heights, nr, nc, ey, ex);
+        } else if (grounded(nr, nc, ey, ex)) {
+          want = bilinear(g, nr, nc, ey, ex);
+          reach = RIM_MIN_DROP;
+        } else continue;
         const h = nearest(platesAt(r, c, fy, fx), want, BRIDGEHEAD_EPS);
         if (Number.isNaN(h)) continue;
         const corners = cornersOf(r, c, fy, fx, h);
@@ -1014,17 +1058,25 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
           for (const sx of [0.25, 0.75]) {
             const v = track(r, c, fy, fx, h, sy, sx);
             if (Number.isNaN(v)) whole = false;
-            else if (v - bilinear(g, r, c, sy, sx) > BRIDGEHEAD_EPS) above = true;
+            else if (v - bilinear(g, r, c, sy, sx) > reach) above = true;
           }
         }
         if (!whole || !above) continue;
         // Its corners must be the deck's where the deck already has them.
         let agrees = true;
         for (let k = 0; k < CORNERS.length; k++) {
-          const have = pointOf(r + CORNERS[k][0], c + CORNERS[k][1]);
-          if (!Number.isNaN(have) && Math.abs(have - corners[k]) > BRIDGEHEAD_EPS) agrees = false;
+          const pr = r + CORNERS[k][0];
+          const pc = c + CORNERS[k][1];
+          // A point that marked cells use without a plate of their own (a
+          // deck the dump laid on the water) keeps the height it has.
+          const have = used(pr, pc) ? pointOf(pr, pc) : Number.NaN;
+          const held =
+            Number.isNaN(have) && used(pr, pc) ? deck.heights[pr][pc] * HEIGHT_SCALE : have;
+          if (!Number.isNaN(held) && Math.abs(held - corners[k]) > BRIDGEHEAD_EPS) agrees = false;
         }
-        if (agrees) return corners;
+        if (!agrees) continue;
+        fromGround = reach === RIM_MIN_DROP;
+        return corners;
       }
       return null;
     };
@@ -1034,17 +1086,24 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
       grew = false;
       for (let r = 0; r < H - 1; r++) {
         for (let c = 0; c < W - 1; c++) {
-          if (rows[r][c] === "1" || taken[r * W + c] === 1) continue;
+          if (rows[r][c] === "1") continue;
           const corners = carried(r, c);
           if (!corners) continue;
+          const others = taken.get(r * W + c) ?? [];
+          if (others.some((o) => o.every((h, k) => Math.abs(h - corners[k]) <= BRIDGEHEAD_EPS))) {
+            continue;
+          }
+          if (fromGround) rims.add(r * W + c);
           rows[r][c] = "1";
           seat.set(r * W + c, corners);
           for (let k = 0; k < CORNERS.length; k++) {
-            deck.heights[r + CORNERS[k][0]][c + CORNERS[k][1]] = Math.round(
-              corners[k] / HEIGHT_SCALE,
-            );
+            // Never under the ground: where the plate comes down to it, the
+            // two meet at the ground's own quantum.
+            const pr = r + CORNERS[k][0];
+            const pc = c + CORNERS[k][1];
+            deck.heights[pr][pc] = Math.max(Math.round(corners[k] / HEIGHT_SCALE), g[pr][pc]);
           }
-          taken[r * W + c] = 1;
+          taken.set(r * W + c, [...others, corners]);
           count++;
           grew = true;
         }
@@ -1055,6 +1114,22 @@ function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
   return count;
 }
 
+/** The material byte of the original's water (Hk and Ovmp: surface code 1). */
+const WATER_MATERIAL = 1;
+
+/**
+ * The container's plate stack without its water: a water plate lies over the
+ * bed like a deck over the ground, and nothing stands on it (the sim's water
+ * is `waterMask`, enrichArena.ts waterOf).
+ */
+function dryPlatesOf(container: Uint8Array): PlateStack {
+  const plates = platesOf(container);
+  return (x, z) =>
+    plates(x, z)
+      .filter((p) => (p.material & 0x7f) !== WATER_MATERIAL)
+      .map((p) => p.h);
+}
+
 async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   const srcPath = `${srcDir}/${spec.mission}_terrain.json`;
   const src = (await Bun.file(srcPath).json()) as TerrainJson;
@@ -1062,7 +1137,7 @@ async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   const headCells = spec.bridgeheads
     ? coverBridgeheads(
         src,
-        plateStackOf(
+        dryPlatesOf(
           new Uint8Array(
             readFileSync(join(srcDir, "..", "..", "fixtures", "missions", spec.mission)),
           ),

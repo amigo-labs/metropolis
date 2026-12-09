@@ -48,8 +48,8 @@ const PINS: Record<string, Pins> = {
   [HOLLYWOOD_KEYS_ID]: {
     size: 289,
     heights: 3740312999,
-    layerHeights: [2172217779, 623664885],
-    layerMasks: [1005174504, 265879142],
+    layerHeights: [2966691537, 2221393336],
+    layerMasks: [4116498832, 916033415],
     // Stage 1 re-run with its per-deck walls and the kerbs opened on every
     // lattice (SIM_VERSION 94); the carve opens nothing more.
     wallsV: 276205368,
@@ -58,8 +58,8 @@ const PINS: Record<string, Pins> = {
   [VENICE_BEACH_ID]: {
     size: 305,
     heights: 2525341779,
-    layerHeights: [3981683061, 2671519192],
-    layerMasks: [3788166252, 1780779980],
+    layerHeights: [4052660016, 3653950216],
+    layerMasks: [3285736237, 2088511773],
     // SIM_VERSION 94: stage 1 re-run with its per-deck walls, the kerbs opened
     // on every lattice.
     wallsV: 242533927,
@@ -243,10 +243,15 @@ describe("the layered arenas carry the original's layout on its decks (issue #33
       expect(entries).toBeGreaterThan(0);
     });
 
-    it(`${id}: no deck is within one step of the floor beneath it (extractor property)`, () => {
-      // Kept, but demoted to what it is: a check that the extractor's clustering
-      // constant still holds, so nobody reads it as a statement about reachability
-      // again. MULTI_THRESH = 16 quanta = 0.5 m; STEP_SNAP is 0.35.
+    it(`${id}: no deck lies under the floor beneath it`, () => {
+      // Until SIM_VERSION 119 this asked for more than 0.5 m (and STEP_SNAP)
+      // between every deck point and the ground, the extractor's clustering
+      // constant (MULTI_THRESH = 16 quanta): a deck stood only where a second
+      // floor did. Since stage 1 seats the decks on the original's plates and
+      // carries them onto the cells those cover (fcop-fidelity.md P17), a
+      // ramp's deck comes down to the ground it leaves, and the two meet. What
+      // still holds is that a deck is never under its ground. Changed on the
+      // owner's decision.
       let minGap = Number.POSITIVE_INFINITY;
       for (let L = 0; L < map.layerHeights.length; L++) {
         for (let k = 0; k < s * s; k++) {
@@ -255,8 +260,7 @@ describe("the layered arenas carry the original's layout on its decks (issue #33
           if (gap < minGap) minGap = gap;
         }
       }
-      expect(minGap).toBeGreaterThan(0.5);
-      expect(minGap).toBeGreaterThan(STEP_SNAP);
+      expect(minGap).toBeGreaterThanOrEqual(0);
     });
 
     it(`${id}: carries the imported PA layout, its features on their decks`, () => {
@@ -279,6 +283,9 @@ describe("the layered arenas carry the original's layout on its decks (issue #33
         // shops of each base, its gate and every node of both roads on the
         // water — the shops' topmost plate is the canal's, at the foot of the
         // street deck beside them — and 8 of the 12 ring guns up on the street.
+        // Since SIM_VERSION 119 two more ring guns stand on deck 2, on plates
+        // 1.13 m up that the dump left to the ground half a metre lower (P17),
+        // and four more turret spots are on a deck.
         const onWater = [
           ...map.spawns,
           ...map.bases.flatMap((b) => [b.gate, b.groundConsole, b.airConsole]),
@@ -288,12 +295,13 @@ describe("the layered arenas carry the original's layout on its decks (issue #33
           expect(Math.abs(resolveHeight(map, p.x, p.y, 1) - map.waterLevel)).toBeLessThan(0.01);
         }
         expect(onDeck(nodes)).toBe(nodes.length);
-        expect(map.bases.flatMap((b) => b.turrets).filter((t) => t.layer === 2).length).toBe(8);
-        expect(onDeck(map.turretSpots)).toBe(19);
+        expect(map.bases.flatMap((b) => b.turrets).filter((t) => t.layer === 2).length).toBe(10);
+        expect(onDeck(map.turretSpots)).toBe(23);
       } else {
         // Ovmp's spawns are dry ground; about a quarter of its road is a deck.
         expect(onDeck(map.spawns)).toBe(0);
-        expect(onDeck(nodes)).toBe(123);
+        // 123 until SIM_VERSION 119: nine nodes stand on plates the decks now reach (P17).
+        expect(onDeck(nodes)).toBe(132);
         expect(onDeck(map.pickups)).toBe(6);
       }
     });
