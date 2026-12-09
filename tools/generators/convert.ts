@@ -30,7 +30,9 @@
 // Usage: bun tools/generators/convert.ts [arena-id|all] [src-dir] [--re-repo <path>]
 // src-dir defaults to <RE checkout>/extracted/heightmaps (reRepo.ts).
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { type PlateStack, plateStackOf } from "./fcopTerrain";
 import { requireReRepo } from "./reRepo";
 
 const HEIGHT_SCALE = 0.03125; // 1/32 m — keep in sync with packages/sim/src/map.ts
@@ -104,6 +106,9 @@ interface ArenaSpec {
    *  around it. Only Conft's ring grates are that; Slim's and Joke's few flush
    *  spots are holes the original's walker drops into, and stay as they are. */
   coveredPits?: boolean;
+  /** Carry each deck onto the cells at its ends the original's plates cover
+   *  (`coverBridgeheads` below): Slim's and Joke's bridges over the trench. */
+  bridgeheads?: boolean;
 }
 
 // --- Arena specs --------------------------------------------------------------
@@ -362,6 +367,7 @@ const PROVING_GROUND: ArenaSpec = {
   id: "proving-ground",
   mission: "Slim",
   layered: true,
+  bridgeheads: true,
   spawns: RIM_SPAWNS,
   basePlots: RIM_BASE_PLOTS,
   bases: RIM_BASES,
@@ -545,6 +551,7 @@ const BUG_HUNT: ArenaSpec = {
   id: "bug-hunt",
   mission: "Joke",
   layered: true,
+  bridgeheads: true,
   spawns: RIM_SPAWNS,
   basePlots: RIM_BASE_PLOTS,
   bases: RIM_BASES,
@@ -818,10 +825,250 @@ function coverPits(src: TerrainJson): number {
   return count;
 }
 
+/** World units a metre, and the dump's grid against the original's: one Til on x. */
+const WU = 8192;
+const DUMP_OFFSET_X = 16;
+/** A plate counts as the deck's when it lies this close to the deck's height, m. */
+const BRIDGEHEAD_EPS = 0.05;
+/** A marked cell holds the deck's plate when one lies this close to its middle, m. */
+const DECK_SEAT_REACH = 0.3;
+/** Following one plate across a cell: the steps a cell side, and the most it may move a step, m. */
+const PLATE_TRACK_STEPS = 16;
+const PLATE_TRACK_JUMP = 0.2;
+/** How far inside its cell a corner or an edge is asked for, in cells. */
+const PLATE_INSET = 1 / 64;
+
+/**
+ * Bridgeheads (fcop-fidelity.md P17): seats a deck on the original's plates
+ * and carries it onto the cells at its ends that the same plates cover.
+ *
+ * The dump marks a deck per POINT, where a second floor stands over the
+ * ground, and the sim reads that mark per CELL, at the cell's low corner. A
+ * bridge that leaves flush ground has no second floor at the bank's points --
+ * there the ground IS the bridge -- so the cell between the bank and the first
+ * marked point is left to the ground, which the dump gives as the lowest floor
+ * at each point: it slopes from the bank into the trench, and a walker slides
+ * down it under the deck that begins a metre on. And a marked cell's far
+ * corners are points the dump did not mark, whose deck height is whatever it
+ * held: Slim's southern bridge ended in a corner a metre up.
+ *
+ * The original has neither: its walker stands on the highest plate below it
+ * (`terrain_surface_at` 0x00453ef0), and a plate has its own four corners. So,
+ * per deck, lower decks first:
+ *
+ * 1. Seat. A marked cell with a plate near the deck at its middle takes that
+ *    plate's height at each corner, where every marked cell around the corner
+ *    that has such a plate agrees.
+ * 2. Carry. A cell beside a deck cell joins it when the original continues the
+ *    deck's surface across their edge as one plate over the whole cell, that
+ *    plate stands over the sim's ground somewhere in it, and its corners agree
+ *    with the deck cells already there. The cell's free corners take the
+ *    plate's heights -- which is how a raised ramp one cell wide, whose plate
+ *    is the cell's only floor while the dump keeps its lower neighbours'
+ *    ground at the shared points, becomes part of the deck it leads to.
+ *
+ * A cell is given to one deck only. Returns the cells marked.
+ */
+function coverBridgeheads(src: TerrainJson, stack: PlateStack): number {
+  const [W, H] = src.size;
+  const g = src.walk_height;
+  const bilinear = (h: number[][], r: number, c: number, fy: number, fx: number): number => {
+    const top = h[r][c] + (h[r][c + 1] - h[r][c]) * fx;
+    const bottom = h[r + 1][c] + (h[r + 1][c + 1] - h[r + 1][c]) * fx;
+    return (top + (bottom - top) * fy) * HEIGHT_SCALE;
+  };
+  /** The original's plates at a point of cell (r, c), metres. */
+  const platesAt = (r: number, c: number, fy: number, fx: number): number[] =>
+    stack(Math.round((r + fy) * WU), Math.round((c + fx - DUMP_OFFSET_X) * WU)).map((p) => p / WU);
+  /** The plate nearest `want` among `plates`, or NaN when none lies within `reach`. */
+  const nearest = (plates: number[], want: number, reach: number): number => {
+    let best = Number.NaN;
+    for (const p of plates) {
+      if (Math.abs(p - want) > reach) continue;
+      if (Number.isNaN(best) || Math.abs(p - want) < Math.abs(best - want)) best = p;
+    }
+    return best;
+  };
+  /** Follows the plate at height `h` from one point of a cell to another; NaN when it ends. */
+  const track = (
+    r: number,
+    c: number,
+    fy0: number,
+    fx0: number,
+    h: number,
+    fy1: number,
+    fx1: number,
+  ): number => {
+    let at = h;
+    for (let k = 1; k <= PLATE_TRACK_STEPS; k++) {
+      const f = k / PLATE_TRACK_STEPS;
+      at = nearest(
+        platesAt(r, c, fy0 + (fy1 - fy0) * f, fx0 + (fx1 - fx0) * f),
+        at,
+        PLATE_TRACK_JUMP,
+      );
+      if (Number.isNaN(at)) return at;
+    }
+    return at;
+  };
+  const LO = PLATE_INSET;
+  const HI = 1 - PLATE_INSET;
+  /** A cell's corners as [point row offset, point column offset, fy, fx]. */
+  const CORNERS: readonly (readonly [number, number, number, number])[] = [
+    [0, 0, LO, LO],
+    [0, 1, LO, HI],
+    [1, 0, HI, LO],
+    [1, 1, HI, HI],
+  ];
+  /**
+   * The plate through (fy, fx) at `h`, as its heights at the cell's four
+   * corners; null when it ends. A corner is asked for at two points inside the
+   * cell and carried on to the corner itself along the plate's slope.
+   */
+  const cornersOf = (r: number, c: number, fy: number, fx: number, h: number): number[] | null => {
+    const out: number[] = [];
+    for (const [dr, dc, cy, cx] of CORNERS) {
+      const near = track(r, c, fy, fx, h, cy, cx);
+      if (Number.isNaN(near)) return null;
+      const iy = cy + (dr === 0 ? 2 : -2) * PLATE_INSET;
+      const ix = cx + (dc === 0 ? 2 : -2) * PLATE_INSET;
+      const inner = nearest(platesAt(r, c, iy, ix), near, PLATE_TRACK_JUMP);
+      if (Number.isNaN(inner)) return null;
+      out.push(near + (near - inner) / 2);
+    }
+    return out;
+  };
+  const taken = new Uint8Array(W * H);
+  let count = 0;
+  for (const deck of src.layers ?? []) {
+    const rows = deck.mask.map((row) => row.split(""));
+    const on = (r: number, c: number): boolean =>
+      r >= 0 && c >= 0 && r < H - 1 && c < W - 1 && rows[r][c] === "1";
+    // The deck's plate in each marked cell, by its corners; null where the
+    // mark stands over no such plate (the far side of a point-wide mark).
+    const seat = new Map<number, number[] | null>();
+    const seatOf = (r: number, c: number): number[] | null => {
+      const key = r * W + c;
+      const known = seat.get(key);
+      if (known !== undefined) return known;
+      const mid = nearest(
+        platesAt(r, c, 0.5, 0.5),
+        bilinear(deck.heights, r, c, 0.5, 0.5),
+        DECK_SEAT_REACH,
+      );
+      const corners = Number.isNaN(mid) ? null : cornersOf(r, c, 0.5, 0.5, mid);
+      seat.set(key, corners);
+      return corners;
+    };
+    /** What the deck cells around point (pr, pc) make of it: their plates' height there, NaN when they differ or none has one. */
+    const pointOf = (pr: number, pc: number): number => {
+      let h = Number.NaN;
+      for (let k = 0; k < CORNERS.length; k++) {
+        const r = pr - CORNERS[k][0];
+        const c = pc - CORNERS[k][1];
+        if (!on(r, c)) continue;
+        const corners = seatOf(r, c);
+        if (!corners) continue;
+        if (Number.isNaN(h)) h = corners[k];
+        else if (Math.abs(h - corners[k]) > BRIDGEHEAD_EPS) return Number.NaN;
+      }
+      return h;
+    };
+    const seatPoints = (): void => {
+      for (let pr = 0; pr < H; pr++) {
+        for (let pc = 0; pc < W; pc++) {
+          const h = pointOf(pr, pc);
+          if (!Number.isNaN(h)) deck.heights[pr][pc] = Math.round(h / HEIGHT_SCALE);
+        }
+      }
+    };
+    seatPoints();
+    // The neighbours a cell may join from: [row step, column step, and the
+    // middle of the shared edge inside the cell].
+    const SIDES: readonly (readonly [number, number, number, number])[] = [
+      [-1, 0, LO, 0.5],
+      [1, 0, HI, 0.5],
+      [0, -1, 0.5, LO],
+      [0, 1, 0.5, HI],
+    ];
+    /** The deck's plate over cell (r, c), carried in from a deck cell beside it; null when there is none. */
+    const carried = (r: number, c: number): number[] | null => {
+      for (const [dr, dc, fy, fx] of SIDES) {
+        if (!on(r + dr, c + dc) || !seatOf(r + dr, c + dc)) continue;
+        // The deck's height at the middle of the shared edge, from the far side.
+        const want = bilinear(
+          deck.heights,
+          r + dr,
+          c + dc,
+          dr < 0 ? HI : dr > 0 ? LO : 0.5,
+          dc < 0 ? HI : dc > 0 ? LO : 0.5,
+        );
+        const h = nearest(platesAt(r, c, fy, fx), want, BRIDGEHEAD_EPS);
+        if (Number.isNaN(h)) continue;
+        const corners = cornersOf(r, c, fy, fx, h);
+        if (!corners) continue;
+        // One plate over the whole cell, over the sim's ground somewhere in it.
+        let above = false;
+        let whole = true;
+        for (const sy of [0.25, 0.75]) {
+          for (const sx of [0.25, 0.75]) {
+            const v = track(r, c, fy, fx, h, sy, sx);
+            if (Number.isNaN(v)) whole = false;
+            else if (v - bilinear(g, r, c, sy, sx) > BRIDGEHEAD_EPS) above = true;
+          }
+        }
+        if (!whole || !above) continue;
+        // Its corners must be the deck's where the deck already has them.
+        let agrees = true;
+        for (let k = 0; k < CORNERS.length; k++) {
+          const have = pointOf(r + CORNERS[k][0], c + CORNERS[k][1]);
+          if (!Number.isNaN(have) && Math.abs(have - corners[k]) > BRIDGEHEAD_EPS) agrees = false;
+        }
+        if (agrees) return corners;
+      }
+      return null;
+    };
+    // Outward from the deck's own cells until nothing more joins.
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (let r = 0; r < H - 1; r++) {
+        for (let c = 0; c < W - 1; c++) {
+          if (rows[r][c] === "1" || taken[r * W + c] === 1) continue;
+          const corners = carried(r, c);
+          if (!corners) continue;
+          rows[r][c] = "1";
+          seat.set(r * W + c, corners);
+          for (let k = 0; k < CORNERS.length; k++) {
+            deck.heights[r + CORNERS[k][0]][c + CORNERS[k][1]] = Math.round(
+              corners[k] / HEIGHT_SCALE,
+            );
+          }
+          taken[r * W + c] = 1;
+          count++;
+          grew = true;
+        }
+      }
+    }
+    deck.mask = rows.map((row) => row.join(""));
+  }
+  return count;
+}
+
 async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   const srcPath = `${srcDir}/${spec.mission}_terrain.json`;
   const src = (await Bun.file(srcPath).json()) as TerrainJson;
   const pitPoints = spec.coveredPits ? coverPits(src) : 0;
+  const headCells = spec.bridgeheads
+    ? coverBridgeheads(
+        src,
+        plateStackOf(
+          new Uint8Array(
+            readFileSync(join(srcDir, "..", "..", "fixtures", "missions", spec.mission)),
+          ),
+        ),
+      )
+    : 0;
 
   const [SRC_W, SRC_H] = src.size;
   const wh = src.walk_height;
@@ -1141,6 +1388,7 @@ async function convertArena(spec: ArenaSpec, srcDir: string): Promise<number> {
   );
   console.log(`  walls: ${wallVCount} vertical + ${wallHCount} horizontal segments`);
   if (spec.coveredPits) console.log(`  covered pits: ${pitPoints} points lifted onto their grates`);
+  if (spec.bridgeheads) console.log(`  bridgeheads: ${headCells} cells carried onto their decks`);
   const s0 = spec.spawns[0];
   const s1 = spec.spawns[1];
   console.log(
