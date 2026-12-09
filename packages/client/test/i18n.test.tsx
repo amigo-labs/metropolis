@@ -19,7 +19,6 @@ import {
   FE_GROUPS,
 } from "../src/menu/frontend/frontendData.generated";
 import { createScreen, newGameConfig } from "../src/menu/frontend/model";
-import { isHtmlGroup } from "../src/menu/frontend/Panels";
 import { loadSaveFile } from "../src/menu/frontend/progress";
 import type { MenuState } from "../src/menu/state";
 import { CAMERA_NAMES } from "../src/render/fcopPresentation.generated";
@@ -75,7 +74,8 @@ function shownOriginals(): string[] {
     for (const c of d.controls) if (c.text) out.add(c.text.trim());
   }
   for (const g of Object.values(FE_GROUPS)) {
-    if (isHtmlGroup(g.key)) continue;
+    // Only the main groups go through original(); the pickers have keys.
+    if (!g.key.startsWith("main_")) continue;
     for (const p of g.panels) {
       const name = (p.plain?.label ?? "").replace(/\s*\(.*$/, "").trim();
       if (name !== "") out.add(name);

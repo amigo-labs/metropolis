@@ -64,7 +64,7 @@ import {
   saveToSlot,
   slotNames,
 } from "../src/menu/frontend/progress";
-import { stageScale, toScreen } from "../src/menu/frontend/stage";
+import { pageLayout, pageStyle, stageScale } from "../src/menu/frontend/stage";
 
 function panel(screen: FeScreen, groupKey: string, callback: string, ordinal: number) {
   const g = FE_GROUPS[groupKey];
@@ -572,9 +572,37 @@ describe("the stage", () => {
     expect(stageScale(320, 240)).toBe(0.5);
   });
 
-  test("a client point to the screen's pixel", () => {
-    expect(toScreen(110, 60, 100, 50, 2)).toEqual([5, 5]);
-    expect(toScreen(99, 49, 100, 50, 2)).toEqual([-1, -1]);
+  test("the page is the whole viewport in the screen's pixels: no bars", () => {
+    // 16:9 -- the screen's height, and the width left over laid out too.
+    const wide = pageLayout(1920, 1080);
+    expect(wide.scale).toBe(2.25);
+    expect(wide.h).toBe(480);
+    expect(wide.w).toBeCloseTo(853.33, 1);
+    expect(wide.tall).toBe(false);
+    // 4:3 is the original's screen exactly.
+    expect(pageLayout(1280, 960)).toEqual({ scale: 2, w: 640, h: 480, tall: false });
+    // Squarer than 4:3: the screen's width, more height.
+    expect(pageLayout(1000, 1000).w).toBe(640);
+    expect(pageLayout(1000, 1000).h).toBe(640);
+    for (const [w, h] of [
+      [1920, 1080],
+      [2560, 1080],
+      [1000, 1000],
+      [390, 844],
+    ]) {
+      const l = pageLayout(w, h);
+      expect(l.w * l.scale).toBeCloseTo(w, 6);
+      expect(l.h * l.scale).toBeCloseTo(h, 6);
+    }
+  });
+
+  test("a portrait viewport is one 320-pixel column", () => {
+    const l = pageLayout(390, 844);
+    expect(l.tall).toBe(true);
+    expect(l.w).toBe(320);
+    expect(l.scale).toBeCloseTo(1.21875);
+    expect(pageLayout(800, 1000).tall).toBe(false); // 4:5 is still the grid
+    expect(pageStyle(pageLayout(1280, 960))).toBe("width:640px;height:480px;transform:scale(2)");
   });
 });
 

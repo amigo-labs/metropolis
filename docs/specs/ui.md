@@ -139,12 +139,29 @@ decompiled C in `src/game/frontend/`) and imported unchanged by
 
 ### The screen
 
-A 640 x 480 bitmap screen (`menu/frontend/`), drawn on a stage scaled to the
-viewport — the largest scale that fits, so the screen fills the viewport's
-height or width (owner's decision 2026-12-09), letterboxed in black on the
-other axis, the bitmaps pixelated. It is composed exactly as `frontend_first_frame`
-draws it: one **screen set** of four groups (main, left, right, radio), each its
-backdrop at its origin, its extra, its panels, then its menus.
+The original's is a 640 x 480 bitmap screen, composed by `frontend_first_frame`:
+one **screen set** of four groups (main, left, right, radio), each its backdrop
+at its origin, its extra, its panels, then its menus. Metropolis shows the same
+set, groups, panels and menus (`menu/frontend/`), but **as a page of HTML that
+fills the viewport** (owner's decision 2026-12-09: the 4:3 screen left black
+bars on every other shape, so the menu is rebuilt in HTML). Nothing sits at the
+original's pixel any more and the backdrops are not drawn:
+
+- The page is the whole viewport measured in the 640 x 480 screen's pixels
+  (`frontend/stage.ts` `pageLayout`): the scale that would fit that screen,
+  with the room left over on the other axis laid out too. A grid
+  (`frontend/Screen.tsx`, `menu.css`) puts the main group in a dossier on top —
+  its buttons in the original's blocks on the left; the read-outs with their
+  buttons, the arena list and BRIEFING / START on the right — and the left and
+  right groups side by side under it. The grid is centred and at most 720 of
+  those pixels wide (600 high): on a wide window the backdrop takes the sides
+  and the controls are not stretched (owner, same day).
+- A portrait viewport (narrower than 4:5) is 320 of those pixels wide and one
+  scrolling column: read-outs, arena list, START, the bottom groups, then the
+  main buttons two abreast.
+- The dialogs, the loading screen and the movies keep the original's 640 x 480
+  shape on a stage scaled to fit and centred over the page; the page is dimmed
+  under a dialog, and the loading bitmap has itself, out of focus, behind it.
 
 - **Solo:** the set `pa_1p` — the dossier (NEW GAME, LOAD GAME, SAVE GAME, HOST
   GAME, JOIN GAME, PREFERENCES, HELP, QUIT; PRECINCT ASSAULT and 1 PLAYER with
@@ -205,9 +222,9 @@ which blur at a modern window's size. Three things are HTML in the dialogs'
 colours instead:
 
 - **The main group's buttons and read-outs** (`frontend/Screen.tsx`): every
-  panel with a caption is a real `<button>` showing that caption as text, at
-  the panel's rectangle; PRECINCT ASSAULT and 1 PLAYER are text too. The
-  model's held and over flags light them.
+  panel with a caption is a real `<button>` showing that caption as text;
+  PRECINCT ASSAULT and 1 PLAYER are text too. The browser's hover, focus and
+  press light them.
 - **The pickers** (`frontend/Panels.tsx`): the arena list instead of the map of
   Los Angeles (one row per map with the level reached, "Completed", the locked
   sixth, the closing movie's replay); each player's loadout column (portrait,
@@ -219,14 +236,17 @@ colours instead:
 
 Nothing in them decides anything. A button fires the panel the original's
 picture sat on (`model.ts` `activate`), so the gates, the sounds, the lobby's
-messages and the saved config are the model's; the pointer still goes through
-the model's hit test for the main group. A refused button now says why in a
+messages and the saved config are the model's. The model's pointer walk
+(`pointerMove` / `pointerButton`, the original's hit test) is kept and tested,
+but since the page is no longer the original's geometry the client hands it
+only the press that lands on no button: UI sound 3, and a ready side taking
+its ready back. A refused button now says why in a
 message box after its two sounds: QUIT ("close this tab to quit"), "map" (no
 Crime War) and "mode" (no local second player).
 
 ### Platform exceptions on the screen
 
-Outside the 640 x 480 screen, in the page's bottom-right corner, small links:
+In the page's bottom-right corner, small links:
 Install (the PWA, once the browser offers it) and, on localhost only, Fly and
 Sandbox. The options dialog holds only what means something in a browser
 (owner's decision 2026-12-06; the template's Display Mode, Texture Coloring,

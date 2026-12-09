@@ -16,7 +16,7 @@ import {
   SND_REFUSED,
   SND_START,
 } from "../src/menu/frontend/model";
-import { barPercent, isHtmlGroup } from "../src/menu/frontend/Panels";
+import { barPercent } from "../src/menu/frontend/Panels";
 
 describe("activate: a panel fired by the keyboard or an HTML picker", () => {
   test("START answers as a click on it does", () => {
@@ -98,13 +98,6 @@ describe("the loadout bars", () => {
     expect(barPercent(10, 10)).toBe(100);
     expect(barPercent(1, 1000)).toBeGreaterThanOrEqual(4);
     expect(barPercent(5, 10)).toBeGreaterThan(barPercent(2, 10));
-  });
-  test("only the three pickers are drawn as HTML", () => {
-    for (const k of ["column_left", "column_right", "sky_captain", "radio_pa"]) {
-      expect(isHtmlGroup(k)).toBe(true);
-    }
-    expect(isHtmlGroup("main_offline")).toBe(false);
-    expect(isHtmlGroup("main_network")).toBe(false);
   });
 });
 

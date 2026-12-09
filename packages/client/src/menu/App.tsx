@@ -2,15 +2,17 @@
 // (state, props) -- runMenu in index.ts owns the state, the pointer and the
 // dialogs, so this has no hooks and `bun test` renders it to a string.
 //
-// The 640 x 480 screen sits on a stage scaled to the viewport and letterboxed.
-// Outside it, in the page's corners, the platform's own small links: Install
-// (the PWA) and, on localhost only, the Fly and Sandbox debug modes.
+// The front end is a page over the whole viewport (frontend/Screen.tsx); the
+// dialogs and the loading screen keep the original's 640 x 480 shape on a
+// stage scaled to fit and centred over it. In the corner, the platform's own
+// small links: Install (the PWA) and, on localhost only, the Fly and Sandbox
+// debug modes.
 
 import type { ComponentChildren } from "preact";
 import { t } from "../i18n/locale";
 import type { Activate } from "./frontend/Panels";
-import { FrontScreen, LoadingScreen } from "./frontend/Screen";
-import { stageStyle } from "./frontend/stage";
+import { FrontScreen, LoadingScreen, PICTURE_BASE } from "./frontend/Screen";
+import { pageLayout, pageStyle, SCREEN_H, SCREEN_W, stageStyle } from "./frontend/stage";
 import type { MenuState } from "./state";
 
 export interface AppProps {
@@ -28,14 +30,26 @@ export interface AppProps {
 
 export function App(props: AppProps) {
   const { state } = props;
+  const page = pageLayout(
+    state.view ? state.view[0] : SCREEN_W * state.scale,
+    state.view ? state.view[1] : SCREEN_H * state.scale,
+  );
   return (
-    <div class="fe-root">
+    <div class={`fe-root${page.tall ? " is-tall" : ""}${state.loading ? " is-loading" : ""}`}>
+      {state.loading ? (
+        <div
+          class="fe-loading-back"
+          style={`background-image:url(${PICTURE_BASE}loading/${state.loading.file})`}
+        />
+      ) : (
+        <div class={`fe-page${state.dialog ? " is-under" : ""}`} data-page style={pageStyle(page)}>
+          <FrontScreen screen={state.screen} onActivate={props.onActivate} />
+        </div>
+      )}
       <div class="fe-stage" data-stage style={stageStyle(state.scale)}>
         {state.loading ? (
           <LoadingScreen file={state.loading.file} fill={state.loading.fill} />
-        ) : (
-          <FrontScreen screen={state.screen} onActivate={props.onActivate} />
-        )}
+        ) : null}
         {props.overlay}
       </div>
       {!state.loading && (props.installPrompt || props.showDebugModes) ? (

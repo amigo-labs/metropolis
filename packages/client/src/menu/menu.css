@@ -1,6 +1,8 @@
-/* The original's front end: a 640 x 480 bitmap screen on a scaled stage
-   (docs/specs/ui.md §3). Nothing here is a design of Metropolis' own: the
-   pictures are febmp.bin's, the dialogs Windows 9x's (win9x/win9x.css). */
+/* The front end (docs/specs/ui.md §3): the original's groups laid out as a
+   page of HTML over the whole viewport, in the dialogs' colours
+   (win9x/win9x.css); the dialogs, the loading screen and the movies keep the
+   original's 640 x 480 shape on a stage centred over it. Sizes are the
+   640 x 480 screen's pixels: page and stage are scaled (frontend/stage.ts). */
 
 .menu-root {
   position: fixed;
@@ -18,20 +20,191 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #000;
+  background:
+    repeating-linear-gradient(115deg, rgb(255 255 255 / 2.5%) 0 1px, transparent 1px 5px),
+    radial-gradient(120% 90% at 50% 0%, #10267c, #060f3c 55%, #020620);
   cursor: default;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
+.fe-root.is-loading {
+  background: #000;
+}
+/* The loading bitmap is 4:3: behind it, the same picture out of focus over
+   the rest of the viewport instead of black bars. */
+.fe-loading-back {
+  position: absolute;
+  inset: -48px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(28px) brightness(0.5);
+}
+
+/* The page: the viewport in the screen's pixels, scaled from its corner. */
+.fe-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+/* Under a dialog the page is dimmed and takes no press. */
+.fe-page.is-under {
+  pointer-events: none;
+  filter: brightness(0.5);
+}
+
+/* The 640 x 480 stage over it holds the dialogs and the loading screen and
+   lets every other press through to the page. */
 .fe-stage {
   position: absolute;
   left: 50%;
   top: 50%;
-  overflow: hidden;
   transform-origin: 50% 50%;
-  background: #000;
+  pointer-events: none;
+}
+.fe-stage > * {
+  pointer-events: auto;
+}
+
+/* --- the page's grid: the dossier over the two bottom groups ---------------- */
+.fe-screen {
+  position: absolute;
+  inset: 0;
+  /* Centred and no wider than a little over the original's 4:3: on a wide
+     window the backdrop takes the sides, the controls are not stretched. */
+  max-width: 720px;
+  max-height: 600px;
+  margin: auto;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(156px, 34%);
+  gap: 8px;
+  padding: 10px;
+}
+.fe-dossier {
+  grid-column: 1 / -1;
+  min-height: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 24px;
+  padding: 14px 24px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgb(3 9 44 / 82%), rgb(2 6 30 / 90%));
+  box-shadow:
+    inset 0 0 0 1px rgb(42 99 224 / 55%),
+    inset 0 0 24px rgb(0 0 0 / 60%),
+    0 0 12px rgb(42 99 224 / 30%);
+}
+.fe-nav {
+  justify-self: center;
+  width: 100%;
+  max-width: 250px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fe-nav-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fe-connected {
+  display: flex;
+  flex-direction: column;
+}
+.fe-picks {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fe-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fe-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fe-mode-row .fe-btn {
+  flex: 0 0 84px;
+  width: 84px;
+}
+.fe-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fe-actions .fe-btn {
+  width: 130px;
+}
+.fe-actions:empty {
+  display: none;
+}
+
+/* --- a portrait screen: one scrolling column, the picks first --------------- */
+.fe-root.is-tall .fe-screen {
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  padding: 8px;
+}
+.fe-root.is-tall .fe-dossier {
+  display: contents;
+}
+.fe-root.is-tall .fe-picks,
+.fe-root.is-tall .fe-nav,
+.fe-root.is-tall .fp {
+  flex: 0 0 auto;
+}
+.fe-root.is-tall .fe-nav {
+  order: 9;
+  max-width: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-bottom: 20px;
+}
+.fe-root.is-tall .fe-nav-block {
+  display: contents;
+}
+.fe-root.is-tall .fe-connected {
+  grid-column: 1 / -1;
+}
+.fe-root.is-tall .fe-btn {
+  height: 28px;
+}
+.fe-root.is-tall .fe-actions .fe-btn {
+  flex: 1 1 0;
+}
+.fe-root.is-tall .fp-map {
+  flex: 0 0 30px;
+}
+.fe-root.is-tall .fp-level {
+  min-height: 120px;
+}
+.fe-root.is-tall .fp-side {
+  flex-basis: 72px;
+}
+.fe-root.is-tall .fp-portrait {
+  width: 72px;
+}
+.fe-root.is-tall .fp-weapon-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
 }
 
 /* The bitmaps, nearest-neighbour at any scale. */
@@ -45,23 +218,22 @@
 /* The "Connected To:" caption: GDI's CreateFontA(16, 12, ..., FIXED_PITCH |
    FF_MODERN, DRAFT_QUALITY) on a transparent background. */
 .fe-gdi {
-  position: absolute;
   font:
     16px / 16px "Courier New",
     Courier,
     monospace;
   letter-spacing: 2.4px;
   white-space: pre;
-  pointer-events: none;
-  -webkit-font-smoothing: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The main group's buttons and read-outs as text (Screen.tsx), in the dialogs'
-   colours. The pointer goes through the model's hit test, so the buttons take
-   no pointer events; the model's held / over flags light them. */
+   colours. */
 .fe-btn {
-  position: absolute;
   box-sizing: border-box;
+  width: 100%;
+  height: 22px;
   margin: 0;
   padding: 0 6px;
   border: 1px solid #4f7cff;
@@ -80,10 +252,10 @@
   letter-spacing: 2.5px;
   text-transform: uppercase;
   white-space: nowrap;
-  pointer-events: none;
+  cursor: pointer;
   outline: none;
 }
-.fe-btn.is-over,
+.fe-btn:hover:not(:disabled),
 .fe-btn:focus-visible {
   border-color: #d4e2ff;
   color: #fff;
@@ -91,20 +263,27 @@
     0 0 0 1px #d4e2ff,
     0 0 8px 2px rgb(110 164 255 / 85%);
 }
-.fe-btn.is-held {
+.fe-btn:active:not(:disabled) {
   border-color: #ffd76a;
   color: #ffd76a;
   box-shadow: 0 0 8px 2px rgb(255 200 80 / 70%);
 }
 .fe-btn:disabled {
   opacity: 0.45;
+  cursor: default;
 }
 .fe-field {
-  position: absolute;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   padding: 0 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(2 7 36 / 70%);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 35%);
   color: #cfdcff;
   font:
     700 12px / 1 "Saira SemiCondensed",
@@ -114,14 +293,13 @@
   letter-spacing: 2.5px;
   text-transform: uppercase;
   white-space: nowrap;
-  pointer-events: none;
 }
 
 /* The HTML pickers (frontend/Panels.tsx): the arena list, the loadout columns
-   and the Sky Captain's level, in the dialogs' colours (win9x.css `.w9`).
-   Sizes are the 640 x 480 screen's pixels. */
+   and the Sky Captain's level, in the dialogs' colours (win9x.css `.w9`). */
 .fp {
-  position: absolute;
+  min-width: 0;
+  min-height: 0;
   box-sizing: border-box;
   padding: 5px 7px;
   border-radius: 4px;
@@ -213,10 +391,8 @@
   font-size: 11px;
 }
 
-/* --- the loadout column: 320 x 156 ---------------------------------------- */
+/* --- the loadout column ---------------------------------------------------- */
 .fp-loadout {
-  width: 320px;
-  height: 156px;
   display: flex;
   gap: 8px;
 }
@@ -241,10 +417,11 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 4px;
 }
 .fp-weapon {
-  height: 45px;
+  flex: 1 1 45px;
+  min-height: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -322,10 +499,8 @@
   visibility: hidden;
 }
 
-/* --- the Sky Captain's level: 320 x 156 ------------------------------------ */
+/* --- the Sky Captain's level ------------------------------------------------ */
 .fp-level {
-  width: 320px;
-  height: 156px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -381,10 +556,9 @@
   font-size: 8px;
 }
 
-/* --- the arena list: the map's 231 x 192 box -------------------------------- */
+/* --- the arena list --------------------------------------------------------- */
 .fp-maps {
-  width: 231px;
-  height: 192px;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 4px;

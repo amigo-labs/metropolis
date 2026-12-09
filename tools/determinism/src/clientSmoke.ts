@@ -117,8 +117,7 @@ try {
   if (buttons < 8) failures.push(`menu: only ${buttons} front-end buttons`);
   await shot(page, "smoke-menu");
 
-  // 2. START. The stage drives its own pointer (as the original's does), so
-  // this is a real mouse press on the button's centre, not a DOM click.
+  // 2. START: a real mouse press on the button's centre.
   const box = await page.locator(START).boundingBox();
   if (!box) throw new Error("START has no layout box");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

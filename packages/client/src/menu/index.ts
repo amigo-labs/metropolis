@@ -35,7 +35,6 @@ import {
   loadoutOfEntries,
   newGameConfig,
   pointerButton,
-  pointerMove,
   rowOfMap,
   SND_REFUSED,
   tickMenus,
@@ -50,7 +49,7 @@ import {
 } from "./frontend/movie";
 import { NetLobby } from "./frontend/netLobby";
 import { loadConfig, storeConfig } from "./frontend/progress";
-import { stageScale, toScreen } from "./frontend/stage";
+import { stageScale } from "./frontend/stage";
 import { uiSounds } from "./frontend/uiSound";
 import { isLocalhost, type MenuChoice } from "./routing";
 import type { MenuDialog, MenuState } from "./state";
@@ -182,6 +181,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   const state: MenuState = {
     screen: createScreen(loadConfig()),
     scale: stageScale(innerWidth, innerHeight),
+    view: [innerWidth, innerHeight],
     dialog: null,
     loading: null,
     netChoice: null,
@@ -412,12 +412,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     }
   };
 
-  const stageXY = (e: PointerEvent): [number, number] => {
-    const stage = root.querySelector("[data-stage]") as HTMLElement | null;
-    if (!stage) return [-1, -1];
-    const r = stage.getBoundingClientRect();
-    return toScreen(e.clientX, e.clientY, r.left, r.top, state.scale);
-  };
   // Both ready is the start: the screen takes no more clicks while the host's
   // START is on its way (the original's next state 4).
   const blocked = (): boolean =>
@@ -428,18 +422,15 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     (state.screen.net !== null && !!state.lobby?.bothReady);
   const MASKS = [1, 2, 4];
 
-  const onMove = (e: PointerEvent): void => {
-    if (blocked()) return;
-    const [x, y] = stageXY(e);
-    handle(pointerMove(state.screen, x, y));
-  };
+  // The buttons are HTML and take their own clicks (onActivate). What is left
+  // of the original's pointer walk (0x0040bbe0) is the press that lands on no
+  // panel: UI sound 3, and a ready side taking its ready back. A finger on the
+  // page scrolls it and is no such press.
   const onDown = (e: PointerEvent): void => {
-    if (blocked()) return;
-    // The platform's links and the HTML pickers take their own clicks.
-    if ((e.target as Element | null)?.closest?.(".fe-platform, .fp")) return;
+    if (blocked() || e.pointerType === "touch") return;
+    if ((e.target as Element | null)?.closest?.("button, .fe-platform")) return;
     e.preventDefault();
-    const [x, y] = stageXY(e);
-    handle(pointerButton(state.screen, x, y, MASKS[e.button] ?? 1, true));
+    handle(pointerButton(state.screen, -1, -1, MASKS[e.button] ?? 1, true));
   };
   const onUp = (e: PointerEvent): void => {
     if (gone) return;
@@ -448,12 +439,12 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       state.screen.buttons &= ~(MASKS[e.button] ?? 1);
       return;
     }
-    const [x, y] = stageXY(e);
-    handle(pointerButton(state.screen, x, y, MASKS[e.button] ?? 1, false));
+    handle(pointerButton(state.screen, -1, -1, MASKS[e.button] ?? 1, false));
   };
   const onContext = (e: Event): void => e.preventDefault();
   const onResize = (): void => {
     state.scale = stageScale(innerWidth, innerHeight);
+    state.view = [innerWidth, innerHeight];
     draw();
   };
   // The keyboard (Metropolis' own; the original's front end takes the mouse
@@ -489,7 +480,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     if (next >= 0) all.filter((b) => b !== from)[next].focus();
   };
   addEventListener("keydown", onKey);
-  root.addEventListener("pointermove", onMove);
   root.addEventListener("pointerdown", onDown);
   addEventListener("pointerup", onUp);
   root.addEventListener("contextmenu", onContext);
@@ -649,7 +639,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       gone = true;
       movie?.stop();
       cancelAnimationFrame(raf);
-      root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerdown", onDown);
       removeEventListener("pointerup", onUp);
       root.removeEventListener("contextmenu", onContext);

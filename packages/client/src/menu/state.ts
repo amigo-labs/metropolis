@@ -34,6 +34,8 @@ export interface MenuState {
   screen: FeScreen;
   /** The 640 x 480 screen's scale on this viewport (frontend/stage.ts). */
   scale: number;
+  /** The viewport, CSS pixels; 640 x 480 at `scale` where it is not given. */
+  view?: readonly [number, number];
   dialog: MenuDialog | null;
   loading: MenuLoading | null;
   /** The networked lobby's START: the session the HOST / JOIN dialog set up. */

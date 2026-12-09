@@ -1,6 +1,7 @@
-// The original draws its front end in a 640 x 480 mode; Metropolis draws that
-// screen on a 640 x 480 stage scaled to fill the viewport, letterboxed on the
-// axis that is left over, with the bitmaps pixelated. Pure, for `bun test`.
+// The original draws its front end in a 640 x 480 mode. Metropolis keeps a
+// 640 x 480 stage, scaled to fit and centred, for what stays in that shape --
+// the dialogs, the loading screen, the movies -- and lays the front end itself
+// out on a page that covers the viewport (pageLayout). Pure, for `bun test`.
 
 export const SCREEN_W = 640;
 export const SCREEN_H = 480;
@@ -15,18 +16,38 @@ export function stageScale(viewW: number, viewH: number): number {
   return fit > 0 ? fit : 1;
 }
 
-/** A client point to the screen's pixel, whole numbers as WM_MOUSEMOVE gives them. */
-export function toScreen(
-  clientX: number,
-  clientY: number,
-  stageLeft: number,
-  stageTop: number,
-  scale: number,
-): [number, number] {
-  return [Math.floor((clientX - stageLeft) / scale), Math.floor((clientY - stageTop) / scale)];
-}
-
 /** The stage's CSS: centred, scaled from its centre. */
 export function stageStyle(scale: number): string {
   return `width:${SCREEN_W}px;height:${SCREEN_H}px;transform:translate(-50%,-50%) scale(${scale})`;
+}
+
+/** The narrowest the page is laid out: a portrait screen's design width. */
+export const TALL_W = 320;
+/** A viewport narrower than this (width / height) gets the one-column page. */
+export const TALL_ASPECT = 0.8;
+
+/**
+ * The page the front end is laid out on (ui.md "The screen"): the whole
+ * viewport, in the 640 x 480 screen's pixels -- at least 640 x 480 of them,
+ * more along whichever axis the viewport has left over, so nothing is
+ * letterboxed. A portrait viewport is TALL_W wide and as tall as it comes,
+ * the page one scrolling column.
+ */
+export interface PageLayout {
+  readonly scale: number;
+  readonly w: number;
+  readonly h: number;
+  readonly tall: boolean;
+}
+
+export function pageLayout(viewW: number, viewH: number): PageLayout {
+  if (!(viewW > 0) || !(viewH > 0)) return { scale: 1, w: SCREEN_W, h: SCREEN_H, tall: false };
+  const tall = viewW / viewH < TALL_ASPECT;
+  const scale = tall ? viewW / TALL_W : stageScale(viewW, viewH);
+  return { scale, w: viewW / scale, h: viewH / scale, tall };
+}
+
+/** The page's CSS: from the viewport's corner, scaled. */
+export function pageStyle(l: PageLayout): string {
+  return `width:${l.w}px;height:${l.h}px;transform:scale(${l.scale})`;
 }

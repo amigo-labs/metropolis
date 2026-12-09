@@ -38,13 +38,12 @@ function pictures(html: string): string[] {
 }
 
 describe("the main screen", () => {
-  test("draws the dossier frame; the pickers are HTML panels, not their bitmaps", () => {
+  test("the whole screen is HTML: no group's backdrop is drawn", () => {
     const html = renderApp(baseState());
     const pics = pictures(html);
-    expect(pics[0]).toBe("bmp064.png"); // the dossier frame
-    // The loadout column, the Sky Captain's level and the map of Los Angeles
-    // are drawn as HTML (Panels.tsx), so their backdrops are gone.
-    for (const f of ["bmp065.png", "bmp067.png", "bmp071.png", "bmp066.png"]) {
+    // The dossier, the loadout column, the Sky Captain's level and the map of
+    // Los Angeles are laid out as HTML (Screen.tsx, Panels.tsx).
+    for (const f of ["bmp064.png", "bmp065.png", "bmp067.png", "bmp071.png", "bmp066.png"]) {
       expect(pics).not.toContain(f);
     }
     expect(html).toContain('data-fe="column_left"');
@@ -169,10 +168,37 @@ describe("the main screen", () => {
     expect(html).toMatch(/class="fe-field"[^>]*>1 PLAYER</);
   });
 
-  test("the stage is scaled and the bitmaps pixelated", () => {
-    const html = renderApp(baseState({ scale: 3 }));
-    expect(html).toContain("scale(3)");
-    expect(html).toContain('class="fe-pic"');
+  test("the page covers the viewport, whatever its shape", () => {
+    const wide = renderApp(baseState({ scale: 2.25, view: [1920, 1080] }));
+    expect(wide).toMatch(
+      /class="fe-page"[^>]*style="width:853\.3\d+px;height:480px;transform:scale\(2\.25\)"/,
+    );
+    expect(wide).toContain('class="fe-root"');
+    const tall = renderApp(baseState({ scale: 0.609375, view: [390, 844] }));
+    expect(tall).toContain('class="fe-root is-tall"');
+    expect(tall).toMatch(/class="fe-page"[^>]*style="width:320px;/);
+    // Without a viewport the page is the original's screen at the stage's scale.
+    expect(renderApp(baseState({ scale: 3 }))).toContain(
+      "width:640px;height:480px;transform:scale(3)",
+    );
+  });
+
+  test("no button is placed by the original's pixel; the nav keeps its three blocks", () => {
+    const html = renderApp(baseState());
+    expect(html).not.toMatch(/class="fe-btn"[^>]*style=/);
+    expect(html.match(/class="fe-nav-block"/g)).toHaveLength(3);
+    // START sits with the arena list, the mode buttons beside their read-outs.
+    expect(html).toMatch(/class="fe-actions"><button[^>]*data-fe="main_offline:11"/);
+    expect(html).toMatch(
+      /class="fe-field"[^>]*>PRECINCT ASSAULT<\/span><button[^>]*data-fe="main_offline:9"/,
+    );
+  });
+
+  test("under a dialog the page is dimmed and takes no press", () => {
+    expect(renderApp(baseState())).not.toContain("is-under");
+    expect(renderApp(baseState({ dialog: { kind: "options" } }))).toContain(
+      'class="fe-page is-under"',
+    );
   });
 
   test("the loading screen: the row's bitmap and the bar's fill", () => {
