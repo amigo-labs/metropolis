@@ -113,13 +113,6 @@ export interface MenuOptions {
   onBloom(enabled: boolean): void;
   /** The controls screen saved; player 1's table applies at once. */
   onControls(table: Binding[]): void;
-  /**
-   * The boot's movie before the screen takes input: `intro` under the front
-   * end (game_main 0x0045af46). The original's `ea_logo` before it
-   * (0x0045af0d) is left out by the owner's decision. Only the bare URL's
-   * first mount asks for it; `?movies=0` leaves it out.
-   */
-  bootMovies?: boolean;
 }
 
 /** Handle returned by runMenu so a late `beforeinstallprompt` can add Install. */
@@ -642,12 +635,9 @@ export function runMenu(opts: MenuOptions): MenuHandle {
 
   draw();
   raf = requestAnimationFrame(step);
-  if (opts.bootMovies) {
-    // intro under the front end (any button skips it), on a cleared screen.
-    // The original plays ea_logo before it; Metropolis leaves the publisher's
-    // logo out (owner's decision 2026-12-06, ui.md "Movies").
-    showMovie("intro.mpg", MOVIE_BOX_FULL, () => {}, true, true);
-  }
+  // No movie at boot: the original plays ea_logo and intro before the front
+  // end (game_main 0x0045af0d, 0x0045af46); Metropolis opens on the front end
+  // (owner's decisions 2026-12-06 and 2026-12-09, ui.md "Movies").
 
   return {
     offerInstall(prompt: () => void): void {
