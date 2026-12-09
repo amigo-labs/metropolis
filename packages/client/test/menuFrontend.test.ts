@@ -564,9 +564,10 @@ describe("SAVE GAME and LOAD GAME", () => {
 });
 
 describe("the stage", () => {
-  test("scales whole when that keeps 80 %, else to fit", () => {
-    expect(stageScale(1920, 1080)).toBe(2);
+  test("scales to fill the viewport on its tighter axis", () => {
+    expect(stageScale(1920, 1080)).toBe(2.25);
     expect(stageScale(1280, 960)).toBe(2);
+    expect(stageScale(2000, 1473)).toBe(3.06875);
     expect(stageScale(1366, 768)).toBeCloseTo(1.6);
     expect(stageScale(320, 240)).toBe(0.5);
   });

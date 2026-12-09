@@ -140,8 +140,9 @@ decompiled C in `src/game/frontend/`) and imported unchanged by
 ### The screen
 
 A 640 x 480 bitmap screen (`menu/frontend/`), drawn on a stage scaled to the
-viewport — a whole-number scale when that keeps 80 % of the fit, letterboxed in
-black, the bitmaps pixelated. It is composed exactly as `frontend_first_frame`
+viewport — the largest scale that fits, so the screen fills the viewport's
+height or width (owner's decision 2026-12-09), letterboxed in black on the
+other axis, the bitmaps pixelated. It is composed exactly as `frontend_first_frame`
 draws it: one **screen set** of four groups (main, left, right, radio), each its
 backdrop at its origin, its extra, its panels, then its menus.
 
