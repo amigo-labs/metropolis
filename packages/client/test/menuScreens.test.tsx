@@ -12,9 +12,11 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "preact-render-to-string";
+import { setLocale } from "../src/i18n/locale";
 import { App, type AppProps } from "../src/menu/App";
 import { FE_GROUPS } from "../src/menu/frontend/frontendData.generated";
 import { createScreen, enterSet, newGameConfig } from "../src/menu/frontend/model";
+import { HELP_PAGES, HelpPanel } from "../src/menu/frontend/Scenes";
 import type { MenuState } from "../src/menu/state";
 
 function baseState(patch: Partial<MenuState> = {}): MenuState {
@@ -201,11 +203,85 @@ describe("the main screen", () => {
     );
   });
 
-  test("the loading screen: the row's bitmap and the bar's fill", () => {
-    const html = renderApp(baseState({ loading: { file: "LdConF.png", fill: 120 } }));
-    expect(html).toContain("/ui/frontend/loading/LdConF.png");
-    expect(html).toContain("bmp175.png");
-    expect(html).toMatch(/left:220px;top:274px;width:120px;height:12px/);
+  test("the loading screen: the arena's name, the bar's fill and a tip, no bitmap", () => {
+    const html = renderApp(baseState({ loading: { name: "Urban Jungle", tip: 3, fill: 120 } }));
+    expect(html).toContain('data-fe="loading"');
+    expect(html).toContain(">Urban Jungle<");
+    expect(html).toMatch(/data-fe="loading:fill" style="width:60%"/);
+    expect(html).toContain('aria-valuenow="60"');
+    expect(html).toContain("A tank costs 1 point at your base.");
+    expect(pictures(html)).toEqual([]);
+    expect(html).not.toContain('data-fe="screen"'); // the front end is gone under it
+  });
+
+  test("every tip index lands on a tip", () => {
+    for (const tip of [0, 5, 6, -1, 17]) {
+      const html = renderApp(baseState({ loading: { name: "x", tip, fill: 0 } }));
+      expect(html).toMatch(/class="sc-load-tip-head">Tip:<\/span> \S/);
+    }
+  });
+});
+
+describe("the animated screens", () => {
+  test("the intro lies over the front end only while it runs", () => {
+    expect(renderApp(baseState())).not.toContain('data-fe="intro"');
+    const html = renderApp(baseState({ intro: true }));
+    expect(html).toContain('data-fe="intro"');
+    expect(html).toContain("sc-badge");
+    expect(html).toContain("Any key to skip");
+    expect(html).toContain('data-fe="screen"'); // the front end is up under it
+    // Ten letters, each on its own beat.
+    expect(html.match(/animation-delay:\d+ms">[A-Z]</g)).toHaveLength(10);
+  });
+
+  test("HELP is six pages, each with a diagram, a title and a text", () => {
+    expect(HELP_PAGES).toHaveLength(6);
+    const seen = new Set<string>();
+    for (let step = 0; step < HELP_PAGES.length; step++) {
+      const html = render(<HelpPanel step={step} onStep={() => {}} onClose={() => {}} />);
+      expect(html).toContain(`sc-board--${HELP_PAGES[step].scene}`);
+      expect(html).toContain(`>${step + 1} / 6<`);
+      const title = /class="sc-help-title">([^<]+)</.exec(html)?.[1] ?? "";
+      const text = /class="sc-help-text">([^<]+)</.exec(html)?.[1] ?? "";
+      expect(title.length).toBeGreaterThan(5);
+      expect(text.length).toBeGreaterThan(80);
+      seen.add(title);
+      // Back is off on the first page; the last one closes instead of going on.
+      expect(/disabled[^>]*>Back</.test(html)).toBe(step === 0);
+      expect(html.includes(">Close<")).toBe(step === HELP_PAGES.length - 1);
+      expect(html.includes(">Next<")).toBe(step < HELP_PAGES.length - 1);
+    }
+    expect(seen.size).toBe(6);
+  });
+
+  test("a page outside the briefing is its nearest end", () => {
+    const html = render(<HelpPanel step={99} onStep={() => {}} onClose={() => {}} />);
+    expect(html).toContain(">6 / 6<");
+  });
+
+  test("the briefing and the loading screen speak German", () => {
+    setLocale("de");
+    try {
+      const help = render(<HelpPanel step={0} onStep={() => {}} onClose={() => {}} />);
+      expect(help).toContain("So wird gespielt");
+      expect(help).toContain("Bring einen Panzer in die gegnerische Basis");
+      expect(help).toContain(">Weiter<");
+      const load = renderApp(baseState({ loading: { name: "La Cantina", tip: 0, fill: 0 } }));
+      expect(load).toContain("Einsatz in");
+      expect(load).toContain("Tipp:");
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  test("the briefing is laid out on the page, the dialogs on the stage", () => {
+    const html = renderApp(baseState({ dialog: { kind: "help", step: 0 } }), {
+      overlay: <i data-over />,
+    });
+    expect(html).toMatch(/class="fe-page fe-page--over"[^>]*><i data-over/);
+    expect(html).not.toContain("data-stage");
+    const box = renderApp(baseState({ dialog: { kind: "options" } }), { overlay: <i data-over /> });
+    expect(box).toMatch(/data-stage[^>]*><i data-over/);
   });
 });
 

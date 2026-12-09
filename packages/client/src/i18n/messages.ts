@@ -152,6 +152,48 @@ const EN = {
   "p2p.connectionFailed": "connection failed",
   "p2p.lobbyLost": "lobby connection lost",
   "p2p.lobbyFailed": "lobby connection failed",
+
+  // --- the animated screens (menu/frontend/Scenes.tsx) -----------------------
+  "intro.tagline": "Precinct Assault",
+  "intro.skip": "Any key to skip",
+  "load.deploying": "Deploying to",
+  "load.progress": "Loading",
+  "load.tip": "Tip:",
+  "load.tip.0": "Only a tank or a Dreadnought wins the match: get one into the enemy's base.",
+  "load.tip.1": "Capture the neutral turrets early. Each one pays a point and then fights for you.",
+  "load.tip.2": "Going down costs you 10 points and pays the enemy 10.",
+  "load.tip.3": "A tank costs 1 point at your base. Stand on its console and press the action key.",
+  "load.tip.4": "An outpost costs 30 points to claim and then builds closer to the enemy.",
+  "load.tip.5": "With 50 points your base offers a Dreadnought and a Flying Fortress.",
+  "help.caption": "How to play",
+  "help.page": "{n} / {of}",
+  "help.back": "Back",
+  "help.next": "Next",
+  "help.close": "Close",
+  "help.scene.breach": "Base taken",
+  "help.goal.title": "Get a tank into the enemy's base",
+  "help.goal.text":
+    "Red's base is on one side of the arena, blue's on the other. The match is won the moment one of your tanks, or your Dreadnought, drives through the enemy's gate. You cannot do that yourself, and neither can a jet.",
+  "help.points.title": "Earn points",
+  "help.points.text":
+    "You start with 10 points and there is no income over time. Walk up to a neutral turret and press the action key to capture it: that pays 1, and so does every enemy tank, jet or turret that is destroyed. Taking the enemy's walker down pays 10; going down yourself costs you 10.",
+  "help.buy.title": "Buy your army",
+  "help.buy.text":
+    "Units are not built for free. Walk onto the tank or the jet console in your base and press the action key: 1 point, one unit a press. Tanks drive to the enemy's gate on their own; jets from your base guard it.",
+  "help.outpost.title": "Outposts and heavy units",
+  "help.outpost.text":
+    "A neutral outpost is claimed with the action key for 30 points. It builds tanks for 2 points each, much closer to the enemy, and its jets fly out to attack. Once you hold 50 points your base also offers a Dreadnought and a Flying Fortress, one of each at a time.",
+  "help.defend.title": "Hold your own gate",
+  "help.defend.text":
+    "The enemy is doing the same. Stop its tanks before they reach your gate. The turrets you captured and the ones in your base shoot at whatever comes past, so keep them alive.",
+  "help.controls.title": "Your walker",
+  "help.controls.text":
+    "You move, aim with the lock-on and fire three weapons: a gun, a heavy weapon and a special. The action key captures, claims and buys. The keys and the gamepad are set under Preferences, Controller Configuration.",
+  "help.key.move": "Move",
+  "help.key.gun": "Gun",
+  "help.key.heavy": "Heavy",
+  "help.key.special": "Special",
+  "help.key.action": "Action",
 } as const;
 
 export type MessageKey = keyof typeof EN;
@@ -281,6 +323,50 @@ const DE: Dictionary<MessageKey> = {
   "p2p.connectionFailed": "Verbindung fehlgeschlagen",
   "p2p.lobbyLost": "Verbindung zur Lobby verloren",
   "p2p.lobbyFailed": "Verbindung zur Lobby fehlgeschlagen",
+
+  "intro.tagline": "Precinct Assault",
+  "intro.skip": "Beliebige Taste zum Überspringen",
+  "load.deploying": "Einsatz in",
+  "load.progress": "Lädt",
+  "load.tip": "Tipp:",
+  "load.tip.0":
+    "Nur ein Panzer oder ein Dreadnought gewinnt das Match: Bring einen in die gegnerische Basis.",
+  "load.tip.1":
+    "Erobere früh die neutralen Geschütze. Jedes bringt einen Punkt und kämpft danach für dich.",
+  "load.tip.2": "Wirst du ausgeschaltet, kostet dich das 10 Punkte und bringt dem Gegner 10.",
+  "load.tip.3":
+    "Ein Panzer kostet 1 Punkt in deiner Basis. Stell dich auf seine Konsole und drück die Aktionstaste.",
+  "load.tip.4": "Ein Außenposten kostet 30 Punkte und baut danach näher am Gegner.",
+  "load.tip.5": "Ab 50 Punkten bietet deine Basis einen Dreadnought und eine Flying Fortress an.",
+  "help.caption": "So wird gespielt",
+  "help.page": "{n} / {of}",
+  "help.back": "Zurück",
+  "help.next": "Weiter",
+  "help.close": "Schließen",
+  "help.scene.breach": "Basis erobert",
+  "help.goal.title": "Bring einen Panzer in die gegnerische Basis",
+  "help.goal.text":
+    "Die rote Basis liegt auf der einen Seite der Arena, die blaue auf der anderen. Das Match ist gewonnen, sobald einer deiner Panzer oder dein Dreadnought durch das gegnerische Tor fährt. Du selbst kannst das nicht, und ein Jet auch nicht.",
+  "help.points.title": "Punkte verdienen",
+  "help.points.text":
+    "Du startest mit 10 Punkten, ein laufendes Einkommen gibt es nicht. Geh zu einem neutralen Geschütz und drück die Aktionstaste, um es zu erobern: Das bringt 1 Punkt, ebenso jeder zerstörte gegnerische Panzer, Jet oder Geschützturm. Den gegnerischen Läufer auszuschalten bringt 10; wirst du selbst ausgeschaltet, kostet dich das 10.",
+  "help.buy.title": "Kauf dir deine Armee",
+  "help.buy.text":
+    "Einheiten gibt es nicht umsonst. Geh in deiner Basis auf die Panzer- oder die Jet-Konsole und drück die Aktionstaste: 1 Punkt, eine Einheit pro Druck. Panzer fahren von selbst zum gegnerischen Tor; Jets aus deiner Basis bewachen sie.",
+  "help.outpost.title": "Außenposten und schwere Einheiten",
+  "help.outpost.text":
+    "Einen neutralen Außenposten übernimmst du mit der Aktionstaste für 30 Punkte. Er baut Panzer für je 2 Punkte, viel näher am Gegner, und seine Jets fliegen zum Angriff. Sobald du 50 Punkte hast, bietet deine Basis außerdem einen Dreadnought und eine Flying Fortress an, von jedem immer nur einen.",
+  "help.defend.title": "Halte dein eigenes Tor",
+  "help.defend.text":
+    "Der Gegner macht dasselbe. Stoppe seine Panzer, bevor sie dein Tor erreichen. Die Geschütze, die du erobert hast, und die in deiner Basis schießen auf alles, was vorbeikommt. Halte sie also am Leben.",
+  "help.controls.title": "Dein Läufer",
+  "help.controls.text":
+    "Du bewegst dich, zielst mit der Zielerfassung und feuerst drei Waffen: eine Kanone, eine schwere Waffe und eine Spezialwaffe. Die Aktionstaste erobert, übernimmt und kauft. Tasten und Gamepad stellst du unter Einstellungen, Steuerung konfigurieren ein.",
+  "help.key.move": "Bewegen",
+  "help.key.gun": "Kanone",
+  "help.key.heavy": "Schwer",
+  "help.key.special": "Spezial",
+  "help.key.action": "Aktion",
 };
 
 export const MESSAGES: Readonly<Record<Locale, Dictionary<MessageKey>>> = { en: EN, de: DE };

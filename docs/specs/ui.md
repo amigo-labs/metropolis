@@ -159,9 +159,8 @@ original's pixel any more and the backdrops are not drawn:
 - A portrait viewport (narrower than 4:5) is 320 of those pixels wide and one
   scrolling column: read-outs, arena list, START, the bottom groups, then the
   main buttons two abreast.
-- The dialogs, the loading screen and the movies keep the original's 640 x 480
-  shape on a stage scaled to fit and centred over the page; the page is dimmed
-  under a dialog, and the loading bitmap has itself, out of focus, behind it.
+- The dialogs and the movies keep the original's 640 x 480 shape on a stage
+  scaled to fit and centred over the page; the page is dimmed under a dialog.
 
 - **Solo:** the set `pa_1p` — the dossier (NEW GAME, LOAD GAME, SAVE GAME, HOST
   GAME, JOIN GAME, PREFERENCES, HELP, QUIT; PRECINCT ASSAULT and 1 PLAYER with
@@ -193,8 +192,8 @@ arrows' skip rule, the chevrons, the level limit, and a won level's progress
 localStorage (`menu/frontend/progress.ts`), and SAVE GAME / LOAD GAME are the
 original's twenty named slots.
 
-START shows the map's loading screen with the bar (`launch.c`) and then hands
-the deep link to `main.ts`. There is no live arena behind the menu: the frame
+START shows the loading screen (below, "Animations") and then hands the deep
+link to `main.ts`. There is no live arena behind the menu: the frame
 loop draws nothing while it is up.
 
 ### The dialogs
@@ -273,11 +272,13 @@ under `/movies/` at their own size and 30 fps. One `<video>` over everything on
 the 640 x 480 stage, stretched to the rectangle the original's call pushes:
 
 - **at boot:** none. The original plays `ea_logo` and then `intro`
-  (game_main); Metropolis opens on the front end (owner's decisions 2026-12-06
-  for the logo, 2026-12-09 for the intro — both files stay imported, they are
-  only never played);
-- **HELP:** `multibrf` in the 512 x 288 box at (64, 30), (60, 30) in
-  fullscreen; **BRIEFING** the row's briefing in the same box (disabled in PA);
+  (game_main); Metropolis plays its own intro instead ("Animations"; owner's
+  decisions 2026-12-06 for the logo, 2026-12-09 for the intro — both files
+  stay imported, they are only never played);
+- **HELP:** not `multibrf` (512 x 288, coarse, spoken in English only) but
+  Metropolis' own briefing ("Animations", owner's decision 2026-12-09; the
+  file stays imported). **BRIEFING** the row's briefing in the 512 x 288 box
+  at (64, 30), (60, 30) in fullscreen (disabled in PA);
 - **the film strip:** the row's `po_*` full width, on black;
 - **a won round that finishes a map** (`frame_step_game`'s finished arm): the
   map's `po_*` after the results page, whichever key left it, before the next
@@ -290,9 +291,34 @@ with it down (the boot's first, the finished map's) a left press. The front end
 is frozen under a movie and drawn again after it; 200 ms in, the UI sound is
 cut. **Platform:** a movie the browser cannot show -- offline (the service
 worker never caches `/movies/`), a 404, no AV1 decoder (Safari before A17 Pro /
-M3) -- is no movie: HELP and the film strip answer with slot 3 as before the
-import, the boot and the finished map go straight on. A browser that will not
+M3) -- is no movie: the film strip answers with slot 3 as before the import,
+the finished map goes straight on. A browser that will not
 start one with sound plays it muted.
+
+### Animations (Metropolis' own)
+
+Three places where the original has a movie or a bitmap show an animation of
+Metropolis' own instead (owner's decision 2026-12-09; `frontend/Scenes.tsx`,
+`scenes.css`). They are HTML and CSS keyframes, fill the viewport, and every
+word is a message key in both languages (§6):
+
+- **The intro**, at boot: the city's grid draws in, a red and a blue line
+  close on each other along the horizon, the METRO / POLIS badge lands where
+  they meet and the title is spelled out; after 3.8 s it lifts off the front
+  end. Any key or press ends it and does nothing else. Once per browser
+  session (so not again after every match); not at all with `?intro=0` or
+  under `prefers-reduced-motion`.
+- **The loading screen**, on START: "Deploying to" and the arena's name, a
+  sweeping radar with red, blue and neutral blips, the bar with its percentage
+  (the original's `progress * 200 / 1024`, timed over 2.4 s) and one of six
+  tips about the rules, drawn at random.
+- **The HELP briefing**: six pages -- the goal, points, buying, outposts and
+  heavy units, defending, the walker's controls -- each a looping top-down
+  diagram (the two bases, the road, tanks, turrets, the walker) over a title
+  and a paragraph. Back / Next / Close, the arrow keys and Escape; laid out on
+  the page rather than the stage so it stays readable on a portrait screen.
+  What it says is `rules.md` §1, §3 and §5; a rule that changes there changes
+  here.
 
 ### UI sounds
 

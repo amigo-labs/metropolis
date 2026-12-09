@@ -20,26 +20,11 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    repeating-linear-gradient(115deg, rgb(255 255 255 / 2.5%) 0 1px, transparent 1px 5px),
-    radial-gradient(120% 90% at 50% 0%, #10267c, #060f3c 55%, #020620);
+  background: radial-gradient(120% 90% at 50% 0%, #10267c, #060f3c 55%, #020620);
   cursor: default;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.fe-root.is-loading {
-  background: #000;
-}
-/* The loading bitmap is 4:3: behind it, the same picture out of focus over
-   the rest of the viewport instead of black bars. */
-.fe-loading-back {
-  position: absolute;
-  inset: -48px;
-  background-position: center;
-  background-size: cover;
-  filter: blur(28px) brightness(0.5);
 }
 
 /* The page: the viewport in the screen's pixels, scaled from its corner. */
@@ -56,8 +41,15 @@
   filter: brightness(0.5);
 }
 
-/* The 640 x 480 stage over it holds the dialogs and the loading screen and
-   lets every other press through to the page. */
+.fe-page--over {
+  pointer-events: none;
+}
+.fe-page--over > * {
+  pointer-events: auto;
+}
+
+/* The 640 x 480 stage over it holds the dialogs and lets every other press
+   through to the page. */
 .fe-stage {
   position: absolute;
   left: 50%;
@@ -148,9 +140,6 @@
 .fe-actions .fe-btn {
   width: 130px;
 }
-.fe-actions:empty {
-  display: none;
-}
 
 /* --- a portrait screen: one scrolling column, the picks first --------------- */
 .fe-root.is-tall .fe-screen {
@@ -205,14 +194,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
-}
-
-/* The bitmaps, nearest-neighbour at any scale. */
-.fe-pic {
-  position: absolute;
-  display: block;
-  image-rendering: pixelated;
-  pointer-events: none;
 }
 
 /* The "Connected To:" caption: GDI's CreateFontA(16, 12, ..., FIXED_PITCH |
@@ -623,15 +604,6 @@
 .fp-map-state {
   font-size: 8px;
   white-space: nowrap;
-}
-
-.fe-loading {
-  position: absolute;
-  inset: 0;
-}
-.fe-bar {
-  position: absolute;
-  overflow: hidden;
 }
 
 /* The platform's links, outside the original's screen (bottom corners). */

@@ -14,7 +14,7 @@
 
 import type { JSX } from "preact";
 import { original } from "../../i18n/locale";
-import { FE_CONNECTED_TO, FE_LOADING_SCREEN } from "./frontendData.generated";
+import { FE_CONNECTED_TO } from "./frontendData.generated";
 import {
   type FeScreen,
   FLAG_DISABLED,
@@ -25,24 +25,7 @@ import {
   panelFlags,
 } from "./model";
 import { type Activate, LevelPanel, LoadoutPanel, MapPanel } from "./Panels";
-import type { FeGroup, FePicture } from "./types";
-
-export const PICTURE_BASE = "/ui/frontend/";
-
-function Pic(props: { p: FePicture; x: number; y: number; tag?: string }) {
-  return (
-    <img
-      class="fe-pic"
-      src={`${PICTURE_BASE}${props.p.file}`}
-      alt=""
-      width={props.p.w}
-      height={props.p.h}
-      draggable={false}
-      data-fe={props.tag}
-      style={`left:${props.x}px;top:${props.y}px`}
-    />
-  );
-}
+import type { FeGroup } from "./types";
 
 /**
  * The networked top's extra (0x00409e70): "Connected To:" in light blue and
@@ -180,36 +163,6 @@ export function FrontScreen({ screen, onActivate }: { screen: FeScreen; onActiva
       </div>
       <Side screen={screen} side="left" fire={fire} />
       <Side screen={screen} side="right" fire={fire} />
-    </div>
-  );
-}
-
-/**
- * The loading screen (launch.c:288-296): the row's loading bitmap over the
- * whole screen, the bar's plate at (216, 270) and its fill at (220, 274),
- * `fill` of its 200 pixels shown.
- */
-export function LoadingScreen(props: { file: string; fill: number }) {
-  const f = FE_LOADING_SCREEN;
-  const w = Math.max(0, Math.min(f.barFill.w, Math.floor(props.fill)));
-  return (
-    <div class="fe-loading" data-fe="loading">
-      <img
-        class="fe-pic"
-        src={`${PICTURE_BASE}loading/${props.file}`}
-        alt=""
-        width={640}
-        height={480}
-        draggable={false}
-        style="left:0;top:0"
-      />
-      <Pic p={f.barFrame as FePicture} x={f.barFrame.at[0]} y={f.barFrame.at[1]} />
-      <div
-        class="fe-bar"
-        style={`left:${f.barFill.at[0]}px;top:${f.barFill.at[1]}px;width:${w}px;height:${f.barFill.h}px`}
-      >
-        <Pic p={f.barFill as FePicture} x={0} y={0} />
-      </div>
     </div>
   );
 }

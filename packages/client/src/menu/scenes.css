@@ -1,0 +1,931 @@
+/* Metropolis' own animated screens (frontend/Scenes.tsx, ui.md "Animations"):
+   the boot intro, the loading screen and the HELP briefing. The intro and the
+   loading screen cover the viewport and are sized by it; the briefing is a
+   dialog on the 640 x 480 stage, in that screen's pixels. */
+
+/* --- the badge ------------------------------------------------------------- */
+.sc-badge {
+  --shield: polygon(
+    50% 0,
+    64% 9%,
+    97% 12%,
+    100% 44%,
+    79% 81%,
+    50% 100%,
+    21% 81%,
+    0 44%,
+    3% 12%,
+    36% 9%
+  );
+  position: relative;
+  width: 1em;
+  height: 1em;
+  clip-path: var(--shield);
+  background:
+    radial-gradient(120% 90% at 35% 20%, rgb(255 236 170 / 85%), transparent 60%),
+    linear-gradient(175deg, #e9b655, #b97a22 55%, #8a5512);
+  color: #0b1f6b;
+  font-family: "Saira SemiCondensed", "Arial Narrow", Arial, sans-serif;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+.sc-badge > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.sc-badge-top {
+  top: 20%;
+  font-size: 0.16em;
+  letter-spacing: 0.12em;
+}
+.sc-badge-mid {
+  top: 36%;
+  font-size: 0.24em;
+  letter-spacing: 0.06em;
+}
+.sc-badge-low {
+  top: 62%;
+  font-size: 0.16em;
+}
+
+/* --- the intro -------------------------------------------------------------- */
+.sc-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 50%, #0a1a5c, #020620 70%);
+  cursor: default;
+  user-select: none;
+  font-family: "Saira SemiCondensed", "Arial Narrow", Arial, sans-serif;
+  line-height: 1;
+  animation: sc-intro-out 500ms ease-in 3300ms both;
+}
+@keyframes sc-intro-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* The city's blocks: a grid in perspective that wipes in from the horizon. */
+.sc-intro-grid {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  top: 46%;
+  bottom: -40%;
+  background:
+    repeating-linear-gradient(90deg, rgb(79 124 255 / 55%) 0 2px, transparent 2px 9vmin),
+    repeating-linear-gradient(0deg, rgb(79 124 255 / 55%) 0 2px, transparent 2px 9vmin);
+  transform: perspective(60vmin) rotateX(62deg);
+  transform-origin: 50% 0;
+  mask-image: linear-gradient(180deg, transparent, #000 30%);
+  animation:
+    sc-grid-in 1100ms ease-out both,
+    sc-grid-run 3800ms linear both;
+}
+@keyframes sc-grid-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+@keyframes sc-grid-run {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 0,
+      0 27vmin;
+  }
+}
+/* The two sides close on each other along the horizon. */
+.sc-intro-force {
+  position: absolute;
+  top: 46%;
+  width: 46vw;
+  height: 3px;
+  margin-top: -1px;
+  animation: sc-force 1100ms cubic-bezier(0.6, 0, 0.9, 0.4) 400ms both;
+}
+.sc-intro-force--red {
+  left: 0;
+  background: linear-gradient(90deg, transparent, #ff3b30);
+  box-shadow: 0 0 16px 2px rgb(255 59 48 / 80%);
+  transform-origin: 0 50%;
+}
+.sc-intro-force--blue {
+  right: 0;
+  background: linear-gradient(270deg, transparent, #3d7bff);
+  box-shadow: 0 0 16px 2px rgb(61 123 255 / 80%);
+  transform-origin: 100% 50%;
+}
+@keyframes sc-force {
+  from {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  80% {
+    transform: scaleX(1.09);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1.09);
+    opacity: 0;
+  }
+}
+.sc-intro-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(-62%);
+}
+.sc-intro-mark .sc-badge {
+  font-size: 30vmin;
+  filter: drop-shadow(0 0 3vmin rgb(233 182 85 / 55%));
+  animation: sc-badge-in 650ms cubic-bezier(0.2, 1.5, 0.4, 1) 1350ms both;
+}
+@keyframes sc-badge-in {
+  from {
+    opacity: 0;
+    transform: scale(3.2) rotate(-14deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sc-intro-title {
+  margin-top: 3vmin;
+  color: #eaf0ff;
+  font-size: 9vmin;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-shadow: 0 0 2.5vmin rgb(79 124 255 / 90%);
+  white-space: nowrap;
+}
+.sc-intro-title > span {
+  display: inline-block;
+  animation: sc-letter 420ms ease-out both;
+}
+@keyframes sc-letter {
+  from {
+    opacity: 0;
+    transform: translateY(2.5vmin) scaleY(1.6);
+  }
+}
+.sc-intro-sub {
+  margin-top: 2vmin;
+  color: #8fb0ff;
+  font-size: 2.6vmin;
+  font-weight: 600;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  text-transform: uppercase;
+  animation: sc-fade 600ms ease-out 2400ms both;
+}
+.sc-intro-skip {
+  position: absolute;
+  right: 2.5vmin;
+  bottom: 2vmin;
+  color: #5b6f9e;
+  font-size: max(11px, 1.6vmin);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: sc-fade 500ms ease-out 900ms both;
+}
+@keyframes sc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- the loading screen ----------------------------------------------------- */
+.sc-load {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(110% 90% at 50% 40%, #0c1f6c, #020620 75%);
+  color: #d4e2ff;
+  font-family: "Saira SemiCondensed", "Arial Narrow", Arial, sans-serif;
+  animation: sc-fade 250ms ease-out both;
+}
+.sc-load-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6vmin;
+  padding: 3vmin;
+  text-align: center;
+}
+.sc-load-label {
+  color: #6ea4ff;
+  font-size: max(12px, 2.2vmin);
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  text-transform: uppercase;
+}
+.sc-load-name {
+  color: #fff;
+  font-size: 8vmin;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 2.5vmin rgb(79 124 255 / 85%);
+  animation: sc-letter 500ms ease-out both;
+}
+.sc-radar {
+  position: relative;
+  width: 34vmin;
+  height: 34vmin;
+  margin: 1.5vmin 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0a2a4e, #04102c 70%);
+  box-shadow:
+    inset 0 0 0 2px #4f7cff,
+    0 0 4vmin rgb(42 99 224 / 55%);
+  overflow: hidden;
+}
+.sc-radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 78%, rgb(110 255 160 / 55%) 99%, #c8ffd8);
+  animation: sc-sweep 2400ms linear infinite;
+}
+@keyframes sc-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sc-radar-ring {
+  position: absolute;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(79 124 255 / 55%);
+}
+.sc-radar-ring--1 {
+  inset: 17%;
+}
+.sc-radar-ring--2 {
+  inset: 34%;
+}
+.sc-blip {
+  position: absolute;
+  width: 1.8vmin;
+  height: 1.8vmin;
+  margin: -0.9vmin;
+  border-radius: 50%;
+  opacity: 0;
+  animation: sc-blip 2400ms ease-out infinite;
+}
+.sc-blip--red {
+  background: #ff5247;
+  box-shadow: 0 0 1.5vmin #ff5247;
+}
+.sc-blip--blue {
+  background: #5b93ff;
+  box-shadow: 0 0 1.5vmin #5b93ff;
+}
+.sc-blip--grey {
+  background: #c9d3e6;
+  box-shadow: 0 0 1.5vmin #c9d3e6;
+}
+@keyframes sc-blip {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  8% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  70% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.sc-bar {
+  width: min(70vw, 60vmin);
+  height: max(8px, 1.6vmin);
+  border-radius: 1vmin;
+  background: #06103c;
+  box-shadow: inset 0 0 0 1px #4f7cff;
+  overflow: hidden;
+}
+.sc-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1fa83a, #5dff7d);
+  box-shadow: 0 0 1.5vmin rgb(93 255 125 / 70%);
+  transition: width 120ms linear;
+}
+.sc-load-percent {
+  color: #9fe7a7;
+  font-size: max(12px, 2.2vmin);
+  font-weight: 700;
+}
+.sc-load-tip {
+  max-width: min(90vw, 90vmin);
+  margin: 1vmin 0 0;
+  color: #b9c8ee;
+  font-size: max(13px, 2.3vmin);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.sc-load-tip-head {
+  color: #ffd166;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* --- the HELP briefing: a dialog on the page, in the screen's pixels --------- */
+.sc-help-modal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.w9-window.sc-help {
+  width: 560px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  /* The frame is the dialogs' (win9x.css `.w9-window`). */
+  position: relative;
+  gap: 8px;
+  padding: 12px 16px;
+  font-family: "Saira SemiCondensed", Tahoma, Arial, sans-serif;
+}
+.sc-help-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--w9-hi);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.sc-help-count {
+  color: var(--w9-shadow);
+  font-weight: 600;
+}
+.sc-help-title {
+  margin: 2px 0 0;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.sc-help-text {
+  min-height: 62px;
+  margin: 0;
+  color: var(--w9-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.sc-help-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+/* The briefing's buttons are the front end's (menu.css `.fe-btn`). */
+.sc-help-btn {
+  width: auto;
+  min-width: 84px;
+  height: 26px;
+}
+.sc-help-btn--go {
+  background: linear-gradient(#1d54d8, #0c1f66);
+  color: #fff;
+}
+.sc-help-dots {
+  display: flex;
+  gap: 6px;
+}
+.sc-help-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0a1650;
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 60%);
+}
+.sc-help-dot.is-on {
+  background: #fff;
+}
+
+.fe-root.is-tall .sc-board {
+  width: 528px;
+  zoom: 0.515;
+}
+.fe-root.is-tall .sc-help {
+  padding: 10px 8px;
+}
+
+/* The diagram: the arena from above, 528 x 170. Red's base on the left, blue's
+   on the right, the road between them. Every scene loops in 6 s. */
+.sc-board {
+  position: relative;
+  height: 170px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(90deg, rgb(79 124 255 / 9%) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(0deg, rgb(79 124 255 / 9%) 0 1px, transparent 1px 24px), #030a2c;
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 60%);
+  overflow: hidden;
+}
+.sc-lane {
+  position: absolute;
+  left: 76px;
+  right: 76px;
+  top: 78px;
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg, rgb(212 226 255 / 35%) 0 10px, transparent 10px 20px) 0 6px /
+      100% 2px no-repeat,
+    #0c1740;
+}
+.sc-base {
+  position: absolute;
+  top: 45px;
+  width: 64px;
+  height: 80px;
+  box-sizing: border-box;
+  border: 3px solid;
+  border-radius: 4px;
+}
+.sc-base--red {
+  left: 12px;
+  border-color: #ff5247;
+  border-right-color: transparent;
+  background: rgb(255 82 71 / 14%);
+}
+.sc-base--blue {
+  right: 12px;
+  border-color: #5b93ff;
+  border-left-color: transparent;
+  background: rgb(91 147 255 / 14%);
+}
+.sc-tank {
+  position: absolute;
+  left: 0;
+  top: 77px;
+  width: 22px;
+  height: 16px;
+  border-radius: 3px;
+  opacity: 0;
+}
+.sc-tank::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  width: 14px;
+  height: 4px;
+  background: inherit;
+  filter: brightness(1.5);
+}
+.sc-tank--red {
+  background: #d8372d;
+}
+.sc-tank--red::after {
+  left: 14px;
+}
+.sc-tank--blue {
+  background: #3a6fe0;
+}
+.sc-tank--blue::after {
+  right: 14px;
+}
+.sc-mech {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #ffb13b, #d8372d);
+  box-shadow: 0 0 8px rgb(255 177 59 / 80%);
+  transform: rotate(45deg);
+}
+.sc-turret {
+  position: absolute;
+  left: 255px;
+  top: 28px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #9aa6c0;
+  box-shadow: 0 0 0 3px rgb(154 166 192 / 30%);
+}
+.sc-pop,
+.sc-win {
+  position: absolute;
+  color: #ffd166;
+  font:
+    800 16px / 1 "Saira SemiCondensed",
+    Arial,
+    sans-serif;
+  opacity: 0;
+  text-shadow: 0 0 6px rgb(255 209 102 / 80%);
+  white-space: nowrap;
+}
+
+/* goal: two tanks roll up the road; the first enters blue's gate. */
+/* A tank rolling from --x0 to --x1 and gone; one that is shot on the way
+   (sc-die); the walker going from --p0 to --p1 (sc-walk). */
+@keyframes sc-roll {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--x0));
+  }
+  6% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 1;
+    transform: translateX(var(--x1));
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--x1));
+  }
+}
+@keyframes sc-die {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--x0));
+  }
+  5% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translateX(var(--x1));
+    filter: none;
+  }
+  66% {
+    opacity: 1;
+    transform: translateX(var(--x1)) scale(1.5);
+    filter: brightness(4);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--x1)) scale(0.2);
+  }
+}
+@keyframes sc-walk {
+  0% {
+    transform: translate(var(--p0)) rotate(45deg);
+  }
+  30%,
+  100% {
+    transform: translate(var(--p1)) rotate(45deg);
+  }
+}
+.sc-tank--a,
+.sc-tank--b {
+  --x0: 70px;
+  --x1: 450px;
+  animation: sc-roll 6s linear infinite;
+}
+.sc-tank--b {
+  --x1: 400px;
+  animation-delay: 0.7s;
+}
+.sc-board--goal .sc-base--blue {
+  animation: sc-breach 6s linear infinite;
+}
+@keyframes sc-breach {
+  0%,
+  62% {
+    background: rgb(91 147 255 / 14%);
+    box-shadow: none;
+  }
+  66%,
+  92% {
+    background: rgb(255 82 71 / 45%);
+    box-shadow: 0 0 22px rgb(255 82 71 / 90%);
+  }
+  100% {
+    background: rgb(91 147 255 / 14%);
+  }
+}
+.sc-win {
+  left: 0;
+  right: 0;
+  top: 18px;
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+  animation: sc-win 6s linear infinite;
+}
+@keyframes sc-win {
+  0%,
+  64% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  70%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* points: the mech walks to the grey turret, which turns red; a blue tank
+   is destroyed further on. */
+.sc-board--points .sc-mech {
+  --p0: 110px, 76px;
+  --p1: 232px, 52px;
+  animation: sc-walk 6s ease-in-out infinite;
+}
+.sc-board--points .sc-turret {
+  animation: sc-capture 6s linear infinite;
+}
+@keyframes sc-capture {
+  0%,
+  33% {
+    background: #9aa6c0;
+    box-shadow: 0 0 0 3px rgb(154 166 192 / 30%);
+  }
+  38%,
+  100% {
+    background: #ff5247;
+    box-shadow:
+      0 0 0 3px rgb(255 82 71 / 35%),
+      0 0 12px rgb(255 82 71 / 90%);
+  }
+}
+.sc-pop--turret {
+  left: 284px;
+  top: 22px;
+  animation: sc-pop 6s linear infinite;
+  animation-delay: 2.2s;
+}
+.sc-pop--kill {
+  left: 380px;
+  top: 52px;
+  animation: sc-pop 6s linear infinite;
+  animation-delay: 3.8s;
+}
+@keyframes sc-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+  4% {
+    opacity: 1;
+    transform: none;
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(-10px);
+  }
+  22%,
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+.sc-tank--dies {
+  --x0: 430px;
+  --x1: 350px;
+  animation: sc-die 6s linear infinite;
+}
+
+/* buy: the mech stands on the pad in its base; each press costs a point and
+   sends a tank out. */
+.sc-pad {
+  position: absolute;
+  left: 30px;
+  top: 96px;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  background: rgb(255 209 102 / 25%);
+  box-shadow: inset 0 0 0 2px #ffd166;
+}
+.sc-mech--buyer {
+  transform: translate(32px, 98px) rotate(45deg);
+}
+.sc-count {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 60px;
+  height: 26px;
+  border-radius: 4px;
+  background: #06103c;
+  box-shadow: inset 0 0 0 1px #ffd166;
+}
+.sc-count > span {
+  position: absolute;
+  inset: 0;
+  color: #ffd166;
+  font:
+    800 18px / 26px "Saira SemiCondensed",
+    Arial,
+    sans-serif;
+  text-align: center;
+  opacity: 0;
+  animation: sc-count 6s steps(1) infinite;
+}
+.sc-count > span:nth-child(2) {
+  animation-delay: 2s;
+}
+.sc-count > span:nth-child(3) {
+  animation-delay: 4s;
+}
+@keyframes sc-count {
+  0% {
+    opacity: 1;
+  }
+  33.3%,
+  100% {
+    opacity: 0;
+  }
+}
+.sc-tank--out1,
+.sc-tank--out2 {
+  --x0: 60px;
+  --x1: 330px;
+  animation: sc-roll 6s linear 2s infinite;
+}
+.sc-tank--out2 {
+  animation-delay: 4s;
+}
+
+/* outpost: claimed half way up the road, it sends tanks a shorter way. */
+.sc-outpost {
+  position: absolute;
+  left: 248px;
+  top: 108px;
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  border: 3px dashed #9aa6c0;
+  border-radius: 5px;
+  animation: sc-claim 6s linear infinite;
+}
+@keyframes sc-claim {
+  0%,
+  30% {
+    border-color: #9aa6c0;
+    background: none;
+  }
+  36%,
+  100% {
+    border-color: #ff5247;
+    background: rgb(255 82 71 / 22%);
+  }
+}
+.sc-mech--claimer {
+  --p0: 100px, 76px;
+  --p1: 256px, 116px;
+  animation: sc-walk 6s ease-in-out infinite;
+}
+.sc-pop--claim {
+  left: 290px;
+  top: 116px;
+  animation: sc-pop 6s linear infinite;
+  animation-delay: 2s;
+}
+.sc-tank--short {
+  --x0: 270px;
+  --x1: 450px;
+  animation: sc-roll 6s linear 2.6s infinite;
+}
+
+/* defend: a blue tank heads for red's gate; the turret and the mech stop it. */
+.sc-turret--own {
+  left: 150px;
+  top: 40px;
+  background: #ff5247;
+  box-shadow:
+    0 0 0 3px rgb(255 82 71 / 35%),
+    0 0 12px rgb(255 82 71 / 90%);
+}
+.sc-tank--raid {
+  --x0: 440px;
+  --x1: 170px;
+  animation: sc-die 6s linear infinite;
+}
+.sc-shot {
+  position: absolute;
+  left: 160px;
+  top: 50px;
+  width: 40px;
+  height: 2px;
+  background: #fff3c4;
+  box-shadow: 0 0 6px #ffd166;
+  transform-origin: 0 50%;
+  transform: rotate(52deg);
+  opacity: 0;
+  animation: sc-shot 6s steps(1) infinite;
+}
+@keyframes sc-shot {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  46%,
+  50%,
+  54%,
+  58% {
+    opacity: 1;
+  }
+  48%,
+  52%,
+  56%,
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+.sc-mech--guard {
+  --p0: 90px, 110px;
+  --p1: 140px, 100px;
+  animation: sc-walk 6s ease-in-out infinite;
+}
+
+/* controls: the five things a pad or a keyboard does, lit in turn. */
+.sc-board--controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 12px;
+}
+.sc-cap {
+  flex: 1 1 0;
+  padding: 16px 4px;
+  border-radius: 6px;
+  background: linear-gradient(#14309a, #091540);
+  box-shadow:
+    inset 0 0 0 1px #4f7cff,
+    0 3px 0 #03082a;
+  color: #cfdcff;
+  font:
+    700 12px / 1.2 "Saira SemiCondensed",
+    Arial,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  animation: sc-cap 3s ease-in-out infinite;
+}
+@keyframes sc-cap {
+  0%,
+  22%,
+  100% {
+    transform: none;
+    color: #cfdcff;
+  }
+  8% {
+    transform: translateY(3px);
+    color: #ffd166;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-intro *,
+  .sc-load *,
+  .sc-board * {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
