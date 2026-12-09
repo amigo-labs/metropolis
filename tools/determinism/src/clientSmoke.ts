@@ -121,9 +121,10 @@ try {
     return g.sessionStorage.getItem("metropolis.intro.seen");
   });
   if (seen !== "1") failures.push("menu: no intro at boot");
+  // Six main buttons and START (ui.md "Platform exceptions on the screen").
   const buttons = await page.locator(".fe-btn").count();
   console.log(`menu: front end up with ${buttons} buttons (WebGL2: ${gl})`);
-  if (buttons < 8) failures.push(`menu: only ${buttons} front-end buttons`);
+  if (buttons < 7) failures.push(`menu: only ${buttons} front-end buttons`);
   await shot(page, "smoke-menu");
 
   // 2. START: a real mouse press on the button's centre.
@@ -158,8 +159,8 @@ try {
   await watch(german);
   await german.goto(`${server.base}/?lang=de`);
   await german.waitForSelector(START, { timeout: 60_000 });
-  const newGame = await german.locator('button[data-fe="main_offline:0"]').textContent();
-  if (newGame !== "NEUES SPIEL") failures.push(`german: NEW GAME reads "${newGame}"`);
+  const loadGame = await german.locator('button[data-fe="main_offline:1"]').textContent();
+  if (loadGame !== "SPIEL LADEN") failures.push(`german: LOAD GAME reads "${loadGame}"`);
   else console.log("german: the front end is German");
   await german.close();
 

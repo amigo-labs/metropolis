@@ -87,15 +87,6 @@ const EN = {
   // --- message boxes (menu/index.ts) ----------------------------------------
   "box.network": "Network",
   "box.peerGone": "The other player has dissconnected.",
-  "box.newGame.caption": "New Game",
-  "box.newGame": "Are You Sure You Want To Start A New Game?",
-  "box.quit.caption": "Quit",
-  "box.quit": "Metropolis runs in your browser: close this tab to quit.",
-  "box.players.caption": "Players",
-  "box.players":
-    "Two players on one screen are not available.\nUse HOST GAME or JOIN GAME to play against another player online.",
-  "box.mode.caption": "Game Mode",
-  "box.mode": "Precinct Assault is the only game mode in Metropolis.",
 
   // --- HOST GAME / JOIN GAME (menu/dialogs/NetDialogs.tsx) ------------------
   "net.type.lobby": "Internet Lobby",
@@ -260,15 +251,6 @@ const DE: Dictionary<MessageKey> = {
 
   "box.network": "Netzwerk",
   "box.peerGone": "Der andere Spieler hat die Verbindung getrennt.",
-  "box.newGame.caption": "Neues Spiel",
-  "box.newGame": "Möchtest du wirklich ein neues Spiel beginnen?",
-  "box.quit.caption": "Beenden",
-  "box.quit": "Metropolis läuft in deinem Browser: Schließe diesen Tab, um das Spiel zu beenden.",
-  "box.players.caption": "Spieler",
-  "box.players":
-    "Zwei Spieler an einem Bildschirm sind nicht verfügbar.\nMit SPIEL HOSTEN oder SPIEL BEITRETEN spielst du online gegen einen anderen Spieler.",
-  "box.mode.caption": "Spielmodus",
-  "box.mode": "Precinct Assault ist der einzige Spielmodus in Metropolis.",
 
   "net.type.lobby": "Internet-Lobby",
   "net.type.room": "Internet-Raumcode",

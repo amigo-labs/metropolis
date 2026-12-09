@@ -54,19 +54,15 @@ describe("the main screen", () => {
     expect(html).not.toContain('data-fe="column_right"'); // no second column in 1P
   });
 
-  test("the left column of eight buttons, the read-outs, START; BRIEFING is not drawn", () => {
+  test("the left column of six buttons and START; BRIEFING is not drawn", () => {
     const html = renderApp(baseState());
     for (const name of [
-      "NEW GAME",
       "LOAD GAME",
       "SAVE GAME",
       "HOST GAME",
       "JOIN GAME",
       "PREFERENCES",
       "HELP",
-      "QUIT",
-      "PRECINCT ASSAULT",
-      "1 PLAYER",
       "START",
     ]) {
       expect(html).toContain(`>${name}<`);
@@ -161,13 +157,10 @@ describe("the main screen", () => {
 
   test("every button of the main group is a real button with its caption as text", () => {
     const html = renderApp(baseState());
-    for (const name of ["NEW GAME", "HOST GAME", "PREFERENCES", "HELP", "QUIT", "START"]) {
+    for (const name of ["LOAD GAME", "HOST GAME", "PREFERENCES", "HELP", "START"]) {
       expect(html).toMatch(new RegExp(`<button[^>]*class="fe-btn"[^>]*>${name}</button>`));
     }
     expect(html).not.toContain(">BRIEFING<"); // disabled in PA: not drawn
-    // The two read-outs are text as well, not bitmaps.
-    expect(html).toMatch(/class="fe-field"[^>]*>PRECINCT ASSAULT</);
-    expect(html).toMatch(/class="fe-field"[^>]*>1 PLAYER</);
   });
 
   test("the page covers the viewport, whatever its shape", () => {
@@ -189,11 +182,25 @@ describe("the main screen", () => {
     const html = renderApp(baseState());
     expect(html).not.toMatch(/class="fe-btn"[^>]*style=/);
     expect(html.match(/class="fe-nav-block"/g)).toHaveLength(3);
-    // START sits with the arena list, the mode buttons beside their read-outs.
+    // START sits with the arena list.
     expect(html).toMatch(/class="fe-actions"><button[^>]*data-fe="main_offline:11"/);
-    expect(html).toMatch(
-      /class="fe-field"[^>]*>PRECINCT ASSAULT<\/span><button[^>]*data-fe="main_offline:9"/,
-    );
+  });
+
+  test("what does nothing in a browser is not on the page, offline or in the lobby", () => {
+    const s = createScreen(newGameConfig());
+    enterSet(s, "net_pa", { hosting: true, peer: "x", extraWeapons: 0 });
+    for (const html of [renderApp(baseState()), renderApp(baseState({ screen: s }))]) {
+      for (const name of ["NEW GAME", "QUIT", "PRECINCT ASSAULT", "1 PLAYER", "2 PLAYER"]) {
+        expect(html, name).not.toContain(`>${name}<`);
+      }
+      // The PA / CW and 1P / 2P buttons are short of a caption: by their panels.
+      for (const g of [FE_GROUPS.main_offline, FE_GROUPS.main_network]) {
+        g.panels.forEach((p, i) => {
+          if (!/_(game_mode|players|quit|new_game)$/.test(p.callback)) return;
+          expect(html).not.toContain(`data-fe="${g.key}:${i}"`);
+        });
+      }
+    }
   });
 
   test("under a dialog the page is dimmed and takes no press", () => {
