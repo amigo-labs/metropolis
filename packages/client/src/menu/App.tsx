@@ -2,15 +2,19 @@
 // (state, props) -- runMenu in index.ts owns the state, the pointer and the
 // dialogs, so this has no hooks and `bun test` renders it to a string.
 //
-// The 640 x 480 screen sits on a stage scaled to the viewport and letterboxed.
-// Outside it, in the page's corners, the platform's own small links: Install
-// (the PWA) and, on localhost only, the Fly and Sandbox debug modes.
+// The front end is a page over the whole viewport (frontend/Screen.tsx), and so
+// are the loading screen and the boot's intro (frontend/Scenes.tsx); the
+// dialogs keep the original's 640 x 480 shape on a stage scaled to fit and
+// centred over it. In the corner, the platform's own
+// small links: Install (the PWA) and, on localhost only, the Fly and Sandbox
+// debug modes.
 
 import type { ComponentChildren } from "preact";
 import { t } from "../i18n/locale";
 import type { Activate } from "./frontend/Panels";
-import { FrontScreen, LoadingScreen } from "./frontend/Screen";
-import { stageStyle } from "./frontend/stage";
+import { Intro, LoadScene } from "./frontend/Scenes";
+import { FrontScreen } from "./frontend/Screen";
+import { pageLayout, pageStyle, SCREEN_H, SCREEN_W, stageStyle } from "./frontend/stage";
 import type { MenuState } from "./state";
 
 export interface AppProps {
@@ -28,16 +32,32 @@ export interface AppProps {
 
 export function App(props: AppProps) {
   const { state } = props;
+  const page = pageLayout(
+    state.view ? state.view[0] : SCREEN_W * state.scale,
+    state.view ? state.view[1] : SCREEN_H * state.scale,
+  );
+  const help = state.dialog?.kind === "help";
   return (
-    <div class="fe-root">
-      <div class="fe-stage" data-stage style={stageStyle(state.scale)}>
-        {state.loading ? (
-          <LoadingScreen file={state.loading.file} fill={state.loading.fill} />
-        ) : (
+    <div class={`fe-root${page.tall ? " is-tall" : ""}`}>
+      {state.loading ? (
+        <LoadScene name={state.loading.name} fill={state.loading.fill} tip={state.loading.tip} />
+      ) : (
+        <div class={`fe-page${state.dialog ? " is-under" : ""}`} data-page style={pageStyle(page)}>
           <FrontScreen screen={state.screen} onActivate={props.onActivate} />
-        )}
-        {props.overlay}
-      </div>
+        </div>
+      )}
+      {help ? (
+        // The briefing is laid out on the page, not the stage: it has to stay
+        // readable on a portrait screen, where the stage is very small.
+        <div class="fe-page fe-page--over" style={pageStyle(page)}>
+          {props.overlay}
+        </div>
+      ) : (
+        <div class="fe-stage" data-stage style={stageStyle(state.scale)}>
+          {props.overlay}
+        </div>
+      )}
+      {state.intro && !state.loading ? <Intro /> : null}
       {!state.loading && (props.installPrompt || props.showDebugModes) ? (
         <nav class="fe-platform" aria-label={t("app.platform")}>
           {props.installPrompt ? (

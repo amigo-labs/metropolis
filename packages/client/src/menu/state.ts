@@ -21,12 +21,16 @@ export type MenuDialog =
   | { readonly kind: "load" }
   | { readonly kind: "host" }
   | { readonly kind: "join" }
+  /** HELP: the animated briefing (frontend/Scenes.tsx), on page `step`. */
+  | { readonly kind: "help"; readonly step: number }
   | MenuBox;
 
 export interface MenuLoading {
-  /** The row's loading bitmap under /ui/frontend/loading/. */
-  readonly file: string;
-  /** The bar's fill, 0..200 pixels. */
+  /** The arena's name, as the arena list reads it. */
+  readonly name: string;
+  /** Which of the tips is shown (frontend/Scenes.tsx LOAD_TIPS). */
+  readonly tip: number;
+  /** The bar's fill, 0..200 as the original's. */
   readonly fill: number;
 }
 
@@ -34,8 +38,12 @@ export interface MenuState {
   screen: FeScreen;
   /** The 640 x 480 screen's scale on this viewport (frontend/stage.ts). */
   scale: number;
+  /** The viewport, CSS pixels; 640 x 480 at `scale` where it is not given. */
+  view?: readonly [number, number];
   dialog: MenuDialog | null;
   loading: MenuLoading | null;
+  /** The boot's intro is running over the front end (frontend/Scenes.tsx). */
+  intro?: boolean;
   /** The networked lobby's START: the session the HOST / JOIN dialog set up. */
   netChoice: MenuChoice | null;
   /** The networked lobby's exchange (netLobby.ts), while the networked set is up. */

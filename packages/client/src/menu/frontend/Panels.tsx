@@ -1,4 +1,4 @@
-// The front end's three pickers as HTML (ui.md "The pickers"): the arena list,
+// The front end's three pickers as HTML, laid out by Screen.tsx's grid (ui.md "The pickers"): the arena list,
 // each player's loadout and difficulty, and the Sky Captain's level. The
 // original draws them as bitmaps -- a map of Los Angeles with six regions,
 // arrows beside weapon pictures, chevrons beside a number; by the owner's
@@ -31,13 +31,6 @@ const PICTURE_BASE = "/ui/frontend/";
 
 /** Fires panel `index` of the group in `role` (index.ts hands it to the model). */
 export type Activate = (role: GroupRole, index: number) => void;
-
-/** The groups Panels.tsx draws instead of their bitmaps. */
-export function isHtmlGroup(key: string): boolean {
-  return (
-    key === "column_left" || key === "column_right" || key === "sky_captain" || key === "radio_pa"
-  );
-}
 
 const SIM_LISTS: readonly (readonly WeaponDef[])[] = [GUNS, HEAVIES, SPECIALS];
 const SLOT_KEYS = ["panel.slot.0", "panel.slot.1", "panel.slot.2"] as const;
@@ -178,7 +171,6 @@ export function LoadoutPanel(props: {
       class={`w9 fp fp-loadout${locked ? " is-locked" : ""}`}
       aria-label={t("panel.loadout", { n: which + 1 })}
       data-fe={group.key}
-      style={`left:${group.origin[0]}px;top:${group.origin[1]}px`}
     >
       <div class="fp-side">
         <div class="fp-title">
@@ -234,12 +226,7 @@ export function LevelPanel(props: { screen: FeScreen; group: FeGroup; onActivate
     pips.push(<span key={i} class={`fp-pip${cls}`} />);
   }
   return (
-    <section
-      class="w9 fp fp-level"
-      aria-label={t("panel.opponent")}
-      data-fe={group.key}
-      style={`left:${group.origin[0]}px;top:${group.origin[1]}px`}
-    >
+    <section class="w9 fp fp-level" aria-label={t("panel.opponent")} data-fe={group.key}>
       <div class="fp-title">{t("panel.opponentTitle")}</div>
       <p class="fp-taunt">“{taunt(group, level)}”</p>
       <div class="fp-level-row">
@@ -314,12 +301,7 @@ export function MapPanel(props: { screen: FeScreen; group: FeGroup; onActivate: 
     );
   }
   return (
-    <section
-      class="w9 fp fp-maps"
-      aria-label={t("panel.arena")}
-      data-fe={group.key}
-      style={`left:${group.origin[0]}px;top:${group.origin[1]}px`}
-    >
+    <section class="w9 fp fp-maps" aria-label={t("panel.arena")} data-fe={group.key}>
       <div class="fp-title">
         {t("panel.arena")}
         {joiner ? <span class="fp-waiting">{t("panel.hostPicks")}</span> : null}

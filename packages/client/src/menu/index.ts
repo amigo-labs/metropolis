@@ -20,6 +20,7 @@ import type { Binding } from "../input/bindings";
 import type { TexPref } from "../render/texVariants";
 import "../ui/cockpit.css";
 import "./menu.css";
+import "./scenes.css";
 import { App } from "./App";
 import { HostDialog, JoinDialog } from "./dialogs/NetDialogs";
 import { type GameRules, OptionsDialog } from "./dialogs/OptionsDialog";
@@ -35,7 +36,7 @@ import {
   loadoutOfEntries,
   newGameConfig,
   pointerButton,
-  pointerMove,
+  SND_CLICK,
   rowOfMap,
   SND_REFUSED,
   tickMenus,
@@ -50,10 +51,11 @@ import {
 } from "./frontend/movie";
 import { NetLobby } from "./frontend/netLobby";
 import { loadConfig, storeConfig } from "./frontend/progress";
-import { stageScale, toScreen } from "./frontend/stage";
+import { HELP_PAGES, HelpPanel, INTRO_MS, LOAD_TIPS } from "./frontend/Scenes";
+import { stageScale } from "./frontend/stage";
 import { uiSounds } from "./frontend/uiSound";
 import { isLocalhost, type MenuChoice } from "./routing";
-import type { MenuDialog, MenuState } from "./state";
+import type { MenuDialog, MenuLoading, MenuState } from "./state";
 import { W9MessageBox } from "./win9x/Win9x";
 
 export { finishedMapEndsSession, recordSoloWin } from "./frontend/progress";
@@ -128,7 +130,7 @@ export interface MenuHandle {
  * container read (res_stream_progress); Metropolis streams its arena, so the
  * bar is timed (fcop-fidelity.md F18).
  */
-export const LOADING_MS = 1000;
+export const LOADING_MS = 2400;
 /** The full bar holds this long before the match. */
 export const LOADING_HOLD_MS = 150;
 
@@ -172,6 +174,30 @@ export function nearestInDirection(from: Box, others: readonly Box[], dx: number
   return best;
 }
 
+/** The loading screen for the arena on `row`: its name and one of the tips. */
+function loadingOf(row: number): MenuLoading {
+  return {
+    name: FE_PA_MAPS[row].name,
+    tip: Math.floor(Math.random() * LOAD_TIPS.length),
+    fill: 0,
+  };
+}
+
+/** The intro plays once a browser session, not again after every match. */
+const INTRO_SEEN_KEY = "metropolis.intro.seen";
+
+function introWanted(): boolean {
+  try {
+    if (new URLSearchParams(location.search).get("intro") === "0") return false;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    if (sessionStorage.getItem(INTRO_SEEN_KEY)) return false;
+    sessionStorage.setItem(INTRO_SEEN_KEY, "1");
+    return true;
+  } catch {
+    return false; // no storage: no way to play it only once
+  }
+}
+
 /** Builds and mounts the front end. A START emits onChoice. */
 export function runMenu(opts: MenuOptions): MenuHandle {
   const root = document.createElement("div");
@@ -182,8 +208,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   const state: MenuState = {
     screen: createScreen(loadConfig()),
     scale: stageScale(innerWidth, innerHeight),
+    view: [innerWidth, innerHeight],
     dialog: null,
     loading: null,
+    intro: introWanted(),
     netChoice: null,
     lobby: null,
     netStart: null,
@@ -299,7 +327,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       const cfg = lobby.config;
       state.netStart = cfg;
       const row = rowOfMap(cfg.mapId);
-      state.loading = { file: FE_PA_MAPS[row >= 0 ? row : config().pick0].loading, fill: 0 };
+      state.loading = loadingOf(row >= 0 ? row : config().pick0);
       loadingStart = performance.now();
       opts.onSelect(cfg.mapId);
     }
@@ -314,7 +342,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       return;
     }
     const row = config().pick0;
-    state.loading = { file: FE_PA_MAPS[row].loading, fill: 0 };
+    state.loading = loadingOf(row);
     loadingStart = performance.now();
     opts.onSelect(FE_PA_MAPS[row].mapId);
     draw();
@@ -360,9 +388,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       case "start":
         start();
         return;
-      // HELP: multibrf.mpg in Precinct Assault (0x00409c4e), 512 x 288.
+      // HELP: the original plays multibrf.mpg (0x00409c4e); Metropolis shows
+      // its own animated briefing in the player's language (ui.md "Animations").
       case "help":
-        showMovie("multibrf.mpg", movieBoxHelp(fullScreen()));
+        open({ kind: "help", step: 0 });
         return;
       // BRIEFING: the row's briefing (0x00409dfa) -- disabled in PA by the gate.
       case "briefing":
@@ -412,15 +441,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     }
   };
 
-  const stageXY = (e: PointerEvent): [number, number] => {
-    const stage = root.querySelector("[data-stage]") as HTMLElement | null;
-    if (!stage) return [-1, -1];
-    const r = stage.getBoundingClientRect();
-    return toScreen(e.clientX, e.clientY, r.left, r.top, state.scale);
-  };
   // Both ready is the start: the screen takes no more clicks while the host's
   // START is on its way (the original's next state 4).
   const blocked = (): boolean =>
+    state.intro === true ||
     movie !== null ||
     state.dialog !== null ||
     state.loading !== null ||
@@ -428,18 +452,15 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     (state.screen.net !== null && !!state.lobby?.bothReady);
   const MASKS = [1, 2, 4];
 
-  const onMove = (e: PointerEvent): void => {
-    if (blocked()) return;
-    const [x, y] = stageXY(e);
-    handle(pointerMove(state.screen, x, y));
-  };
+  // The buttons are HTML and take their own clicks (onActivate). What is left
+  // of the original's pointer walk (0x0040bbe0) is the press that lands on no
+  // panel: UI sound 3, and a ready side taking its ready back. A finger on the
+  // page scrolls it and is no such press.
   const onDown = (e: PointerEvent): void => {
-    if (blocked()) return;
-    // The platform's links and the HTML pickers take their own clicks.
-    if ((e.target as Element | null)?.closest?.(".fe-platform, .fp")) return;
+    if (blocked() || e.pointerType === "touch") return;
+    if ((e.target as Element | null)?.closest?.("button, .fe-platform")) return;
     e.preventDefault();
-    const [x, y] = stageXY(e);
-    handle(pointerButton(state.screen, x, y, MASKS[e.button] ?? 1, true));
+    handle(pointerButton(state.screen, -1, -1, MASKS[e.button] ?? 1, true));
   };
   const onUp = (e: PointerEvent): void => {
     if (gone) return;
@@ -448,12 +469,33 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       state.screen.buttons &= ~(MASKS[e.button] ?? 1);
       return;
     }
-    const [x, y] = stageXY(e);
-    handle(pointerButton(state.screen, x, y, MASKS[e.button] ?? 1, false));
+    handle(pointerButton(state.screen, -1, -1, MASKS[e.button] ?? 1, false));
   };
+  // The intro (frontend/Scenes.tsx) lifts itself off after INTRO_MS; any key
+  // or press ends it at once and does nothing else.
+  let introTimer = 0;
+  const endIntro = (): void => {
+    if (!state.intro) return;
+    state.intro = false;
+    clearTimeout(introTimer);
+    removeEventListener("keydown", skipIntro, true);
+    removeEventListener("pointerdown", skipIntro, true);
+    draw();
+  };
+  const skipIntro = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    endIntro();
+  };
+  if (state.intro) {
+    introTimer = window.setTimeout(endIntro, INTRO_MS);
+    addEventListener("keydown", skipIntro, true);
+    addEventListener("pointerdown", skipIntro, true);
+  }
   const onContext = (e: Event): void => e.preventDefault();
   const onResize = (): void => {
     state.scale = stageScale(innerWidth, innerHeight);
+    state.view = [innerWidth, innerHeight];
     draw();
   };
   // The keyboard (Metropolis' own; the original's front end takes the mouse
@@ -462,6 +504,16 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   // own click on a <button>). With nothing focused the first arrow lands on
   // START.
   const onKey = (e: KeyboardEvent): void => {
+    // The briefing's pages turn on the arrows; Escape closes it.
+    const d = state.dialog;
+    if (d?.kind === "help" && !state.intro) {
+      const to = e.key === "ArrowRight" ? d.step + 1 : e.key === "ArrowLeft" ? d.step - 1 : d.step;
+      if (e.key === "Escape") open(null);
+      else if (to !== d.step && to >= 0 && to < HELP_PAGES.length) {
+        open({ kind: "help", step: to });
+      }
+      return;
+    }
     if (blocked()) return;
     const dx = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const dy = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -489,7 +541,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     if (next >= 0) all.filter((b) => b !== from)[next].focus();
   };
   addEventListener("keydown", onKey);
-  root.addEventListener("pointermove", onMove);
   root.addEventListener("pointerdown", onDown);
   addEventListener("pointerup", onUp);
   root.addEventListener("contextmenu", onContext);
@@ -597,6 +648,15 @@ export function runMenu(opts: MenuOptions): MenuHandle {
             open(null);
           },
         });
+      case "help":
+        return h(HelpPanel, {
+          step: d.step,
+          onStep: (step: number) => {
+            uiSounds.playAll([SND_CLICK]);
+            open({ kind: "help", step });
+          },
+          onClose: close,
+        });
       case "box":
         return h(W9MessageBox, {
           text: d.text,
@@ -646,10 +706,10 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     },
     dismiss(): void {
       if (gone) return;
+      endIntro();
       gone = true;
       movie?.stop();
       cancelAnimationFrame(raf);
-      root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerdown", onDown);
       removeEventListener("pointerup", onUp);
       root.removeEventListener("contextmenu", onContext);
