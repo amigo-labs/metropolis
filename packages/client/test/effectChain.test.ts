@@ -183,3 +183,34 @@ describe("riding a round", () => {
     expect(again[0].attach).toBe(-1);
   });
 });
+
+describe("a chain that bites its own tail", () => {
+  // A neutral turret's death hands its flying faces 172: smoke 172 -> 173 ->
+  // 172, three sim ticks apart. `cact_effect_mark_bank` (0x0042e200) marks
+  // such a run at load, and a marked instance whose reference has left stops
+  // producing (`cact_effect_instance_timers` 0x0042dd2a).
+  test("the smoke rides its face for as long as the face flies", () => {
+    const h = harness();
+    h.chain.locate = () => true;
+    h.at.attach = 5;
+    h.chain.raise(0, 172, h.at);
+    h.run(300);
+    expect(h.ids(172).length).toBeGreaterThan(40);
+    expect(h.chain.pending()).toBe(1);
+  });
+
+  test("and ends once the face is given back", () => {
+    const h = harness();
+    let flying = true;
+    h.chain.locate = () => flying;
+    h.at.attach = 5;
+    h.chain.raise(0, 172, h.at);
+    h.run(30);
+    flying = false;
+    h.run(10);
+    const installed = h.log.length;
+    expect(h.chain.pending()).toBe(0);
+    h.run(600);
+    expect(h.log.length).toBe(installed);
+  });
+});

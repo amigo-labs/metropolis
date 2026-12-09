@@ -189,6 +189,13 @@ export class EffectChain {
   private readonly periodLeft = new Float64Array(MAX_TIMERS);
   private readonly rearm = new Uint8Array(MAX_TIMERS);
   private readonly dieWithRef = new Uint8Array(MAX_TIMERS);
+  /** 1: the timer's id is on a chain that bites its own tail (`cyclic`). */
+  private readonly stoppable = new Uint8Array(MAX_TIMERS);
+  /**
+   * Per bank and id: 1 on a run of successors that comes back to itself, as
+   * `cact_effect_mark_bank` (0x0042e200) marks it at load (flag byte bit 2).
+   */
+  private readonly cyclic = [new Uint8Array(256), new Uint8Array(256)];
   /** The pass a timer was made in: one made during a pass waits for the next. */
   private readonly born = new Uint32Array(MAX_TIMERS);
   private pass = 0;
@@ -212,7 +219,49 @@ export class EffectChain {
   /** A new match on `arena`'s records (null: nothing installs). Drops every timer. */
   begin(arena: FxArena | null): void {
     this.arena = arena;
+    this.markCycles();
     this.reset();
+  }
+
+  /**
+   * `cact_effect_mark_bank`, its cycle arm: every id that holds a record
+   * seeds a walk along the successors, and a walk that comes back to an id its
+   * own seed has been at marks the run it went round (`effect_mark_run`
+   * 0x0042e3c0: each record's successor, from the seed to the record the walk
+   * stood on). Not read here: the same flag on a record that repeats with no
+   * period, and on a lifeless trail, link, flash or shell (0x0042e2a9..).
+   */
+  private markCycles(): void {
+    const seen = new Int16Array(256);
+    for (let bank = 0; bank < 2; bank++) {
+      const marks = this.cyclic[bank];
+      marks.fill(0);
+      seen.fill(0);
+      for (let seed = 1; seed < 256; seed++) {
+        if (!this.record(bank, seed) || seen[seed] !== 0 || marks[seed] !== 0) continue;
+        let id = seed;
+        for (;;) {
+          const rec = this.record(bank, id);
+          if (!rec) break;
+          if (seen[id] === 0) seen[id] = seed;
+          const next = rec.next;
+          if (next <= 0 || next > 255 || !this.record(bank, next)) break;
+          if (seen[next] === seed) {
+            seen[id] = 0;
+            let at = seed;
+            for (;;) {
+              const r = this.record(bank, at);
+              if (!r) break;
+              marks[r.next] = 1;
+              if (at === id) break;
+              at = r.next;
+            }
+            break;
+          }
+          id = next;
+        }
+      }
+    }
   }
 
   reset(): void {
@@ -287,6 +336,7 @@ export class EffectChain {
     this.periodLeft[t] = this.period[t];
     this.rearm[t] = 0;
     this.dieWithRef[t] = (rec.flags & FXF_DIE_WITH_REFERENCE) !== 0 ? 1 : 0;
+    this.stoppable[t] = this.cyclic[bank === 1 ? 1 : 0][id];
     this.born[t] = this.pass;
     copyRaiseAt(at, this.where[t]);
     this.where[t].repeat = false;
@@ -349,7 +399,10 @@ export class EffectChain {
           this.publish.attach = -1;
           gone = true;
         }
-        if (!(gone && this.dieWithRef[t] !== 0)) {
+        // 0x0042dd04: orphaned, an instance that dies with its reference
+        // retires, and one on a marked run stops producing.
+        const stops = gone && (this.dieWithRef[t] !== 0 || this.stoppable[t] !== 0);
+        if (!stops) {
           // Successors follow the reference's current place from here on.
           where.x = this.publish.x;
           where.y = this.publish.y;
@@ -357,7 +410,7 @@ export class EffectChain {
           where.yaw = this.publish.yaw;
           this.raise(this.bank[t], out, this.publish, fromRecord);
         }
-        if (gone && this.dieWithRef[t] !== 0) this.live[t] = 0;
+        if (stops) this.live[t] = 0;
       }
       const delayDone = this.atEnd[t] !== 0 || this.spent[t] !== 0 || this.delayLeft[t] < 0;
       const repeatsDone = this.repeats[t] < 0 && this.rearm[t] === 0;
