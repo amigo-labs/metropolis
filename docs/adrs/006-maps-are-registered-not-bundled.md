@@ -29,9 +29,8 @@ The sim keeps a **registry** and no data:
 - `MAP_REGISTRY` (ids and display names of the selectable arenas) stays static
   and needs no data.
 
-**Loading is the host's business.** The client imports an arena's JSON
-dynamically (one chunk per arena) and registers it before anything asks for
-it; before an online match it registers all of them, so the netcode stays
+**Loading is the host's business.** The client fetches an arena's JSON (one
+file of the build per arena) and registers it before anything asks for it; before an online match it registers all of them, so the netcode stays
 synchronous. Tools and tests import one module outside the sim's main entry
 that imports all arenas statically and registers them.
 

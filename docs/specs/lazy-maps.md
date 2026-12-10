@@ -212,10 +212,10 @@ Terms used below:
 | AC-08 | `packages/sim/test/mapRegistry.test.ts` "register every arena wherever they resolve one by id"; `bun run typecheck`, `replay:verify`, `balance:pa`, `gen:mapalign` (output unchanged) | built |        |
 | AC-09 | `bun run build && bun run smoke`: `tools/determinism/src/smokeMaps.ts` "the menu asked for Urban Jungle only" | built |        |
 | AC-10 | smoke: `smokeMaps.ts` "each arena's deep link asked for its own data and ran" | built |        |
-| AC-11 | smoke: `smokeMaps.ts` "a failed START stays in the menu, the next one loads and runs" (the menu is opened on La Cantina, START is on Urban Jungle) | built |        |
-| AC-12 | smoke: `smokeMaps.ts` "an online URL asks for all six arenas before it connects" (`?online=` and `?p2p=`); the menu's HOST / JOIN goes through the same `withAllArenas` (main.ts `openNet`) | built |        |
+| AC-11 | smoke: `smokeMaps.ts` "a failed START stays in the menu, the next one loads and runs" (the menu is opened on La Cantina, START is on Urban Jungle; the pushed URL names `map=urban-jungle`) | built |        |
+| AC-12 | smoke: `smokeMaps.ts` "an online URL asks for all six arenas before it connects" (`?online=`, `?p2p=`) and "HOST from the menu loads every arena first, and says when one is missing" (room code and lobby) | built |        |
 | AC-13 | smoke: `smokeMaps.ts` "a failed START stays in the menu, …" (German text, no match, OK, START again); `packages/client/test/arenaLoader.test.ts` "a failed request registers nothing", "the next call asks again, …"; both languages: `packages/client/test/i18n.test.tsx` | built |        |
-| AC-14 | smoke: `smokeMaps.ts` "an online URL with an arena missing does not connect and says why"; `arenaLoader.test.ts` "all arenas: one failing rejects, the others stay, a retry asks only for it" | built |        |
+| AC-14 | smoke: `smokeMaps.ts` "an online URL with an arena missing does not connect and says why", "an online URL whose boot arena is missing says so on the same card", "HOST from the menu loads every arena first, and says when one is missing" (no relay request, the text in the dialog's status line, a second HOST asks for the missing arena only); `arenaLoader.test.ts` "all arenas: one failing rejects, the others stay, a retry asks only for it" | built |        |
 | AC-15 | smoke: `smokeMaps.ts` "a boot arena that cannot be loaded says so" (English and German) | built |        |
 | AC-16 | `packages/client/test/greybox.test.ts` "cover every arena by the rule they were computed with" | built |        |
 | AC-17 | `tools/determinism/test/clientBudget.test.ts` "the first load is the code and the boot arena; …", "the first load is under 600 KB gzip …"; `bun run build && bun run budget` (532.6 KB) | built |        |
@@ -236,11 +236,11 @@ Terms used below:
 - 2026-12-10 (build): `registerMap` runs the sim's validation
   (`loadMapFromJson`) before it registers, so "what arrives is rejected"
   registers nothing without the client knowing the format.
-- 2026-12-10 (build): on an online URL whose **boot arena** cannot be loaded,
-  the text appears as the page-level message of AC-15, not on the connection
-  card of AC-14: the card belongs to the world, and there is no world without
-  the boot arena. Another arena failing shows it on the card. The text is the
-  same.
+- 2026-12-10 (build, after the first acceptance round): on an online URL whose
+  **boot arena** cannot be loaded there is no world to carry the connection
+  card, so the boot builds that card itself (`#lobby .lobby-card`) and shows
+  the text there, as AC-14 asks; a URL that is not online gets AC-15's page
+  message.
 - 2026-12-10 (build): the size budget's "JS" figure counts the arenas' JSON
   files along with `*.js`, so its 1200 KB limit guards what it guarded while
   the maps were inside the bundle; "first load" is the new figure.

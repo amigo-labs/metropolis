@@ -10,6 +10,8 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 
 /** START on the offline main group (frontendData: main_offline, panel 11). */
 const START = 'button[data-fe="main_offline:11"]';
+/** HOST GAME on the same group (frontend_panel_host). */
+const HOST_GAME = 'button[data-fe="main_offline:3"]';
 const ARENAS = [
   "urban-jungle",
   "proving-ground",
@@ -31,13 +33,18 @@ interface PageGlobals {
   readonly document: { querySelector(selector: string): PageElement | null };
 }
 
-/** What a page asked for, in order: an arena's name, or "relay" for a relay or lobby request. */
+/**
+ * What a page asked for, in order: an arena's name, or "relay" for a request to
+ * the relay or the lobby service. The HOST dialog's capacity question
+ * (/api/budget) is asked when the dialog opens, before any match is: not one.
+ */
 function track(page: Page): string[] {
   const asked: string[] = [];
   page.on("request", (r) => {
-    const m = MAP_FILE.exec(new URL(r.url()).pathname);
+    const path = new URL(r.url()).pathname;
+    const m = MAP_FILE.exec(path);
     if (m) asked.push(m[1]);
-    else if (/^\/(room|lobby|api)\//.test(new URL(r.url()).pathname)) asked.push("relay");
+    else if (/^\/(room|lobby|api)\//.test(path) && path !== "/api/budget") asked.push("relay");
   });
   page.on("websocket", () => asked.push("relay"));
   return asked;
@@ -149,6 +156,9 @@ export async function checkLazyMaps(
       await press(page, START);
       await page.waitForURL(/[?&]warden=\d+/, { timeout: 60_000 });
       await ticking(page, 5);
+      if (!/[?&]map=urban-jungle(&|$)/.test(page.url())) {
+        failures.push(`maps: the START on Urban Jungle runs ${page.url()}`);
+      }
       const asks = asked.filter((a) => a === "urban-jungle").length;
       if (failedAsks < 1 || asks <= failedAsks) {
         failures.push(`maps: START asked for Urban Jungle ${failedAsks} then ${asks} times`);
@@ -204,6 +214,70 @@ export async function checkLazyMaps(
       await page.close();
     }
     console.log("maps: an online URL with an arena missing does not connect and says why");
+
+    // AC-14, the boot arena itself missing on an online URL: the same card.
+    for (const mode of ["online", "p2p"] as const) {
+      const { page, asked } = await open();
+      await block(page, "urban-jungle");
+      await page.goto(`${base}/?${mode}=SMOKE&lang=de`);
+      const said = await page
+        .waitForSelector("#lobby .lobby-card", { state: "visible", timeout: 60_000 })
+        .then((el) => el.textContent())
+        .catch(() => null);
+      await page.waitForTimeout(1500);
+      if (said !== FAILED_DE)
+        failures.push(`maps: ?${mode}= without its boot arena says "${said}"`);
+      if (asked.includes("relay"))
+        failures.push(`maps: ?${mode}= connected without its boot arena`);
+      await page.close();
+    }
+    console.log("maps: an online URL whose boot arena is missing says so on the same card");
+
+    // AC-12, AC-14 from the menu: HOST GAME, by room code (the relay) and by
+    // lobby (peer-to-peer). The dialog's first button is HOST, its third field
+    // the status line.
+    for (const kind of ["room", "lobby"] as const) {
+      const { page, asked } = await open();
+      const unblock = await block(page, "venice-beach");
+      await page.goto(`${base}/?lang=de`);
+      await menuReady(page);
+      await press(page, HOST_GAME);
+      await page.waitForSelector(".w9-btn", { timeout: 10_000 });
+      if (kind === "room") {
+        await page.locator(".w9-combo-drop").first().click();
+        await page.locator(".w9-item").nth(1).dispatchEvent("pointerdown");
+      }
+      const status = page.locator(".w9-edit").nth(2);
+      const statusText = async (): Promise<string> =>
+        await status.evaluate((el) => (el as unknown as { value: string }).value);
+      // One arena missing: no request to the relay or lobby, and the reason.
+      await page.locator(".w9-btn").first().click();
+      const deadline = Date.now() + 30_000;
+      while ((await statusText()) !== FAILED_DE && Date.now() < deadline) {
+        await page.waitForTimeout(200);
+      }
+      const said = await statusText();
+      if (said !== FAILED_DE)
+        failures.push(`maps: HOST (${kind}) with an arena missing says "${said}"`);
+      if (asked.includes("relay"))
+        failures.push(`maps: HOST (${kind}) connected with an arena missing`);
+      const held = [...new Set(asked)].sort();
+      if (!same(held, [...ARENAS].sort())) {
+        failures.push(`maps: HOST (${kind}) asked for [${asked.join(", ")}]`);
+      }
+      // Again: only the missing arena is asked for, then the relay or lobby.
+      await unblock();
+      const from = asked.length;
+      await page.locator(".w9-btn").first().click();
+      const until = Date.now() + 30_000;
+      while (!asked.includes("relay") && Date.now() < until) await page.waitForTimeout(200);
+      const again = asked.slice(from);
+      if (!same(again.slice(0, 2), ["venice-beach", "relay"])) {
+        failures.push(`maps: HOST (${kind}) again asked for [${again.join(", ")}]`);
+      }
+      await page.close();
+    }
+    console.log("maps: HOST from the menu loads every arena first, and says when one is missing");
   } finally {
     await context.close();
   }

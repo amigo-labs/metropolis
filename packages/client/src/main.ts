@@ -246,13 +246,26 @@ try {
   await ensureArena(bootMapId);
 } catch {
   // No arena, no world: say so in place of a blank page, and end the boot here
-  // (a module cannot return; a reload is the retry).
+  // (a module cannot return; a reload is the retry). An online URL says it
+  // where it says every session that could not open: on the lobby card, which
+  // is built here because the world that normally carries it never will be.
+  const netUrl =
+    normalizeCode(params.get("online")) !== null || normalizeCode(params.get("p2p")) !== null;
   const notice = document.createElement("div");
-  notice.className = "boot-failure";
-  notice.textContent = t("arena.loadFailed");
-  notice.style.cssText =
-    "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
-    "padding:24px;text-align:center;background:#000;color:#fff;font:16px sans-serif";
+  if (netUrl) {
+    notice.id = "lobby";
+    const card = document.createElement("div");
+    card.className = "lobby-card";
+    card.textContent = t("arena.loadFailed");
+    notice.appendChild(card);
+    notice.style.display = "flex";
+  } else {
+    notice.className = "boot-failure";
+    notice.textContent = t("arena.loadFailed");
+    notice.style.cssText =
+      "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
+      "padding:24px;text-align:center;background:#000;color:#fff;font:16px sans-serif";
+  }
   document.body.appendChild(notice);
   await new Promise<never>(() => {});
 }

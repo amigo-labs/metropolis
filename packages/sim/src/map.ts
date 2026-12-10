@@ -1146,7 +1146,7 @@ export interface MapInfo {
 }
 
 // Adding an arena = one entry here, its JSON in packages/sim/maps/, an import
-// in allMaps.ts and a loader in the client (render/arenaLoader.ts).
+// in allMaps.ts and a URL in the client (client/src/arenaLoader.ts).
 // (District 01 is intentionally absent — retired from the picker but kept
 // resolvable by id in getMapById above for goldens/tools.)
 /** Selectable arenas in display order. test-128 stays a debug-only deep link. */
