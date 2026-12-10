@@ -32,6 +32,7 @@
 // Authoring-time only, like convert.ts and enrichArena.ts: any Math.* is fine,
 // the committed JSON is the artifact.
 
+import "@metropolis/sim/all-maps";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getMapById, STEP_SNAP } from "@metropolis/sim";

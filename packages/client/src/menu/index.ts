@@ -106,8 +106,12 @@ export interface MenuOptions {
    * reports its progress and the peer's messages (main.ts wires the lockstep).
    */
   openNet(choice: MenuChoice, lobby: NetLobby): void;
-  /** START was pressed on `mapId`: the loading screen is up, the arena may load under it. */
-  onSelect(mapId: string): void;
+  /**
+   * START was pressed on `mapId`: the loading screen is up, the arena loads
+   * under it. Resolves once the arena is there (at once when it already is);
+   * rejects when it could not be loaded — the match then does not start.
+   */
+  onSelect(mapId: string): Promise<void>;
   /** PREFERENCES changed the texture option (persisted already). */
   onTexPref(pref: TexPref): void;
   /** PREFERENCES changed the Bloom switch (persisted already). */
@@ -256,11 +260,36 @@ export function runMenu(opts: MenuOptions): MenuHandle {
 
   const config = () => state.screen.config;
 
+  /**
+   * Every start goes through here: the arena first (opts.onSelect, which the
+   * loading screen has asked for already and which settles at once then), the
+   * mode after it. An arena that could not be loaded starts nothing: the
+   * loading screen comes down and a box says so; START tries again.
+   */
   const go = (choice: MenuChoice, mapId: string, loadout: Loadout, difficulty: number): void => {
     if (gone) return;
-    opts.onChoice(choice, mapId, loadout, difficulty, {
-      extraWeapons: config().extraWeapons,
-    });
+    const extraWeapons = config().extraWeapons;
+    opts.onSelect(mapId).then(
+      () => {
+        if (gone) return;
+        opts.onChoice(choice, mapId, loadout, difficulty, { extraWeapons });
+      },
+      () => {
+        if (gone) return;
+        state.loading = null;
+        loadingStart = -1;
+        open({
+          kind: "box",
+          text: t("arena.loadFailed"),
+          caption: t("box.arena"),
+          icon: "stop",
+          buttons: ["OK"],
+        });
+        cancelAnimationFrame(raf);
+        last = performance.now();
+        raf = requestAnimationFrame(step);
+      },
+    );
   };
 
   const pickedMap = (): string => FE_PA_MAPS[config().pick0].mapId;
@@ -328,7 +357,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       const row = rowOfMap(cfg.mapId);
       state.loading = loadingOf(row >= 0 ? row : config().pick0);
       loadingStart = performance.now();
-      opts.onSelect(cfg.mapId);
+      opts.onSelect(cfg.mapId).catch(() => {}); // go() reports a failure
     }
     draw();
   };
@@ -343,7 +372,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     const row = config().pick0;
     state.loading = loadingOf(row);
     loadingStart = performance.now();
-    opts.onSelect(FE_PA_MAPS[row].mapId);
+    opts.onSelect(FE_PA_MAPS[row].mapId).catch(() => {}); // go() reports a failure
     draw();
   };
 

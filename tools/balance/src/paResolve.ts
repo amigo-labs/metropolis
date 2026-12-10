@@ -29,6 +29,7 @@
 // urban-jungle stall: units wedged at their own base exit, freezing the
 // (then free) production at its alive limit forever.
 
+import "@metropolis/sim/all-maps";
 import {
   ARCHETYPE,
   ARCHETYPE_MAX_HP,

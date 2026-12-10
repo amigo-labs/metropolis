@@ -10,6 +10,7 @@
 // Same SwiftShader recipe as arenaShots.ts: no GPU in the dev env, software
 // WebGL still exercises the full GLTFLoader → bucket-swap → shader pipeline.
 
+import "@metropolis/sim/all-maps";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { ANIM_HOVER, ARCHETYPE, getMapById, worldExtent } from "@metropolis/sim";

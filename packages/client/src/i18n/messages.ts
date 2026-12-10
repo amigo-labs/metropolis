@@ -92,6 +92,8 @@ const EN = {
   // --- message boxes (menu/index.ts) ----------------------------------------
   "box.network": "Network",
   "box.peerGone": "The other player has dissconnected.",
+  "box.arena": "Arena",
+  "arena.loadFailed": "The arena could not be loaded. Check your connection and try again.",
 
   // --- HOST GAME / JOIN GAME (menu/dialogs/NetDialogs.tsx) ------------------
   "net.type.lobby": "Internet Lobby",
@@ -262,6 +264,9 @@ const DE: Dictionary<MessageKey> = {
 
   "box.network": "Netzwerk",
   "box.peerGone": "Der andere Spieler hat die Verbindung getrennt.",
+  "box.arena": "Arena",
+  "arena.loadFailed":
+    "Die Arena konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
 
   "net.type.lobby": "Internet-Lobby",
   "net.type.room": "Internet-Raumcode",

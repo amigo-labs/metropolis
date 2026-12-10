@@ -84,6 +84,7 @@ import {
 } from "@metropolis/sim";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { ensureAllArenas, ensureArena } from "./arenaLoader";
 import { loadedBank } from "./audio/bank";
 import { OriginalSounds } from "./audio/cues";
 import { AudioEngine } from "./audio/engine";
@@ -238,7 +239,24 @@ const params = new URLSearchParams(location.search);
 initLocale(params);
 // `let`: online the server's MSG_WELCOME config is authoritative — a joiner
 // whose URL names a different arena rebuilds map + scene (see rebuildArena).
-let map = getMapById(params.get("map") ?? URBAN_JUNGLE_ID);
+// The boot arena's map data first: the sim holds none until it is registered
+// (arenaLoader.ts; docs/specs/lazy-maps.md). Everything below builds on it.
+const bootMapId = params.get("map") ?? URBAN_JUNGLE_ID;
+try {
+  await ensureArena(bootMapId);
+} catch {
+  // No arena, no world: say so in place of a blank page, and end the boot here
+  // (a module cannot return; a reload is the retry).
+  const notice = document.createElement("div");
+  notice.className = "boot-failure";
+  notice.textContent = t("arena.loadFailed");
+  notice.style.cssText =
+    "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
+    "padding:24px;text-align:center;background:#000;color:#fff;font:16px sans-serif";
+  document.body.appendChild(notice);
+  await new Promise<never>(() => {});
+}
+let map = getMapById(bootMapId);
 // ?online=<CODE> is 1v1 lockstep; it owns both slots, so the Warden stays off.
 const onlineCode = normalizeCode(params.get("online"));
 // ?p2p=<CODE> is 1v1 lockstep too, but lobby-brokered and peer-to-peer over
@@ -747,10 +765,14 @@ function beginMatchSounds(): void {
 // Service worker for offline solo play (production builds only — the dev server
 // runs HMR and its own module graph). Best-effort: a failure just means no
 // offline cache, never a broken load.
+// After the page's load, so it does not compete with the boot's own requests;
+// the boot waits for the arena's map data above, so `load` may be past already.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  addEventListener("load", () => {
+  const register = (): void => {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
-  });
+  };
+  if (document.readyState === "complete") register();
+  else addEventListener("load", register);
 }
 
 // Scripted opponent (?opponent=feeder|idle, Phase 3 DoD): a slot that is
@@ -3077,7 +3099,7 @@ function menuOptions(): Parameters<typeof runMenu>[0] {
     onChoice: handleMenuChoice,
     openNet,
     // START: the arena loads under the loading screen.
-    onSelect: previewArena,
+    onSelect: prepareArena,
     // PREFERENCES' HD textures option applies at once to a loaded arena;
     // persisting is the dialog's job.
     onTexPref: (pref) => {
@@ -3105,6 +3127,47 @@ function previewArena(mapId: string): void {
   sim = createDemoSim(map);
   countPrev = 0;
   countCurr = writeSnapshot(sim, snapCurr);
+}
+
+/** The arena START was last pressed on: a slower, older load must not win. */
+let arenaWanted = "";
+
+/**
+ * The menu's START on `mapId`: its map data is fetched if this client does not
+ * hold it yet (arenaLoader.ts), then the backdrop world becomes that arena.
+ * The menu waits for the promise before it starts the match and stays up with
+ * a message when it rejects (the arena could not be loaded).
+ */
+function prepareArena(mapId: string): Promise<void> {
+  arenaWanted = mapId;
+  return ensureArena(mapId).then(() => {
+    if (arenaWanted === mapId) previewArena(mapId);
+  });
+}
+
+/**
+ * An online match is about to open: every arena first, since the host names
+ * the arena only at the start signal and the lockstep builds its sim at once
+ * (docs/specs/lazy-maps.md). Then `connect`, unless the lobby's CANCEL came
+ * meanwhile; a failed load is a session that could not open, with its reason.
+ */
+function withAllArenas(ui: NetUi, connect: () => void): void {
+  let dropped = false;
+  ui.lobby.preLink({
+    send: () => {},
+    begin: () => {},
+    close: () => {
+      dropped = true;
+    },
+  });
+  ensureAllArenas().then(
+    () => {
+      if (!dropped) connect();
+    },
+    () => {
+      if (!dropped) netFailed(ui, t("arena.loadFailed"));
+    },
+  );
 }
 
 /**
@@ -3211,14 +3274,16 @@ function openNet(choice: MenuChoice, lobby: NetLobby): void {
   }
   netSlot = -1;
   const ui: NetUi = { fromMenu: true, lobby };
-  if (choice.mode === "online") connectOnline(choice.code, ui);
-  else if (choice.mode === "p2p") connectP2pMode(choice.code, ui);
+  if (choice.mode === "online") withAllArenas(ui, () => connectOnline(choice.code, ui));
+  else if (choice.mode === "p2p") withAllArenas(ui, () => connectP2pMode(choice.code, ui));
 }
 
 if (online) {
-  connectOnline(onlineCode as string, { fromMenu: false, lobby: deepLinkLobby() });
+  const ui: NetUi = { fromMenu: false, lobby: deepLinkLobby() };
+  withAllArenas(ui, () => connectOnline(onlineCode as string, ui));
 } else if (p2p) {
-  connectP2pMode(p2pCode as string, { fromMenu: false, lobby: deepLinkLobby() });
+  const ui: NetUi = { fromMenu: false, lobby: deepLinkLobby() };
+  withAllArenas(ui, () => connectP2pMode(p2pCode as string, ui));
 } else if (explicitMode) {
   startMatch([{ slot: 0, input: localInput }]);
 } else {
