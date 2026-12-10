@@ -27,8 +27,9 @@ bun install
 bun run dev
 ```
 
-The dev server opens the front end: pick an arena and press START, or use HOST
-GAME / JOIN GAME for online 1v1. English and German are built in (EN / DE on
+The dev server opens the front end: pick an arena and press START, or press
+ONLINE for a 1v1: enter a name, then create a game and pass its code on, or
+type a friend's code. English and German are built in (EN / DE on
 the menu, or `?lang=en|de`).
 
 **Controls.** Keyboard or gamepad, tank-style as in the original: the hull

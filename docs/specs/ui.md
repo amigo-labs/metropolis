@@ -168,22 +168,30 @@ original's pixel any more and the backdrops are not drawn:
 - The dialogs and the movies keep the original's 640 x 480 shape on a stage
   scaled to fit and centred over the page; the page is dimmed under a dialog.
 
-- **Solo:** the set `pa_1p` — the dossier (LOAD GAME, SAVE GAME, HOST GAME,
-  JOIN GAME, PREFERENCES, HELP; START), player 1's column (three weapon slots with rank arrows,
+- **Solo:** the set `pa_1p` — the dossier (LOAD GAME, SAVE GAME, ONLINE,
+  PREFERENCES, HELP; START), player 1's column (three weapon slots with rank arrows,
   the red walker, HARD / NORMAL / EASY), the Sky Captain (level 1-10 and its
   taunt) and the Precinct Assault map.
-- **Online:** the set `net_pa` — CANCEL, PREFERENCES, START, the
-  "Connected To:" caption, both players' columns and the map. It opens once the
-  HOST / JOIN dialog has linked the peer ("Waiting for someone to join" /
-  "Waiting for confirmation..." until then) and runs the original's lobby
-  (`menu/frontend/netLobby.ts`, netcode.spec §4): "Connected To:" the peer's
-  name; this side edits its own column (the host player 1's, the joiner player
-  2's) and the host the map, each change sent at once; the peer's column shows
-  its picks live, its arrows drawn but refusing a press. START sets this side's ready bit
-  and goes off while it is set, any mouse button takes it back, WAITING blinks
-  over a ready player, and both ready is the map's loading screen and the
-  match on the host's agreed config. The peer leaving puts up "The other
-  player has dissconnected." (the original's spelling) and goes back offline.
+- **Online** (owner's decision 2026-12-10, in place of the original's HOST
+  GAME / JOIN GAME, their two dialogs and the networked set between them and
+  the match): one button, ONLINE, and one dialog
+  (`menu/dialogs/NetDialogs.tsx`). The player gives a name — required, 15
+  characters, remembered — and then either creates a game, which shows a
+  5-character code to pass on and waits, or types the code of somebody
+  else's and joins. Both use the peer-to-peer lobby (hosting.spec §5),
+  private and without a password; a sold-out day (hosting.spec §6) greys the
+  create button, joining still works. The dialog stays up, its status line
+  saying what the session does, until the two are linked; each side is then
+  ready at once, the host's agreed config starts the match (netcode.spec §4,
+  `netLobby.ts` with `autoReady`), and the loading screen follows directly:
+  the arena, "Against <the other's name>", the controls and READY, which each
+  player presses for themselves. The arena and the rules are those of the
+  player whose code it is; the weapons are each player's own, from the main
+  screen. Cancel or Escape drops the session. Gone with it: the connection
+  type (the relay's room code stays reachable by `?online=`), the game's name,
+  the password, the public list of games. The set `net_pa` and its lobby
+  exchange stay in the model, tested, and are no longer entered from the
+  screen.
 
 Everything on it is the model in `menu/frontend/model.ts`, pure and tested
 without a DOM: the panels' kinds (0 lights while held and fires on the release
@@ -214,8 +222,8 @@ the screen to grey -- an exception to "only the original counts", alongside
 the boot's `ea_logo` and `intro`, which are not played.
 PREFERENCES → options (0x65), Controller Configuration → the controls screen
 (0x71, both players), Select Default Profile → 0xa5, Audio → 0x98 (applied on
-Ok), LOAD / SAVE GAME → 0xa3, HOST / JOIN → the
-host and join dialogs (0xa8 / 0xa7) dressing Metropolis' lobby.
+Ok), LOAD / SAVE GAME → 0xa3, ONLINE → Metropolis' one online dialog in the
+host dialog's frame (0xa8; "Online" above).
 
 ### The pickers and the buttons (Metropolis' own)
 

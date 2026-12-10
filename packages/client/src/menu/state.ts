@@ -20,8 +20,8 @@ export type MenuDialog =
   | { readonly kind: "options" }
   | { readonly kind: "save" }
   | { readonly kind: "load" }
-  | { readonly kind: "host" }
-  | { readonly kind: "join" }
+  /** ONLINE: make a game or join one by its code (dialogs/NetDialogs.tsx). */
+  | { readonly kind: "online" }
   /** HELP: the animated briefing (frontend/Scenes.tsx), on page `step`. */
   | { readonly kind: "help"; readonly step: number }
   | MenuBox;
@@ -29,6 +29,8 @@ export type MenuDialog =
 export interface MenuLoading {
   /** The arena's name, as the arena list reads it. */
   readonly name: string;
+  /** The other player's name, on a networked start. */
+  readonly peer?: string;
   /** Which of the tips is shown (frontend/Scenes.tsx LOAD_TIPS). */
   readonly tip: number;
   /** The bar's fill, 0..200 as the original's. */
@@ -52,7 +54,7 @@ export interface MenuState {
   loading: MenuLoading | null;
   /** The boot's intro is running over the front end (frontend/Scenes.tsx). */
   intro?: boolean;
-  /** The networked lobby's START: the session the HOST / JOIN dialog set up. */
+  /** The networked lobby's START: the session the ONLINE dialog set up. */
   netChoice: MenuChoice | null;
   /** The networked lobby's exchange (netLobby.ts), while the networked set is up. */
   lobby: NetLobby | null;

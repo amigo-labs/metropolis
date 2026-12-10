@@ -191,7 +191,7 @@ try {
     });
   for (const [name, panel] of [
     ["PREFERENCES", 5],
-    ["HOST GAME", 3],
+    ["ONLINE", 3],
   ] as const) {
     const opener = `button[data-fe="main_offline:${panel}"]`;
     await keys.click(opener);

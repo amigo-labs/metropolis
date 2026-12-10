@@ -24,7 +24,7 @@ import "../ui/cockpit.css";
 import "./menu.css";
 import "./scenes.css";
 import { App } from "./App";
-import { HostDialog, JoinDialog } from "./dialogs/NetDialogs";
+import { OnlineDialog } from "./dialogs/NetDialogs";
 import { type GameRules, OptionsDialog } from "./dialogs/OptionsDialog";
 import { SaveLoadDialog } from "./dialogs/SaveLoadDialog";
 import { FE_PA_MAPS } from "./frontend/frontendData.generated";
@@ -180,9 +180,10 @@ export function nearestInDirection(from: Box, others: readonly Box[], dx: number
 }
 
 /** The loading screen for the arena on `row`: its name and one of the tips. */
-function loadingOf(row: number): MenuLoading {
+function loadingOf(row: number, peer?: string): MenuLoading {
   return {
     name: FE_PA_MAPS[row].name,
+    peer,
     tip: Math.floor(Math.random() * LOAD_TIPS.length),
     fill: 0,
     keys: loadControls()[0],
@@ -306,7 +307,11 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     draw();
   };
 
-  /** HOST / JOIN pressed: a lobby on the local config's picks, and main.ts opens it. */
+  /**
+   * ONLINE's create or join: a lobby on the local config's picks, and main.ts
+   * opens it. Nobody presses a START between the link and the loading screen
+   * (ui.md §3), so each side is ready as soon as it is linked.
+   */
   const connect = (choice: MenuChoice, name: string): NetLobby => {
     const c = config();
     const lobby = new NetLobby({
@@ -314,6 +319,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       picks: [0, 1].map((p) => ({ loadout: [...c.loadout[p]], difficulty: c.difficulty[p] })),
       mapRow: c.pick0,
       extraWeapons: c.extraWeapons,
+      autoReady: true,
     });
     opts.openNet(choice, lobby);
     return lobby;
@@ -325,49 +331,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     state.lobby = null;
     state.netChoice = null;
     enterSet(state.screen, "pa_1p", null);
-  };
-
-  /** The lobby's news onto the networked screen (and the two ways out of it). */
-  const syncLobby = (): void => {
-    const lobby = state.lobby;
-    const net = state.screen.net;
-    if (!lobby || !net) return;
-    const own = lobby.slot;
-    const peer = lobby.picks[lobby.peerSlot];
-    net.hosting = lobby.hosting;
-    net.peer = lobby.peerName;
-    net.extraWeapons = lobby.extraWeapons;
-    net.peerPicks = { loadout: [...peer.loadout], difficulty: peer.difficulty };
-    state.screen.ready = [lobby.ready[0], lobby.ready[1]];
-    config().loadout[own] = [...lobby.picks[own].loadout];
-    // input.c 0x09: setup choice 0 writes the joiner's pick 0.
-    if (!lobby.hosting && lobby.mapRow >= 0 && lobby.mapRow < FE_PA_MAPS.length) {
-      config().pick0 = lobby.mapRow;
-    }
-    if (lobby.phase === "gone" && state.dialog?.kind !== "box") {
-      // 0x18: "The other player has dissconnected." (retail's typo), then
-      // frontend_begin(1).
-      open({
-        kind: "box",
-        text: t("box.peerGone"),
-        caption: t("box.network"),
-        icon: "stop",
-        buttons: ["OK"],
-        after: leaveLobby,
-      });
-      return;
-    }
-    if (lobby.phase === "started" && lobby.config && !state.netStart) {
-      // Both ready: the original's next state 4, the loading screen.
-      const cfg = lobby.config;
-      state.netStart = cfg;
-      const row = rowOfMap(cfg.mapId);
-      state.loading = loadingOf(row >= 0 ? row : config().pick0);
-      loadingStart = performance.now();
-      going = false;
-      opts.onSelect(cfg.mapId).catch(loadFailed);
-    }
-    draw();
   };
 
   const start = (): void => {
@@ -421,10 +384,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
         open({ kind: "save" });
         return;
       case "host":
-        open({ kind: "host" });
-        return;
       case "join":
-        open({ kind: "join" });
+        open({ kind: "online" });
         return;
       case "options":
         open({ kind: "options" });
@@ -656,27 +617,26 @@ export function runMenu(opts: MenuOptions): MenuHandle {
             open(res?.box ? { kind: "box", ...res.box } : null);
           },
         });
-      case "host":
-      case "join":
-        return h(d.kind === "host" ? HostDialog : JoinDialog, {
+      case "online":
+        return h(OnlineDialog, {
           onConnect: connect,
           onDone: (r) => {
-            if (r) {
-              // EndDialog(1) once linked: the networked set, the peer named.
+            state.dialog = null;
+            const cfg = r?.lobby.config;
+            if (r && cfg) {
+              // Linked and agreed: the original's next state 4, the loading
+              // screen, where each player presses READY.
+              r.lobby.onChange = null;
               state.netChoice = r.choice;
               state.lobby = r.lobby;
-              state.netStart = null;
-              enterSet(state.screen, "net_pa", {
-                hosting: r.lobby.hosting,
-                peer: r.lobby.peerName,
-                extraWeapons: r.lobby.extraWeapons,
-              });
-              r.lobby.onChange = syncLobby;
-              state.dialog = null;
-              syncLobby();
-              return;
+              state.netStart = cfg;
+              const row = rowOfMap(cfg.mapId);
+              state.loading = loadingOf(row >= 0 ? row : config().pick0, r.lobby.peerName);
+              loadingStart = performance.now();
+              going = false;
+              opts.onSelect(cfg.mapId).catch(loadFailed);
             }
-            open(null);
+            draw();
           },
         });
       case "help":

@@ -65,6 +65,7 @@ export function App(props: AppProps) {
       {state.loading ? (
         <LoadScene
           name={state.loading.name}
+          peer={state.loading.peer}
           fill={state.loading.fill}
           tip={state.loading.tip}
           keys={state.loading.keys}
