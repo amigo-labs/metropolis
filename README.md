@@ -43,8 +43,10 @@ player starts on the "Keyboard (WASD)" preset:
 T transforms between walker and hover (as does Change target + Action held
 together, the original's chord). The
 original's keypad preset and its two gamepad presets are in PREFERENCES >
-Controller Configuration, where every slot can be rebound. There is no mouse
-and no touch control in a match (`docs/specs/input.spec.md`).
+Controller Configuration, where every slot can be rebound. A phone or tablet
+gets on-screen controls in a match — a stick for the four movement buttons
+and a button for everything else (`?touch=1` forces them on, `?touch=0` off).
+There is no mouse in a match (`docs/specs/input.spec.md`).
 
 **Deep links** skip the menu:
 

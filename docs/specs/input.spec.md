@@ -15,9 +15,11 @@ The original's controls, unchanged: **digital, tank-style**, the hull turned
 by its turn buttons, the guns pointing where the hull points, the target lock
 doing the aiming. Keyboard and gamepad, on the original's bindings and its
 three presets, rebindable on the original's controls screen. **No mouse** in a
-match — the original has none. **Touch waits for the modernisation**
-(PLAN.md Phase 14): it was removed with the mouse look in wave 3 and comes back
-only once the original stands.
+match — the original has none. **Touch** is a platform exception (the owner's
+word of 2026-12-10: without it the phone layout is pointless): on-screen
+controls that press the same button word, §5a. They were removed with the
+mouse look in Phase 14 wave 3 (stick-and-aim, a different control scheme) and
+come back as the original's digital buttons.
 
 > **Revision note.** v1 steered by an absolute heading: mouse X (or the right
 > stick) turned the hull toward an aim vector, WASD moved camera-relative, the
@@ -162,6 +164,27 @@ bindings.
 
 ---
 
+## 5a. On-screen controls (touch)
+
+Offered where the main pointer is a finger (`(pointer: coarse)`), or by
+`?touch=1`; `?touch=0` switches them off. They are up exactly while the keys
+are the game's (a live match, not paused, no menu), and gone otherwise.
+
+- **Left thumb:** a stick that is the original's four digital buttons, not
+  an axis: forward, back, turn left, turn right, any two at once in eight
+  45-degree slices, with a dead zone of 0.3 of its radius
+  (`input/touchMapping.ts`). Over it, Jink Left and Jink Right.
+- **Right thumb:** Gun under it; Heavy, Special and Jump around it; Action,
+  Change Target and Transform (the chord's two bits) beside them.
+- **Top, in the middle** (clear of the HUD's corners): Camera, Map, Menu —
+  the Camera and Map Keys' presses and the in-game menu.
+
+What they hold is one button word that player one's source ORs into its own
+(`input/touch.ts`, `input/keyboard.ts`), sampled once per tick like any key:
+nothing reaches the sim but `PlayerInput.buttons`, and keyboard and gamepad
+keep working beside them. The overlay is raw DOM written only from pointer
+events (ui.md §1); its labels are the key legend's names (`keys.N`).
+
 ## 6. Sampling discipline
 
 - Raw input is polled at render rate, but **one word is latched per sim tick**,
@@ -188,4 +211,6 @@ bindings.
 - [x] The controls screen's original look, and player 2's column (wave 7,
       fcop-fidelity.md F13): player 2's table is edited and stored, and is
       driven once there is a local second player.
-- [ ] Touch, mouse, analogue sticks: modernisation, after the original stands.
+- [x] Touch: on-screen controls pressing the button word (§5a, owner
+      2026-12-10). manual: the feel on real phone hardware.
+- [ ] Mouse, analogue sticks: modernisation, after the original stands.

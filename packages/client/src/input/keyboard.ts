@@ -23,6 +23,7 @@ import {
 } from "./bindings";
 import { firstPad, joyControlDown, type PadState } from "./gamepad";
 import { isTextEntryTarget } from "./textEntry";
+import type { TouchControls } from "./touch";
 import type { LocalInputSource } from "./types";
 
 /** The Map Key's slot: the client's pause and map screen. */
@@ -49,11 +50,21 @@ export class PlayerOneInput implements LocalInputSource {
   private readonly down = new Set<string>();
   private mapWasDown = false;
   private cameraWasDown = false;
+  /** The on-screen controls of a touch device (input/touch.ts), where there are any. */
+  touch: TouchControls | null = null;
+  private capturing = false;
   /**
    * While a match runs, the bound keys belong to the game: Tab, Alt and Space
    * would otherwise move focus, open the browser's menu or scroll the page.
+   * The on-screen controls are up for exactly as long.
    */
-  capture = false;
+  get capture(): boolean {
+    return this.capturing;
+  }
+  set capture(on: boolean) {
+    this.capturing = on;
+    this.touch?.setActive(on);
+  }
   /** The Map Key's press, while capturing: the original pauses (solo) on it. */
   onMap: (() => void) | null = null;
   /**
@@ -152,6 +163,7 @@ export class PlayerOneInput implements LocalInputSource {
       }
     }
     if (this.transformKey && this.down.has(TRANSFORM_KEY)) buttons |= TRANSFORM_CHORD;
+    if (this.touch !== null) buttons |= this.touch.buttons;
     // The fixed Escape binding (the sim cuts it; the pause card reads its key).
     if (this.down.has("Escape")) buttons |= BTN_ESCAPE;
     out.buttons = buttons;

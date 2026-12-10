@@ -55,8 +55,9 @@ applies is the owner's call, so they are listed, not judged.
 - The feel-tuning of the SFX presets (Phase 7)
 - The texture atlases and the runtime NearestFilter sampling path of the
   palette line item (Phase 7)
-- The feel pass of the touch controls on real phone hardware (Phase 11 — the
-  controls themselves are removed)
+- The feel pass of the touch controls on real phone hardware (Phase 11's
+  controls were removed in Phase 14; the on-screen controls of 2026-12-10,
+  `input.spec.md` §5a, press the original's buttons)
 
 ## Backlog (post-v1, do not start)
 

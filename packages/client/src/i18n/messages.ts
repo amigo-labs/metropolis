@@ -349,7 +349,7 @@ const DE: Dictionary<MessageKey> = {
   "keys.1": "Zurück",
   "keys.2": "Rechts drehen",
   "keys.3": "Links drehen",
-  "keys.4": "Gun",
+  "keys.4": "Kanone",
   "keys.5": "Aktion",
   "keys.6": "Spezial",
   "keys.7": "Springen",

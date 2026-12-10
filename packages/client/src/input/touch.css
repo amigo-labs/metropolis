@@ -1,0 +1,49 @@
+/* The on-screen controls (input/touch.ts): sized by the viewport's short side,
+   so a phone held either way gets thumb-sized buttons. */
+.tc {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tc[hidden] {
+  display: none;
+}
+.tc-stick,
+.tc-b {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border: 1px solid rgba(140, 175, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(8, 18, 60, 0.38);
+  margin: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.tc-knob {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: rgba(140, 175, 255, 0.5);
+  pointer-events: none;
+}
+.tc-b {
+  padding: 0;
+  color: #fff;
+  font:
+    700 2.5vmin/1.05 "Saira Semi Condensed",
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px #000;
+}
+.tc-b--tap {
+  border-radius: 22%;
+}
+.tc-b.is-down {
+  background: rgba(255, 200, 80, 0.55);
+  border-color: #ffd257;
+}

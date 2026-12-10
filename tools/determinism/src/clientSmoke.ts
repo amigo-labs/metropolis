@@ -161,11 +161,37 @@ try {
   console.log(`match: ${page.url()} — HUD up, sim at tick ${await hudTick(page)}`);
   await shot(page, "smoke-match");
 
+  // 2b. No on-screen controls on a desktop (input.spec.md §5a).
+  if ((await page.locator(".tc").count()) !== 0) {
+    failures.push("match: the on-screen controls are built on a desktop");
+  }
+
   // 3. The in-game menu (the one Preact island over a match, ui.md §1).
   await page.keyboard.press("Escape");
   const inGame = await page.waitForSelector(".ig-host", { timeout: 10_000 }).catch(() => null);
   if (!inGame) failures.push("match: Escape does not open the in-game menu");
   else console.log("match: in-game menu opens");
+
+  // 3b. `?touch=1`: the on-screen controls are up over a live match, a tap on
+  // their Menu opens the in-game menu and takes them down.
+  const touch = await context.newPage();
+  await watch(touch);
+  await touch.goto(`${server.base}/?touch=1`);
+  await touch.waitForSelector(START, { timeout: 60_000 });
+  const shown = (): Promise<boolean> =>
+    touch.locator(".tc").evaluate((el) => !(el as unknown as { hidden: boolean }).hidden);
+  if (await shown()) failures.push("touch: the controls are up over the menu");
+  await touch.click(START);
+  await touch.waitForSelector('[data-fe="loading:go"]:not(:disabled)', { timeout: 60_000 });
+  await touch.click('[data-fe="loading:go"]');
+  await touch.waitForSelector(".mhud", { timeout: 60_000 });
+  await touch.waitForSelector('.tc [data-touch="gun"]', { state: "visible", timeout: 10_000 });
+  await touch.locator('[data-touch="menu"]').dispatchEvent("pointerdown");
+  const viaTouch = await touch.waitForSelector(".ig-host", { timeout: 10_000 }).catch(() => null);
+  if (!viaTouch) failures.push("touch: Menu does not open the in-game menu");
+  else if (await shown()) failures.push("touch: the controls stay up under the in-game menu");
+  else console.log("touch: controls up in a match, Menu opens the in-game menu");
+  await touch.close();
 
   // 4. German: `?lang=de` renders the front end in the other language.
   const german = await context.newPage();

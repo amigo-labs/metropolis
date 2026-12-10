@@ -110,6 +110,8 @@ import type { MessageKey } from "./i18n/messages";
 import { loadControls } from "./input/controlsStore";
 import { PlayerOneInput } from "./input/keyboard";
 import { isTextEntryTarget } from "./input/textEntry";
+import { createTouchControls } from "./input/touch";
+import { wantsTouch } from "./input/touchMapping";
 import type { LocalInputSource } from "./input/types";
 import {
   buildModeQuery,
@@ -669,6 +671,18 @@ keyboard.onCamera = () => {
   const view = views[0];
   if (phase === "match" && view && cameraCaption) pressCameraKey(view.cam, mapScreen.open);
 };
+// A phone or tablet gets the on-screen controls (input.spec.md §7); they are
+// up while the keys are the game's, and their map, camera and menu buttons
+// press those keys.
+if (wantsTouch(location.search, matchMedia("(pointer: coarse)").matches)) {
+  const touch = createTouchControls(document.body);
+  touch.onTap = (tap) => {
+    if (tap === "map") keyboard.onMap?.();
+    else if (tap === "camera") keyboard.onCamera?.();
+    else openInGameMenu();
+  };
+  keyboard.touch = touch;
+}
 const localInput: LocalInputSource = keyboard;
 const audio = new AudioEngine();
 // Browsers gate audio behind a gesture; the first pointer/key/touch unlocks it.
