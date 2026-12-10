@@ -7,7 +7,7 @@
 // the sim (architecture.md §2). The mouse plays no part in a match — the
 // original has none.
 
-import { BTN_ESCAPE, type PlayerInput } from "@metropolis/sim";
+import { BTN_ESCAPE, type PlayerInput, TRANSFORM_CHORD } from "@metropolis/sim";
 import {
   type Binding,
   bindingName,
@@ -19,6 +19,7 @@ import {
   SLOT_BITS,
   SLOT_COUNT,
   SLOT_NAMES,
+  TRANSFORM_KEY,
 } from "./bindings";
 import { firstPad, joyControlDown, type PadState } from "./gamepad";
 import { isTextEntryTarget } from "./textEntry";
@@ -33,7 +34,7 @@ const SLOT_CAMERA = 9;
 export function controlsHint(table: readonly Binding[]): string {
   const parts: string[] = [];
   for (let s = 0; s < SLOT_COUNT; s++) parts.push(`${SLOT_NAMES[s]} ${bindingName(table[s])}`);
-  return `${parts.join(" · ")} · transform: ${bindingName(table[13])} + ${bindingName(table[5])}`;
+  return `${parts.join(" · ")} · transform: T, or ${bindingName(table[13])} + ${bindingName(table[5])}`;
 }
 
 export class PlayerOneInput implements LocalInputSource {
@@ -43,6 +44,8 @@ export class PlayerOneInput implements LocalInputSource {
   private table: Binding[] = presetTable(0, DEFAULT_PRESET);
   /** Any slot bound to the joystick: only then is the pad polled. */
   private usesPad = false;
+  /** No slot holds TRANSFORM_KEY: it is the transform chord. */
+  private transformKey = true;
   private readonly down = new Set<string>();
   private mapWasDown = false;
   private cameraWasDown = false;
@@ -89,6 +92,7 @@ export class PlayerOneInput implements LocalInputSource {
     this.table = table.map((b) => ({ device: b.device, code: b.code }));
     this.usesPad = this.table.some((b) => b.device === DEVICE_JOYSTICK);
     this.hint = controlsHint(this.table);
+    this.transformKey = !this.isBound(TRANSFORM_KEY);
   }
 
   /** A keyboard is always present. */
@@ -147,6 +151,7 @@ export class PlayerOneInput implements LocalInputSource {
         buttons |= SLOT_BITS[s];
       }
     }
+    if (this.transformKey && this.down.has(TRANSFORM_KEY)) buttons |= TRANSFORM_CHORD;
     // The fixed Escape binding (the sim cuts it; the pause card reads its key).
     if (this.down.has("Escape")) buttons |= BTN_ESCAPE;
     out.buttons = buttons;

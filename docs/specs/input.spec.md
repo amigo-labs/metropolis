@@ -119,10 +119,21 @@ Map, Camera and Escape stay in the client; the sim masks them off
   pair. The browser reports physical keys, so the keypad keys work with NumLock
   off too.
 - **A fourth preset, "Keyboard (WASD)"**, is Metropolis' own (owner's decision
-  2026-12-06): W / S move, A / D turn, Q / E jink, Space / Left Shift / Ctrl
-  fire, F acts, X changes target, Z jumps, M and Tab stay. It is the default
-  for a new player and the fallback for a broken controls file, in place of
-  preset 0: the keypad layout cannot be typed on most laptops.
+  2026-12-06): the left hand drives, the right hand fires. W / S move, A / D
+  turn, Q / E jink, Space jumps, J / K / L fire the gun, the heavy and the
+  special weapon, F acts, R changes target, M is the map and C the camera. It
+  is the default for a new player and the fallback for a broken controls file,
+  in place of preset 0: the keypad layout cannot be typed on most laptops. No
+  slot sits on a modifier key or on Tab (owner's decision 2026-12-10; until
+  then Space / Left Shift / Ctrl fired, Z jumped, X changed target and Tab was
+  the camera): Ctrl + W, S or D and Ctrl + Tab are the browser's and cannot be
+  kept from it. A stored controls file keeps the layout it holds; "Select
+  Default Profile" gives the new one.
+- **T transforms** (owner's decision 2026-12-10, a platform addition): a fixed
+  key like Escape, not a fifteenth slot. While held it sets Change Target and
+  Action together, the chord the sim reads (§4); the chord itself (R + F on the
+  WASD preset) works as before. A table that binds T to a slot keeps it for
+  that slot.
 - **Three presets** per player: Keyboard, Sidewinder Gamepad, Gravis Gamepad
   (the original's tables). As in the original, a gamepad plays only once its
   profile is chosen or a slot is bound to it.

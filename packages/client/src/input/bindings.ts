@@ -98,28 +98,41 @@ export const PRESET_NAMES: readonly string[] = [
 ];
 
 /**
- * Metropolis' own fourth preset (owner's decision 2026-12-06): the original's
- * keyboard layout lives on the numeric keypad, which most laptops lack. WASD
- * moves and turns, Q / E jink, Space / LShift / Ctrl fire the three weapons,
- * F is the action key, X changes target (X + F transforms), Z jumps, M and
- * Tab stay the map and the camera. The same for both players.
+ * Metropolis' own fourth preset: the original's keyboard layout lives on the
+ * numeric keypad, which most laptops lack (owner's decision 2026-12-06). Since
+ * 2026-12-10 the left hand drives and the right hand fires, with no modifier
+ * key and no Tab: W / S move, A / D turn, Q / E jink, Space jumps, J / K / L
+ * fire the gun, the heavy and the special weapon, F is the action key, R
+ * changes target, M and C are the map and the camera. Ctrl + W, S or D and
+ * Ctrl + Tab belong to the browser and cannot be kept from it, which the first
+ * layout (Space / LShift / Ctrl, Z, X, Tab) ran into. R + F transforms, and so
+ * does TRANSFORM_KEY alone. The same for both players.
  */
 const WASD_PRESET: readonly Binding[] = [
   k(0x57), // Move Forward: W
   k(0x53), // Move Backward: S
   k(0x44), // Turn Right: D
   k(0x41), // Turn Left: A
-  k(0x20), // Gun Weapon: Space
+  k(0x4a), // Gun Weapon: J
   k(0x46), // Action Key: F
-  k(0x11), // Special Weapon: Ctrl
-  k(0x5a), // Jump: Z
+  k(0x4c), // Special Weapon: L
+  k(0x20), // Jump: Space
   k(0x4d), // Map Key: M
-  k(0x09), // Camera Key: Tab
+  k(0x43), // Camera Key: C
   k(0x51), // Jink Left: Q
   k(0x45), // Jink Right: E
-  k(0xa0), // Heavy Weapon: LShift
-  k(0x58), // Change Target: X
+  k(0x4b), // Heavy Weapon: K
+  k(0x52), // Change Target: R
 ];
+
+/**
+ * The transform chord in one key (owner's decision 2026-12-10): fixed, like
+ * Escape, and not a fifteenth slot -- the controls screen stays the original's
+ * fourteen fields. While held it presses Change Target and Action together,
+ * which is all the sim knows of a transform. A table that binds this key to a
+ * slot keeps it for that slot.
+ */
+export const TRANSFORM_KEY = "KeyT";
 
 /**
  * The shipped presets per player (`bindings.c`): preset 0 is each player's

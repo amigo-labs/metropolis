@@ -186,6 +186,30 @@ describe("player 1's keyboard (keyboard.ts)", () => {
     expect(out.buttons).not.toBe(idle);
   });
 
+  it("T is the transform chord in one key: Change Target and Action together", () => {
+    const w = fakeWindow();
+    const input = new PlayerOneInput(w);
+    const out: PlayerInput = { buttons: 0 };
+    w.key("keydown", "KeyT");
+    input.sample(out);
+    expect(out.buttons).toBe(BTN_CHANGE_TARGET | BTN_ACTION);
+    w.key("keyup", "KeyT");
+    input.sample(out);
+    expect(out.buttons).toBe(0);
+  });
+
+  it("T bound to a slot is that slot's key and no chord", () => {
+    const w = fakeWindow();
+    const input = new PlayerOneInput(w);
+    const table = input.getTable();
+    table[4] = { device: DEVICE_KEYBOARD, code: 0x54 }; // Gun Weapon: T
+    input.setTable(table);
+    const out: PlayerInput = { buttons: 0 };
+    w.key("keydown", "KeyT");
+    input.sample(out);
+    expect(out.buttons).toBe(BTN_GUN);
+  });
+
   it("samples the keypad preset into the word", () => {
     const w = fakeWindow();
     const input = new PlayerOneInput(w);

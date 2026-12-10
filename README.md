@@ -37,9 +37,10 @@ player starts on the "Keyboard (WASD)" preset:
 
 | Move | Turn | Jink | Gun | Heavy | Special | Jump | Action | Change target | Map | Camera | Menu |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| W / S | A / D | Q / E | Space | Left Shift | Ctrl | Z | F | X | M | Tab | Esc |
+| W / S | A / D | Q / E | J | K | L | Space | F | R | M | C | Esc |
 
-Change target + Action held together transforms between walker and hover. The
+T transforms between walker and hover (as does Change target + Action held
+together, the original's chord). The
 original's keypad preset and its two gamepad presets are in PREFERENCES >
 Controller Configuration, where every slot can be rebound. There is no mouse
 and no touch control in a match (`docs/specs/input.spec.md`).

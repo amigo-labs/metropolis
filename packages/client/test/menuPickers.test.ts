@@ -112,4 +112,26 @@ describe("the WASD preset (Metropolis' own, the fourth)", () => {
     expect(names.slice(0, 4)).toEqual(["W", "S", "D", "A"]);
     for (const n of names) expect(n).not.toMatch(/NumPad|^[+*]$/);
   });
+
+  test("the left hand drives, the right hand fires, and no key is a modifier", () => {
+    // Owner's decision 2026-12-10: Ctrl + W / S / D and Ctrl + Tab are the
+    // browser's, so no slot sits on Ctrl, Alt, Shift or Tab.
+    const names = presetTable(0, 3).map(bindingName);
+    expect(names).toEqual([
+      "W", // Move Forward
+      "S", // Move Backward
+      "D", // Turn Right
+      "A", // Turn Left
+      "J", // Gun Weapon
+      "F", // Action Key
+      "L", // Special Weapon
+      "Space", // Jump
+      "M", // Map Key
+      "C", // Camera Key
+      "Q", // Jink Left
+      "E", // Jink Right
+      "K", // Heavy Weapon
+      "R", // Change Target
+    ]);
+  });
 });
