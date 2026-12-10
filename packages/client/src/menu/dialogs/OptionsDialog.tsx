@@ -99,13 +99,7 @@ export function OptionsDialog(props: {
 
   return (
     <>
-      <W9Window
-        layout={L}
-        label={t("options.label")}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") props.onClose();
-        }}
-      >
+      <W9Window layout={L} label={t("options.label")} onCancel={props.onClose}>
         <W9Group rect={L.at(DISPLAY_GROUP_DLU)} text={t("options.display")} />
         <W9Check
           rect={L.at(FULLSCREEN_DLU)}

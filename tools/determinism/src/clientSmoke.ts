@@ -37,9 +37,11 @@ const MIN_TICKS = 30;
 // DOM types are not in this package's lib; the page globals are typed locally.
 interface PageElement {
   readonly textContent: string | null;
+  closest(selector: string): PageElement | null;
 }
 interface PageGlobals {
   readonly document: {
+    readonly activeElement: PageElement | null;
     querySelector(selector: string): PageElement | null;
     addEventListener(type: string, listener: (e: Record<string, unknown>) => void): void;
   };
@@ -168,6 +170,44 @@ try {
   if (loadGame !== "SPIEL LADEN") failures.push(`german: LOAD GAME reads "${loadGame}"`);
   else console.log("german: the front end is German");
   await german.close();
+
+  // 4b. A dialog takes the keyboard as a Windows dialog does (ui.md §4): the
+  // focus on opening, Tab among its own controls, Escape for Cancel, and the
+  // focus back where it was.
+  const keys = await context.newPage();
+  await watch(keys);
+  await keys.goto(`${server.base}/`);
+  await keys.waitForSelector(START, { timeout: 60_000 });
+  const inDialog = (): Promise<boolean> =>
+    keys.evaluate(() => {
+      const d = (globalThis as unknown as PageGlobals).document;
+      return d.activeElement?.closest(".w9-window") != null;
+    });
+  for (const [name, panel] of [
+    ["PREFERENCES", 5],
+    ["HOST GAME", 3],
+  ] as const) {
+    const opener = `button[data-fe="main_offline:${panel}"]`;
+    await keys.click(opener);
+    await keys.waitForSelector(".w9-window", { timeout: 10_000 });
+    if (!(await inDialog())) failures.push(`dialogs: ${name} opens without the focus`);
+    await keys.mouse.click(5, 5); // the layer under the dialog
+    for (let i = 0; i < 12; i++) await keys.keyboard.press("Tab");
+    if (!(await inDialog())) failures.push(`dialogs: Tab leaves ${name}`);
+    await keys.keyboard.press("Escape");
+    const closed = await keys
+      .waitForSelector(".w9-window", { state: "detached", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!closed) failures.push(`dialogs: Escape does not close ${name}`);
+    const back = await keys.evaluate((sel) => {
+      const d = (globalThis as unknown as PageGlobals).document;
+      return d.activeElement === d.querySelector(sel);
+    }, opener);
+    if (closed && !back) failures.push(`dialogs: closing ${name} does not return the focus`);
+  }
+  console.log("dialogs: focus, Tab and Escape checked");
+  await keys.close();
 
   // 5. The service worker (production builds only): offline solo depends on it.
   const sw = await page.evaluate(async () => {

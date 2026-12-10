@@ -4,9 +4,10 @@
 // rectangles (dlu.ts). Hook-free on purpose: the stateful dialogs own the
 // state, and `bun test` can render these to a string.
 
-import type { ComponentChildren, KeyboardEventHandler } from "preact";
+import type { ComponentChildren } from "preact";
 import { original, t } from "../../i18n/locale";
 import type { FeControl, FeDialog } from "../frontend/types";
+import { dialogKeyDown, dialogMounted, keepFocus } from "./dialogKeys";
 import {
   type BaseUnits,
   baseUnitsOf,
@@ -66,7 +67,8 @@ export function W9Window(props: {
   layout: DialogLayout;
   caption?: string | null;
   onClose?: () => void;
-  onKeyDown?: (e: KeyboardEvent) => void;
+  /** What Escape does (IDCANCEL); `onClose` where this is not given. */
+  onCancel?: () => void;
   /** Extra client height in pixels, for a Metropolis addition below the template. */
   extraHeight?: number;
   label?: string;
@@ -81,17 +83,27 @@ export function W9Window(props: {
   const extra = props.extraHeight ?? 0;
   const at = centreOnScreen(size.width, size.height + extra);
   const caption = props.caption ?? (d.caption ? original(d.caption) : "");
+  const cancel = props.onCancel ?? props.onClose;
   return (
-    <div class="w9-modal" onPointerDown={stop} onPointerUp={stop} onPointerMove={stop}>
+    <div
+      class="w9-modal"
+      role="presentation"
+      onPointerDown={stop}
+      onPointerUp={stop}
+      onPointerMove={stop}
+      onMouseDown={keepFocus}
+    >
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a dialog takes its own keys */}
       <div
+        ref={dialogMounted}
+        tabIndex={-1}
         class="w9 w9-window"
         role="dialog"
         aria-modal="true"
         aria-label={props.label ?? caption ?? d.what}
         data-dialog={d.id}
         style={`left:${at.left}px;top:${at.top}px;width:${size.width}px;height:${size.height + extra}px;font:${layout.bu.css}`}
-        onKeyDown={props.onKeyDown as KeyboardEventHandler<HTMLDivElement> | undefined}
+        onKeyDown={(e) => dialogKeyDown(e, cancel)}
       >
         {hasCaption ? (
           <div class="w9-caption">
@@ -440,11 +452,23 @@ export function W9MessageBox(props: {
   const w = clientW + 6;
   const h = clientH + 6 + 19;
   const at = centreOnScreen(w, h);
+  const close = (): void => props.onAnswer(props.buttons.includes("No") ? "No" : "OK");
   return (
-    <div class="w9-modal" onPointerDown={stop} onPointerUp={stop} onPointerMove={stop}>
+    <div
+      class="w9-modal"
+      role="presentation"
+      onPointerDown={stop}
+      onPointerUp={stop}
+      onPointerMove={stop}
+      onMouseDown={keepFocus}
+    >
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a dialog takes its own keys */}
       <div
+        ref={dialogMounted}
+        tabIndex={-1}
         class="w9 w9-window"
         role="alertdialog"
+        onKeyDown={(e) => dialogKeyDown(e, close)}
         aria-label={props.caption}
         style={`left:${at.left}px;top:${at.top}px;width:${w}px;height:${h}px;font:11px "MS Sans Serif", "Microsoft Sans Serif", Tahoma, Arial, sans-serif`}
       >
@@ -455,7 +479,7 @@ export function W9MessageBox(props: {
             class="w9-close"
             aria-label={t("w9.close")}
             tabIndex={-1}
-            onClick={() => props.onAnswer(props.buttons.includes("No") ? "No" : "OK")}
+            onClick={close}
           />
         </div>
         <div class="w9-client-in" style={`width:${clientW}px;height:${clientH}px`}>
