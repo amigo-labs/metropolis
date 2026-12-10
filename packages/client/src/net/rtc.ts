@@ -29,10 +29,12 @@ class RtcTransport implements Transport {
   private msgCb: ((b: Uint8Array) => void) | null = null;
   private closeCb: (() => void) | null = null;
   private readonly outbox: Uint8Array[] = [];
-  private open = false;
+  private open: boolean;
 
   constructor(private readonly dc: RTCDataChannel) {
     dc.binaryType = "arraybuffer";
+    // The joiner can be handed a channel that is open already.
+    this.open = dc.readyState === "open";
     dc.addEventListener("open", () => {
       this.open = true;
       for (const b of this.outbox) this.raw(b);
@@ -89,7 +91,10 @@ export function connectP2p(
 
     let control: RtcTransport | null = null;
     let inputs: RtcTransport | null = null;
-    let openCount = 0;
+    // The channels that are open, each counted once: Chromium hands the joiner
+    // a channel that is open already and then fires its `open` event as well,
+    // which read as "both open" with the second channel not there yet.
+    const opened = new Set<RTCDataChannel>();
     let settled = false;
 
     const channels: P2pChannels = {
@@ -104,15 +109,15 @@ export function connectP2p(
       },
     };
 
-    const onChannelOpen = () => {
-      openCount++;
-      if (openCount === 2 && !settled) {
+    const onChannelOpen = (dc: RTCDataChannel): void => {
+      opened.add(dc);
+      if (opened.size === 2 && !settled) {
         settled = true;
         resolve(channels);
       }
     };
     const adopt = (dc: RTCDataChannel): RtcTransport => {
-      dc.addEventListener("open", onChannelOpen);
+      dc.addEventListener("open", () => onChannelOpen(dc));
       return new RtcTransport(dc);
     };
 
@@ -125,7 +130,7 @@ export function connectP2p(
         if (e.channel.label === "control") control = adopt(e.channel);
         else if (e.channel.label === "inputs") inputs = adopt(e.channel);
         // A channel can arrive already-open; count it if so.
-        if (e.channel.readyState === "open") onChannelOpen();
+        if (e.channel.readyState === "open") onChannelOpen(e.channel);
       });
     }
 
