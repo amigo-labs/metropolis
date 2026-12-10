@@ -9,7 +9,6 @@ import { getLocale, original, setLocale, t } from "../src/i18n/locale";
 import { MESSAGES, ORIGINAL_DE, ORIGINAL_KEPT } from "../src/i18n/messages";
 import { PRESET_NAMES, SLOT_NAMES } from "../src/input/bindings";
 import { App } from "../src/menu/App";
-import { connectionTypes } from "../src/menu/dialogs/NetDialogs";
 import { profileLine } from "../src/menu/dialogs/ProfileDialog";
 import { runSaveLoad } from "../src/menu/dialogs/SaveLoadDialog";
 import {
@@ -139,7 +138,7 @@ describe("choosing the language", () => {
 
   test("placeholders are filled; an unknown one stays as written", () => {
     expect(fill("Room {code} — {state}", { code: "ABCDE" })).toBe("Room ABCDE — {state}");
-    expect(t("net.shareCode", { code: "ABCDE" })).toBe("Share the room code ABCDE");
+    expect(t("load.versus", { name: "Ada" })).toBe("Against Ada");
   });
 });
 
@@ -194,7 +193,7 @@ describe("the menu in German", () => {
 
   test("the dialogs' own text follows", () => {
     setLocale("de");
-    expect(connectionTypes()).toEqual(["Internet-Lobby", "Internet-Raumcode"]);
+    expect(t("net.create")).toBe("Spiel erstellen");
     // An empty slot: the load is refused, in German.
     const refused = runSaveLoad("load", loadSaveFile(), 0, "", newGameConfig());
     expect(refused.box?.text).toBe("Kein gültiger Spielstand.");

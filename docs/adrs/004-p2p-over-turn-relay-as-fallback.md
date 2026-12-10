@@ -50,5 +50,6 @@ joined by its 5-character code.
   non-relay candidates, which is a development behaviour only.
 - One Worker serves the client and both online paths from one origin, so the
   client's default relay and lobby URLs are same-origin.
-- The front end's HOST GAME / JOIN GAME offer both transports as its
-  "Connection type".
+- The front end's HOST GAME / JOIN GAME offered both transports as its
+  "Connection type". Since 2026-12-10 the one ONLINE dialog opens the P2P
+  lobby only; the relay's room stays reachable by `?online=`.

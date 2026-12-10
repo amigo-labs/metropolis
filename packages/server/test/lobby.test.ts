@@ -462,3 +462,67 @@ describe("LobbyLogic passwords (server-side gate)", () => {
     ).toBeNull();
   });
 });
+
+describe("LobbyLogic — a lobby that outlives its object's memory", () => {
+  // The lobby object sleeps between events (hibernating WebSockets) and wakes
+  // with nothing in memory: a host waiting for a friend to type the code was
+  // "not found" ten seconds later. What it knew rides on the host's socket.
+  test("a waiting lobby restored from its snapshot still takes its joiner", () => {
+    const before = new LobbyLogic();
+    openLobby(before, "private");
+    const snap = before.snapshot();
+    expect(snap).not.toBeNull();
+    // Small enough for a socket attachment (2048 bytes).
+    expect(JSON.stringify(snap).length).toBeLessThan(1500);
+
+    const woken = new LobbyLogic();
+    woken.restore(JSON.parse(JSON.stringify(snap)), new Set(["h"]));
+    expect(woken.status).toBe("open");
+    woken.handleOpen("j", "ABCDE", T0 + 60_000);
+    const r = woken.handleMessage(
+      "j",
+      { t: "join", simVersion: CFG.simVersion, protocol: P },
+      T0 + 60_000,
+    );
+    expect(r.out).toEqual([
+      { connId: "j", msg: { t: "joined", config: CFG } },
+      { connId: "h", msg: { t: "peerJoined" } },
+    ]);
+  });
+
+  test("the restored lobby keeps its deadline and its password", () => {
+    const before = new LobbyLogic();
+    before.handleOpen("h", "ABCDE", T0);
+    before.handleMessage(
+      "h",
+      { ...(createMsg("private") as object), passwordHash: "a".repeat(64) },
+      T0,
+    );
+    const woken = new LobbyLogic();
+    woken.restore(before.snapshot()!, new Set(["h"]));
+    woken.handleOpen("j", "ABCDE", T0 + 1);
+    const refused = woken.handleMessage("j", { t: "join", simVersion: 7, protocol: P }, T0 + 1);
+    expect(refused.out[0].msg).toEqual({ t: "error", code: "badPassword" });
+    const reaped = woken.handleAlarm(T0 + LOBBY_OPEN_TTL_MS);
+    expect(woken.status).toBe("closed");
+    expect(reaped.out.map((o) => o.connId).sort()).toEqual(["h", "j"]);
+  });
+
+  test("a joiner who is gone when the lobby wakes leaves it open", () => {
+    const before = new LobbyLogic();
+    openLobby(before, "private");
+    before.handleOpen("j", "ABCDE", T0);
+    before.handleMessage("j", { t: "join", simVersion: 7, protocol: P }, T0);
+    const woken = new LobbyLogic();
+    woken.restore(before.snapshot()!, new Set(["h"]));
+    expect(woken.status).toBe("open");
+  });
+
+  test("an idle or closed lobby has nothing to keep", () => {
+    const logic = new LobbyLogic();
+    expect(logic.snapshot()).toBeNull();
+    openLobby(logic);
+    logic.handleDisconnect("h", T0);
+    expect(logic.snapshot()).toBeNull();
+  });
+});

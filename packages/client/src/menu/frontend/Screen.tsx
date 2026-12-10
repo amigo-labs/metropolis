@@ -92,6 +92,8 @@ const NOT_DRAWN: readonly string[] = [
   "frontend_panel_quit",
   "frontend_panel_game_mode",
   "frontend_panel_players",
+  // Metropolis: HOST GAME's button reads ONLINE and does both (ui.md §3).
+  "frontend_panel_join",
 ];
 /** The buttons under the arena list. */
 const ACTIONS: readonly string[] = ["frontend_panel_briefing", "frontend_panel_start"];
@@ -125,7 +127,8 @@ export function FrontScreen({
     // 0x0040aa87: only the disabled bit keeps a panel off the screen; a
     // hidden one is drawn and refuses the click.
     if (f & FLAG_DISABLED) return null;
-    const name = panelName(g.panels[i].plain?.label);
+    const online = g.panels[i].callback === "frontend_panel_host";
+    const name = online ? t("panel.online") : panelName(g.panels[i].plain?.label);
     if (name === "") return null;
     return (
       <button
@@ -137,7 +140,7 @@ export function FrontScreen({
         data-hit={`${g.key}:${i}`}
         onClick={() => fire(role, i)}
       >
-        {original(name)}
+        {online ? name : original(name)}
       </button>
     );
   };

@@ -27,8 +27,9 @@ bun install
 bun run dev
 ```
 
-The dev server opens the front end: pick an arena and press START, or use HOST
-GAME / JOIN GAME for online 1v1. English and German are built in (EN / DE on
+The dev server opens the front end: pick an arena and press START, or press
+ONLINE for a 1v1: enter a name, then create a game and pass its code on, or
+type a friend's code. English and German are built in (EN / DE on
 the menu, or `?lang=en|de`).
 
 **Controls.** Keyboard or gamepad, tank-style as in the original: the hull
@@ -42,8 +43,10 @@ player starts on the "Keyboard (WASD)" preset:
 T transforms between walker and hover (as does Change target + Action held
 together, the original's chord). The
 original's keypad preset and its two gamepad presets are in PREFERENCES >
-Controller Configuration, where every slot can be rebound. There is no mouse
-and no touch control in a match (`docs/specs/input.spec.md`).
+Controller Configuration, where every slot can be rebound. A phone or tablet
+gets on-screen controls in a match — a stick for the four movement buttons
+and a button for everything else (`?touch=1` forces them on, `?touch=0` off).
+There is no mouse in a match (`docs/specs/input.spec.md`).
 
 **Deep links** skip the menu:
 

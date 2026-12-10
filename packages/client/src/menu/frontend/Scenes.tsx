@@ -96,6 +96,8 @@ function focusIt(el: HTMLButtonElement | null): void {
 
 export function LoadScene(props: {
   name: string;
+  /** The other player's name, on a networked start. */
+  peer?: string;
   fill: number;
   tip: number;
   /** Player 1's bindings, for the key legend. */
@@ -111,7 +113,12 @@ export function LoadScene(props: {
   return (
     <div class="sc-load" data-fe="loading">
       <div class="sc-load-body">
-        <div class="sc-load-label">{t("load.deploying")}</div>
+        <div class="sc-load-label">
+          {props.peer ? (
+            <span data-fe="loading:peer">{t("load.versus", { name: props.peer })} — </span>
+          ) : null}
+          {t("load.deploying")}
+        </div>
         <div class="sc-load-name">{props.name}</div>
         <div class="sc-radar" aria-hidden="true">
           <div class="sc-radar-sweep" />

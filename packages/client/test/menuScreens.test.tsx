@@ -15,6 +15,7 @@ import { render } from "preact-render-to-string";
 import { setLocale } from "../src/i18n/locale";
 import { presetTable } from "../src/input/bindings";
 import { App, type AppProps } from "../src/menu/App";
+import { OnlineDialog } from "../src/menu/dialogs/NetDialogs";
 import { FE_GROUPS } from "../src/menu/frontend/frontendData.generated";
 import { createScreen, enterSet, newGameConfig } from "../src/menu/frontend/model";
 import { HELP_PAGES, HelpPanel } from "../src/menu/frontend/Scenes";
@@ -58,19 +59,14 @@ describe("the main screen", () => {
     expect(html).not.toContain('data-fe="column_right"'); // no second column in 1P
   });
 
-  test("the left column of six buttons and START; BRIEFING is not drawn", () => {
+  test("the left column of five buttons and START; BRIEFING is not drawn", () => {
     const html = renderApp(baseState());
-    for (const name of [
-      "LOAD GAME",
-      "SAVE GAME",
-      "HOST GAME",
-      "JOIN GAME",
-      "PREFERENCES",
-      "HELP",
-      "START",
-    ]) {
+    for (const name of ["LOAD GAME", "SAVE GAME", "ONLINE", "PREFERENCES", "HELP", "START"]) {
       expect(html).toContain(`>${name}<`);
     }
+    // One ONLINE button stands for the original's two (owner's decision 2026-12-10).
+    expect(html).not.toContain(">HOST GAME<");
+    expect(html).not.toContain(">JOIN GAME<");
     expect(html).not.toContain(">BRIEFING<"); // disabled in PA
     // No button bitmap is left on the screen (owner's decision 2026-12-06).
     expect(pictures(html)).not.toContain("bmp081.png");
@@ -161,7 +157,7 @@ describe("the main screen", () => {
 
   test("every button of the main group is a real button with its caption as text", () => {
     const html = renderApp(baseState());
-    for (const name of ["LOAD GAME", "HOST GAME", "PREFERENCES", "HELP", "START"]) {
+    for (const name of ["LOAD GAME", "ONLINE", "PREFERENCES", "HELP", "START"]) {
       expect(html).toMatch(new RegExp(`<button[^>]*class="fe-btn"[^>]*>${name}</button>`));
     }
     expect(html).not.toContain(">BRIEFING<"); // disabled in PA: not drawn
@@ -303,6 +299,14 @@ describe("the animated screens", () => {
     );
     expect(net).toMatch(/<button[^>]*data-fe="loading:go"[^>]*>Ready/);
     expect(net).toContain("loading:keys");
+    expect(net).not.toContain("loading:peer");
+    const named = renderApp(
+      baseState({
+        loading: { ...loading, peer: "<Ada>", ready: true },
+        netStart: {} as MenuState["netStart"],
+      }),
+    );
+    expect(named).toMatch(/data-fe="loading:peer">Against &lt;Ada> — </);
     const pad = renderApp(baseState({ loading: { ...loading, keys: presetTable(0, 1) } }));
     // A gamepad table is a picture of a pad, each bound control named.
     expect(pad).toMatch(/<svg class="kl-pad"/);
@@ -388,5 +392,38 @@ describe("escaping", () => {
       extraWeapons: 0,
     });
     expect(renderApp(baseState({ screen: s }))).not.toContain("<script>");
+  });
+});
+
+describe("ONLINE (owner's decision 2026-12-10)", () => {
+  const dialog = (): string =>
+    render(
+      <OnlineDialog
+        onConnect={() => {
+          throw new Error("not opened");
+        }}
+        onDone={() => {}}
+      />,
+    );
+
+  test("one dialog: a name, a game of one's own, a code to join with", () => {
+    const html = dialog();
+    expect(html).toContain("Play Online");
+    for (const text of ["Player Name", "Your Code", "Join With a Code", "Connection Status"]) {
+      expect(html, text).toContain(`<legend>${text}</legend>`);
+    }
+    expect(html).toMatch(/<button[^>]*id="online-create"[^>]*><span[^>]*>Create Game</);
+    expect(html).toMatch(/<button[^>]*id="online-join"[^>]*><span[^>]*>Join</);
+    // What the two dialogs it replaces asked for is gone.
+    for (const gone of ["Connection Type", "Password", "Public", "Game Name"]) {
+      expect(html, gone).not.toContain(gone);
+    }
+  });
+
+  test("without a name neither button works, and the status line says why", () => {
+    const html = dialog();
+    expect(html).toMatch(/<button[^>]*id="online-create"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*id="online-join"[^>]*disabled/);
+    expect(html).toContain("Enter your name first");
   });
 });
