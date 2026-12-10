@@ -159,6 +159,12 @@ original's pixel any more and the backdrops are not drawn:
 - A portrait viewport (narrower than 4:5) is 320 of those pixels wide and one
   scrolling column: read-outs, arena list, START, the bottom groups, then the
   main buttons two abreast.
+- A viewport lower than 480 CSS pixels that is not portrait (a phone held
+  sideways) is fitted by its width instead of shrunk to its height: the same
+  grid at up to 1.5 times the screen's pixels, the page 480 of them high and
+  scrolling under the viewport (owner, 2026-12-10: fitted by height an
+  844 x 390 phone drew the buttons' text about 6 CSS pixels high). The dossier
+  with the arena list and START is the first screenful.
 - The dialogs and the movies keep the original's 640 x 480 shape on a stage
   scaled to fit and centred over the page; the page is dimmed under a dialog.
 

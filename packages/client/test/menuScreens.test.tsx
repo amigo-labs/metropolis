@@ -172,6 +172,13 @@ describe("the main screen", () => {
     const tall = renderApp(baseState({ scale: 0.609375, view: [390, 844] }));
     expect(tall).toContain('class="fe-root is-tall"');
     expect(tall).toMatch(/class="fe-page"[^>]*style="width:320px;/);
+    // A phone held sideways: the page at the screen's width, in a scroller.
+    const short = renderApp(baseState({ scale: 0.8125, view: [844, 390] }));
+    expect(short).toMatch(
+      /<div data-scroll[^>]*overflow:hidden auto[^>]*><div class="fe-page"[^>]*style="width:640px;height:480px;transform:scale\(1\.31875\)"/,
+    );
+    expect(wide).not.toContain("data-scroll");
+    expect(tall).not.toContain("data-scroll");
     // Without a viewport the page is the original's screen at the stage's scale.
     expect(renderApp(baseState({ scale: 3 }))).toContain(
       "width:640px;height:480px;transform:scale(3)",
