@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Metropolis",
   "short_name": "Metropolis",
-  "description": "A browser arena strategy-action game. Break the enemy base's gate. Solo vs AI, couch splitscreen, or online 1v1.",
+  "description": "A browser arena strategy-action game. Break the enemy base's gate. Solo vs AI or online 1v1.",
   "start_url": ".",
   "scope": "/",
   "display": "standalone",
