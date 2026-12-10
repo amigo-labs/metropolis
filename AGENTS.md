@@ -248,3 +248,17 @@ Project knowledge belongs in the repository, not on one machine:
 - `STOP_GATE=off` / `COMMIT_GATE=off` in the environment switch the Claude Code Stop hook / commit gate off, e.g. for a bulk migration — only on the user's request.
 
 <!-- amigo-skills:end spec-workflow -->
+
+## Gotchas
+
+- **The sim's main entry holds no arena.** A script or a spawned harness that
+  resolves an arena by id (`getMapById`, `simulateReplayHashes`) imports
+  `@metropolis/sim/all-maps` first; `bun test` does it through the preload in
+  `bunfig.toml`, which a process started from a test does not inherit (ADR-006).
+- **`packages/client/src/main.ts` awaits the boot arena at its top.** Anything
+  below that line runs after the page's `load` event may have fired: do not
+  hang set-up on `load` or `DOMContentLoaded` there without checking
+  `document.readyState` (the service worker's registration did).
+- **One `vite preview` per checkout.** Vite refuses a second preview of the
+  project, whatever its port, so `bun run smoke` goes red with "preview did not
+  become ready" while a preview of your own is still running. Stop it first.

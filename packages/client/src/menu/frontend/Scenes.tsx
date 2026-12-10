@@ -12,6 +12,8 @@
 import type { JSX } from "preact";
 import { t } from "../../i18n/locale";
 import type { MessageKey } from "../../i18n/messages";
+import type { Binding } from "../../input/bindings";
+import { KeyLegend } from "./KeyLegend";
 
 /** The gold shield of the HUD's badge, at the size its box gives it. */
 function Badge() {
@@ -87,7 +89,23 @@ const BLIPS: readonly (readonly [number, number, number, string])[] = [
  * The loading screen: the arena's name over a sweeping radar of the match to
  * come, the bar (`fill` of 200, as the original's fills) and one tip.
  */
-export function LoadScene(props: { name: string; fill: number; tip: number }) {
+/** `ref` of CONTINUE once it is live: Enter and Space press it. */
+function focusIt(el: HTMLButtonElement | null): void {
+  el?.focus();
+}
+
+export function LoadScene(props: {
+  name: string;
+  fill: number;
+  tip: number;
+  /** Player 1's bindings, for the key legend. */
+  keys?: readonly Binding[];
+  /** The bar is full: CONTINUE starts the match. */
+  ready?: boolean;
+  /** A networked start: the button reads READY, and both peers press theirs. */
+  net?: boolean;
+  onContinue?: () => void;
+}) {
   const percent = Math.max(0, Math.min(100, Math.round(props.fill / 2)));
   const tip = LOAD_TIPS[((props.tip % LOAD_TIPS.length) + LOAD_TIPS.length) % LOAD_TIPS.length];
   return (
@@ -121,6 +139,19 @@ export function LoadScene(props: { name: string; fill: number; tip: number }) {
         <p class="sc-load-tip">
           <span class="sc-load-tip-head">{t("load.tip")}</span> {t(tip)}
         </p>
+        {props.onContinue ? (
+          <button
+            type="button"
+            class="sc-load-go"
+            data-fe="loading:go"
+            ref={props.ready ? focusIt : undefined}
+            disabled={!props.ready}
+            onClick={props.onContinue}
+          >
+            {t(props.net ? "load.ready" : "load.continue")}
+          </button>
+        ) : null}
+        {props.keys ? <KeyLegend table={props.keys} /> : null}
       </div>
     </div>
   );

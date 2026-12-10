@@ -2,6 +2,7 @@
 // hug FCOP Mp Cnet west/east rings (so they sit on the dual-road channels,
 // not the old hand-BFS detours). Run: bun tools/generators/patchLaCantinaLanes.ts
 
+import "../../packages/sim/src/allMaps";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AVATAR_WALKER_MAX_SLOPE } from "../../packages/sim/src/balance";

@@ -1,6 +1,7 @@
 // Render top-down la-cantina overlays (lanes / spawns / turrets) into
 // docs/renders/la-cantina-overlay/. Run: bun tools/generators/renderLaCantinaOverlay.ts
 
+import "../../packages/sim/src/allMaps";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";

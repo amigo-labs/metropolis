@@ -8,6 +8,7 @@
 // large enough that no scavenge runs, any `new`, literal or closure on these
 // paths shows up.
 
+import "../../sim/src/allMaps";
 import {
   AVATAR_SNAP_AIM_PITCH,
   AVATAR_SNAP_AIM_YAW,

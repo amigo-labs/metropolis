@@ -15,7 +15,14 @@ import { t } from "../i18n/locale";
 import type { Activate } from "./frontend/Panels";
 import { Intro, LoadScene } from "./frontend/Scenes";
 import { FrontScreen } from "./frontend/Screen";
-import { pageLayout, pageStyle, SCREEN_H, SCREEN_W, stageStyle } from "./frontend/stage";
+import {
+  pageLayout,
+  pageStyle,
+  SCREEN_H,
+  SCREEN_W,
+  SHORT_SCROLL_STYLE,
+  stageStyle,
+} from "./frontend/stage";
 import type { MenuState } from "./state";
 
 export interface AppProps {
@@ -29,8 +36,21 @@ export interface AppProps {
   overlay?: ComponentChildren;
   /** A panel fired by the keyboard or by an HTML picker (model.ts `activate`). */
   onActivate?: Activate;
+  /** The loading screen's CONTINUE (solo) or READY (networked). */
+  onContinue?: () => void;
   /** The front end's language switch. */
   onLocale?: (locale: Locale) => void;
+}
+
+/** A short page (a phone held sideways) lies in a scroller of the viewport's size. */
+function scrolled(short: boolean, page: ComponentChildren): ComponentChildren {
+  return short ? (
+    <div data-scroll style={SHORT_SCROLL_STYLE}>
+      {page}
+    </div>
+  ) : (
+    page
+  );
 }
 
 export function App(props: AppProps) {
@@ -43,15 +63,30 @@ export function App(props: AppProps) {
   return (
     <div class={`fe-root${page.tall ? " is-tall" : ""}`}>
       {state.loading ? (
-        <LoadScene name={state.loading.name} fill={state.loading.fill} tip={state.loading.tip} />
+        <LoadScene
+          name={state.loading.name}
+          fill={state.loading.fill}
+          tip={state.loading.tip}
+          keys={state.loading.keys}
+          ready={state.loading.ready}
+          net={!!state.netStart}
+          onContinue={props.onContinue}
+        />
       ) : (
-        <div class={`fe-page${state.dialog ? " is-under" : ""}`} data-page style={pageStyle(page)}>
-          <FrontScreen
-            screen={state.screen}
-            onActivate={props.onActivate}
-            onLocale={props.onLocale}
-          />
-        </div>
+        scrolled(
+          page.short,
+          <div
+            class={`fe-page${state.dialog ? " is-under" : ""}`}
+            data-page
+            style={pageStyle(page)}
+          >
+            <FrontScreen
+              screen={state.screen}
+              onActivate={props.onActivate}
+              onLocale={props.onLocale}
+            />
+          </div>,
+        )
       )}
       {help ? (
         // The briefing is laid out on the page, not the stage: it has to stay

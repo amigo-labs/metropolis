@@ -10,6 +10,7 @@
 //   3. Escape opens the in-game menu,
 //   4. `?lang=de` shows the front end in German,
 //   5. the service worker installs,
+//   6. an arena's map data is loaded when it is needed (smokeMaps.ts),
 // and that none of it logs a console error, throws, requests a missing file or
 // violates the build's Content-Security-Policy.
 //
@@ -25,6 +26,7 @@ import {
   startPreviewServer,
   webglRenderer,
 } from "./browserLaunch";
+import { checkLazyMaps } from "./smokeMaps";
 
 const PORT = Number(process.env.SMOKE_PORT ?? 4173);
 /** START on the offline main group (frontendData: main_offline, panel 11). */
@@ -35,9 +37,11 @@ const MIN_TICKS = 30;
 // DOM types are not in this package's lib; the page globals are typed locally.
 interface PageElement {
   readonly textContent: string | null;
+  closest(selector: string): PageElement | null;
 }
 interface PageGlobals {
   readonly document: {
+    readonly activeElement: PageElement | null;
     querySelector(selector: string): PageElement | null;
     addEventListener(type: string, listener: (e: Record<string, unknown>) => void): void;
   };
@@ -57,6 +61,9 @@ async function watch(page: Page): Promise<void> {
   page.on("pageerror", (e) => failures.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
     if (m.type() === "error") failures.push(`console: ${m.text()} (${m.location().url})`);
+    // The arena's mesh did not load and the greybox terrain stands in: a match
+    // still runs, so nothing else here would notice (render/meshMap.ts).
+    if (m.text().includes("[meshMap]")) failures.push(`console: ${m.text()}`);
   });
   page.on("requestfailed", (r) => {
     // Chromium aborts its own media requests to re-ask for byte ranges.
@@ -133,6 +140,12 @@ try {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.up();
+  // The loading screen shows player 1's keys and waits for CONTINUE.
+  await page.waitForSelector('[data-fe="loading:go"]:not(:disabled)', { timeout: 30_000 });
+  const keyW = await page.locator('[data-fe="loading:keys"] .kl-key', { hasText: "W" }).count();
+  if (keyW < 1) failures.push("loading: no key legend");
+  await shot(page, "smoke-loading");
+  await page.click('[data-fe="loading:go"]');
   await page.waitForURL(/[?&]warden=\d+/, { timeout: 60_000 });
   await page.waitForSelector(".mhud", { timeout: 60_000 });
   const first = await hudTick(page);
@@ -164,6 +177,44 @@ try {
   else console.log("german: the front end is German");
   await german.close();
 
+  // 4b. A dialog takes the keyboard as a Windows dialog does (ui.md §4): the
+  // focus on opening, Tab among its own controls, Escape for Cancel, and the
+  // focus back where it was.
+  const keys = await context.newPage();
+  await watch(keys);
+  await keys.goto(`${server.base}/`);
+  await keys.waitForSelector(START, { timeout: 60_000 });
+  const inDialog = (): Promise<boolean> =>
+    keys.evaluate(() => {
+      const d = (globalThis as unknown as PageGlobals).document;
+      return d.activeElement?.closest(".w9-window") != null;
+    });
+  for (const [name, panel] of [
+    ["PREFERENCES", 5],
+    ["HOST GAME", 3],
+  ] as const) {
+    const opener = `button[data-fe="main_offline:${panel}"]`;
+    await keys.click(opener);
+    await keys.waitForSelector(".w9-window", { timeout: 10_000 });
+    if (!(await inDialog())) failures.push(`dialogs: ${name} opens without the focus`);
+    await keys.mouse.click(5, 5); // the layer under the dialog
+    for (let i = 0; i < 12; i++) await keys.keyboard.press("Tab");
+    if (!(await inDialog())) failures.push(`dialogs: Tab leaves ${name}`);
+    await keys.keyboard.press("Escape");
+    const closed = await keys
+      .waitForSelector(".w9-window", { state: "detached", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!closed) failures.push(`dialogs: Escape does not close ${name}`);
+    const back = await keys.evaluate((sel) => {
+      const d = (globalThis as unknown as PageGlobals).document;
+      return d.activeElement === d.querySelector(sel);
+    }, opener);
+    if (closed && !back) failures.push(`dialogs: closing ${name} does not return the focus`);
+  }
+  console.log("dialogs: focus, Tab and Escape checked");
+  await keys.close();
+
   // 5. The service worker (production builds only): offline solo depends on it.
   const sw = await page.evaluate(async () => {
     const g = globalThis as unknown as PageGlobals;
@@ -174,6 +225,9 @@ try {
   });
   if (!sw) failures.push("service worker did not become ready");
   else console.log("service worker: ready");
+
+  // 6. The arenas' map data is loaded on demand (docs/specs/lazy-maps.md).
+  await checkLazyMaps(browser, server.base, failures);
 } catch (err) {
   failures.push(String(err));
 } finally {

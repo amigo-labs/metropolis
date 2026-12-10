@@ -74,7 +74,11 @@ export function SaveLoadDialog(props: {
     props.onDone(result);
   };
   return (
-    <W9Window layout={L} label={t(props.mode === "save" ? "save.title" : "load.title")}>
+    <W9Window
+      layout={L}
+      label={t(props.mode === "save" ? "save.title" : "load.title")}
+      onCancel={() => props.onDone(null)}
+    >
       <W9Static
         rect={L.rect(TITLE)}
         text={t(props.mode === "save" ? "save.title" : "load.title")}

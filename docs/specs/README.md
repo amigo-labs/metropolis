@@ -40,12 +40,12 @@ in [`../../PLAN.md`](../../PLAN.md); the finished phases in
 
 ## Feature specs
 
-None yet. The workflow was adopted on 2026-12-08; everything before it was
-built from `PLAN.md` phases, whose record is `docs/plan-history.md`.
+The workflow was adopted on 2026-12-08; everything before it was built from
+`PLAN.md` phases, whose record is `docs/plan-history.md`.
 
 | Order | Spec | Status | Depends on |
 | ----- | ---- | ------ | ---------- |
-| – | – | – | – |
+| 1 | [lazy-maps.md](lazy-maps.md) — the client loads an arena's map data on demand | implemented | ADR-006 |
 
 ## Backlog: gaps not yet written as specs
 

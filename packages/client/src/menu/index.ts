@@ -16,7 +16,9 @@ import type { Loadout } from "@metropolis/sim";
 import { type ComponentChildren, h, render } from "preact";
 import type { AudioEngine } from "../audio/engine";
 import { getLocale, saveLocalePref, setLocale, t } from "../i18n/locale";
-import type { Binding } from "../input/bindings";
+import { type Binding, JOY_BUTTON_MAX } from "../input/bindings";
+import { loadControls } from "../input/controlsStore";
+import { firstJoyControl, firstPad } from "../input/gamepad";
 import type { TexPref } from "../render/texVariants";
 import "../ui/cockpit.css";
 import "./menu.css";
@@ -106,8 +108,12 @@ export interface MenuOptions {
    * reports its progress and the peer's messages (main.ts wires the lockstep).
    */
   openNet(choice: MenuChoice, lobby: NetLobby): void;
-  /** START was pressed on `mapId`: the loading screen is up, the arena may load under it. */
-  onSelect(mapId: string): void;
+  /**
+   * START was pressed on `mapId`: the loading screen is up, the arena loads
+   * under it. Resolves once the arena is there (at once when it already is);
+   * rejects when it could not be loaded — the match then does not start.
+   */
+  onSelect(mapId: string): Promise<void>;
   /** PREFERENCES changed the texture option (persisted already). */
   onTexPref(pref: TexPref): void;
   /** PREFERENCES changed the Bloom switch (persisted already). */
@@ -179,6 +185,8 @@ function loadingOf(row: number): MenuLoading {
     name: FE_PA_MAPS[row].name,
     tip: Math.floor(Math.random() * LOAD_TIPS.length),
     fill: 0,
+    keys: loadControls()[0],
+    ready: false,
   };
 }
 
@@ -219,6 +227,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   let raf = 0;
   let last = performance.now();
   let loadingStart = -1;
+  /** CONTINUE was pressed: the match is on its way. */
+  let going = false;
   let gone = false;
   /** The movie on the screen (frontend/movie.ts): the front end is frozen under it. */
   let movie: MoviePlayback | null = null;
@@ -256,11 +266,37 @@ export function runMenu(opts: MenuOptions): MenuHandle {
 
   const config = () => state.screen.config;
 
+  /** The arena could not be loaded: the loading screen comes down, a box says so. */
+  const loadFailed = (): void => {
+    if (gone || !state.loading) return;
+    state.loading = null;
+    loadingStart = -1;
+    going = false;
+    open({
+      kind: "box",
+      text: t("arena.loadFailed"),
+      caption: t("box.arena"),
+      icon: "stop",
+      buttons: ["OK"],
+    });
+    cancelAnimationFrame(raf);
+    last = performance.now();
+    raf = requestAnimationFrame(step);
+  };
+
+  /**
+   * Every start goes through here: the arena first (opts.onSelect, which the
+   * loading screen has asked for already and which settles at once then), the
+   * mode after it. An arena that could not be loaded starts nothing: the
+   * loading screen comes down and a box says so; START tries again.
+   */
   const go = (choice: MenuChoice, mapId: string, loadout: Loadout, difficulty: number): void => {
     if (gone) return;
-    opts.onChoice(choice, mapId, loadout, difficulty, {
-      extraWeapons: config().extraWeapons,
-    });
+    const extraWeapons = config().extraWeapons;
+    opts.onSelect(mapId).then(() => {
+      if (gone) return;
+      opts.onChoice(choice, mapId, loadout, difficulty, { extraWeapons });
+    }, loadFailed);
   };
 
   const pickedMap = (): string => FE_PA_MAPS[config().pick0].mapId;
@@ -328,7 +364,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       const row = rowOfMap(cfg.mapId);
       state.loading = loadingOf(row >= 0 ? row : config().pick0);
       loadingStart = performance.now();
-      opts.onSelect(cfg.mapId);
+      going = false;
+      opts.onSelect(cfg.mapId).catch(loadFailed);
     }
     draw();
   };
@@ -343,8 +380,36 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     const row = config().pick0;
     state.loading = loadingOf(row);
     loadingStart = performance.now();
-    opts.onSelect(FE_PA_MAPS[row].mapId);
+    going = false;
+    // Solo waits for CONTINUE under a full bar: a failure is said at once.
+    opts.onSelect(FE_PA_MAPS[row].mapId).catch(loadFailed);
     draw();
+  };
+
+  /**
+   * The loading screen's CONTINUE (solo) or READY (networked). Networked, each
+   * peer presses its own: the lockstep steps no tick until both are in the
+   * match, so the first one in waits there for the other ("Waiting for
+   * opponent", main.ts) and nothing new crosses the wire.
+   */
+  const proceed = (): void => {
+    if (!state.loading?.ready || going) return;
+    going = true;
+    const agreed = state.netStart;
+    if (agreed) {
+      if (!state.netChoice || !state.lobby) return;
+      const own = state.lobby.slot;
+      go(state.netChoice, agreed.mapId, agreed.loadouts[own], agreed.difficulties[own]);
+      return;
+    }
+    const c = config();
+    const row = c.pick0;
+    go(
+      { mode: "warden", difficulty: c.subpick[row] + 1 },
+      FE_PA_MAPS[row].mapId,
+      loadoutOfEntries(c.loadout[0]),
+      c.difficulty[0],
+    );
   };
 
   const act = (a: FeAction): void => {
@@ -530,22 +595,18 @@ export function runMenu(opts: MenuOptions): MenuHandle {
         redraw = true;
       }
       if (elapsed >= LOADING_MS + LOADING_HOLD_MS) {
-        state.loading = { ...state.loading, fill: 200 };
-        const agreed = state.netStart;
-        if (agreed && state.netChoice && state.lobby) {
-          const own = state.lobby.slot;
-          go(state.netChoice, agreed.mapId, agreed.loadouts[own], agreed.difficulties[own]);
-          return;
+        if (state.loading.fill !== 200) state.loading = { ...state.loading, fill: 200 };
+        // The full bar waits for CONTINUE (solo) or READY (networked), so the
+        // key legend can be read (owner's decision 2026-12-10). A pad's button
+        // presses it too.
+        if (!state.loading.ready) {
+          state.loading = { ...state.loading, ready: true };
+          redraw = true;
+        } else if (!going) {
+          const pad = firstPad();
+          const control = pad ? firstJoyControl(pad) : -1;
+          if (control >= 0 && control <= JOY_BUTTON_MAX) proceed();
         }
-        const c = config();
-        const row = c.pick0;
-        go(
-          { mode: "warden", difficulty: c.subpick[row] + 1 },
-          FE_PA_MAPS[row].mapId,
-          loadoutOfEntries(c.loadout[0]),
-          c.difficulty[0],
-        );
-        return;
       }
     } else if (!state.dialog && !movie && tickMenus(state.screen, dt)) {
       redraw = true;
@@ -658,6 +719,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
           if (blocked()) return;
           handle(activate(state.screen, role, index));
         },
+        onContinue: proceed,
         onLocale: (locale) => {
           if (blocked() || locale === getLocale()) return;
           saveLocalePref(locale);

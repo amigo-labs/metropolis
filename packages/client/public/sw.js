@@ -12,7 +12,7 @@
 //
 // Bump CACHE to invalidate old assets; activate() drops every other cache.
 
-const CACHE = "district-breach-v2";
+const CACHE = "district-breach-v3";
 const SHELL = [
   "/",
   "/index.html",

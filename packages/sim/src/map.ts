@@ -3,14 +3,10 @@
 // ground-snap/slope checks AND the render mesh — single source of truth.
 // Real maps ship as JSON in packages/sim/maps/ (validated by loadMapFromJson
 // and a schema test); the Phase 0 test map stays procedurally generated.
+// The arenas' JSON is NOT imported here: a host registers what it needs
+// (registerMap; ADR-006), tools and tests register all of it (allMaps.ts).
 
-import bugHuntJson from "../maps/bug-hunt.json";
-import hollywoodKeysJson from "../maps/hollywood-keys.json";
-import laCantinaJson from "../maps/la-cantina.json";
 import layeredTestJson from "../maps/layered-test.json";
-import provingGroundJson from "../maps/proving-ground.json";
-import urbanJungleJson from "../maps/urban-jungle.json";
-import veniceBeachJson from "../maps/venice-beach.json";
 import { ARCHETYPE } from "./archetypes";
 import {
   type AircraftFlight,
@@ -1068,12 +1064,54 @@ export function waterHeightAt(map: MapData, x: number, y: number): number {
   return map.waterMask[k] === 1 ? map.waterHeights[k] : map.waterLevel;
 }
 
-/** Map registry: resolves the mapId stored in replays/net handshakes. */
+/**
+ * The registered arenas' map JSON by id. Only ever read by key (get/has), never
+ * iterated, so its insertion order — which differs between hosts — decides
+ * nothing (determinism rule 5).
+ */
+const REGISTERED = new Map<string, MapJson>();
+
+function isSelectable(id: string): boolean {
+  for (const info of MAP_REGISTRY) if (info.id === id) return true;
+  return false;
+}
+
+/**
+ * Hands the sim one selectable arena's map JSON (packages/sim/maps/<id>.json);
+ * getMapById answers for it from then on. The sim imports no arena itself:
+ * loading is its host's business (ADR-006) — the client registers an arena
+ * when it is needed, tools and tests import allMaps.ts.
+ *
+ * Throws, registering nothing, when the id is not in MAP_REGISTRY or the data
+ * fails loadMapFromJson's validation. An id registered before keeps its first
+ * data: a second call is a no-op.
+ */
+export function registerMap(json: MapJson): void {
+  if (!isSelectable(json.id)) {
+    throw new Error(`registerMap: "${json.id}" is not a selectable arena`);
+  }
+  if (REGISTERED.has(json.id)) return;
+  loadMapFromJson(json);
+  REGISTERED.set(json.id, json);
+}
+
+/** Whether getMapById can answer for this selectable arena yet. */
+export function isMapRegistered(id: string): boolean {
+  return REGISTERED.has(id);
+}
+
+/**
+ * Map registry: resolves the mapId stored in replays/net handshakes. The
+ * built-in test maps always; a selectable arena once it is registered
+ * (registerMap) — before that it throws "not loaded". A new MapData per call.
+ */
 export function getMapById(id: string): MapData {
   if (id === TEST_MAP_ID) return createTestMap();
   if (id === LAYERED_TEST_ID) return loadMapFromJson(layeredTestJson as MapJson);
-  for (const entry of REGISTRY) {
-    if (entry.info.id === id) return loadMapFromJson(entry.json);
+  const json = REGISTERED.get(id);
+  if (json !== undefined) return loadMapFromJson(json);
+  if (isSelectable(id)) {
+    throw new Error(`map "${id}" is not loaded: register its data first (registerMap)`);
   }
   throw new Error(`unknown map id: ${id}`);
 }
@@ -1107,20 +1145,19 @@ export interface MapInfo {
   readonly displayName: string;
 }
 
-// Adding an arena = one entry here + its JSON in packages/sim/maps/.
+// Adding an arena = one entry here, its JSON in packages/sim/maps/, an import
+// in allMaps.ts and a URL in the client (client/src/arenaLoader.ts).
 // (District 01 is intentionally absent — retired from the picker but kept
 // resolvable by id in getMapById above for goldens/tools.)
-const REGISTRY: readonly { readonly info: MapInfo; readonly json: MapJson }[] = [
-  { info: { id: URBAN_JUNGLE_ID, displayName: "Urban Jungle" }, json: urbanJungleJson },
-  { info: { id: PROVING_GROUND_ID, displayName: "Proving Ground" }, json: provingGroundJson },
-  { info: { id: LA_CANTINA_ID, displayName: "La Cantina" }, json: laCantinaJson },
-  { info: { id: BUG_HUNT_ID, displayName: "Bug Hunt" }, json: bugHuntJson },
-  { info: { id: HOLLYWOOD_KEYS_ID, displayName: "Hollywood Keys" }, json: hollywoodKeysJson },
-  { info: { id: VENICE_BEACH_ID, displayName: "Venice Beach" }, json: veniceBeachJson },
-];
-
 /** Selectable arenas in display order. test-128 stays a debug-only deep link. */
-export const MAP_REGISTRY: readonly MapInfo[] = REGISTRY.map((e) => e.info);
+export const MAP_REGISTRY: readonly MapInfo[] = [
+  { id: URBAN_JUNGLE_ID, displayName: "Urban Jungle" },
+  { id: PROVING_GROUND_ID, displayName: "Proving Ground" },
+  { id: LA_CANTINA_ID, displayName: "La Cantina" },
+  { id: BUG_HUNT_ID, displayName: "Bug Hunt" },
+  { id: HOLLYWOOD_KEYS_ID, displayName: "Hollywood Keys" },
+  { id: VENICE_BEACH_ID, displayName: "Venice Beach" },
+];
 
 /**
  * Fixed-point scale for JSON heights: 1/32 m steps are exact binary

@@ -6,6 +6,7 @@
 //
 // Out: docs/verification/stage7-units/turret-close-{mesh,greybox}.png
 
+import "@metropolis/sim/all-maps";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {

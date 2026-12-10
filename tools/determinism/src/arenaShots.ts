@@ -14,6 +14,7 @@
 // Requires a Chromium binary (default /opt/pw-browsers/chromium, override with
 // CHROMIUM_PATH) and vite (client dev server, spawned here on ARENA_SHOTS_PORT).
 
+import "@metropolis/sim/all-maps";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { getMapById, worldExtent } from "@metropolis/sim";

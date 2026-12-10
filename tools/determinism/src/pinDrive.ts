@@ -15,6 +15,7 @@
 //
 // Loopback only. Debug tooling — not production.
 
+import "@metropolis/sim/all-maps";
 import { join } from "node:path";
 import { getMapById } from "@metropolis/sim";
 import type { Browser, BrowserContext, Page } from "playwright-core";

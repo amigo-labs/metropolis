@@ -159,6 +159,12 @@ original's pixel any more and the backdrops are not drawn:
 - A portrait viewport (narrower than 4:5) is 320 of those pixels wide and one
   scrolling column: read-outs, arena list, START, the bottom groups, then the
   main buttons two abreast.
+- A viewport lower than 480 CSS pixels that is not portrait (a phone held
+  sideways) is fitted by its width instead of shrunk to its height: the same
+  grid at up to 1.5 times the screen's pixels, the page 480 of them high and
+  scrolling under the viewport (owner, 2026-12-10: fitted by height an
+  844 x 390 phone drew the buttons' text about 6 CSS pixels high). The dossier
+  with the arena list and START is the first screenful.
 - The dialogs and the movies keep the original's 640 x 480 shape on a stage
   scaled to fit and centred over the page; the page is dimmed under a dialog.
 
@@ -314,6 +320,20 @@ word is a message key in both languages (§6):
   sweeping radar with red, blue and neutral blips, the bar with its percentage
   (the original's `progress * 200 / 1024`, timed over 2.4 s) and one of six
   tips about the rules, drawn at random.
+  Under the tip it shows **player 1's keys** (owner's decision 2026-12-10,
+  `frontend/KeyLegend.tsx`, `input/keyLegend.ts`): the stored bindings drawn as
+  the keys sit on a keyboard -- the letter block with Escape, the arrow keys
+  and the keypad when one of theirs is bound -- each bound key with what it
+  does, the three weapons in gold, unbound keys dimmed, the fixed keys (Escape,
+  T) included, the rows staggered as a keyboard's are; a joystick's bindings
+  on a drawing of a two-stick gamepad (`frontend/PadLegend.tsx`), each bound
+  control named. The start **waits
+  under the full bar**: solo for CONTINUE, networked for READY, which each
+  peer presses for itself (the button, Enter or Space on it, or a pad's
+  button). The lockstep steps no tick until both peers are in the match, so
+  the first one in waits there under "Waiting for opponent" and nothing new
+  crosses the wire. An arena that cannot be loaded says so at once.
+  The legend is hidden on a viewport under 420 CSS pixels high.
 - **The HELP briefing**: six pages -- the goal, points, buying, outposts and
   heavy units, defending, the walker's controls -- each a looping top-down
   diagram (the two bases, the road, tanks, turrets, the walker) over a title

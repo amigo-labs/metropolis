@@ -5,7 +5,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./all-maps": "./src/allMaps.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

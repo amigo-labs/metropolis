@@ -260,9 +260,10 @@
 }
 .sc-radar {
   position: relative;
-  width: 34vmin;
-  height: 34vmin;
-  margin: 1.5vmin 0;
+  flex: 0 0 auto;
+  width: 22vmin;
+  height: 22vmin;
+  margin: 1vmin 0;
   border-radius: 50%;
   background: radial-gradient(circle, #0a2a4e, #04102c 70%);
   box-shadow:
@@ -332,6 +333,7 @@
   }
 }
 .sc-bar {
+  flex: 0 0 auto;
   width: min(70vw, 60vmin);
   height: max(8px, 1.6vmin);
   border-radius: 1vmin;
@@ -364,6 +366,113 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.sc-load-go {
+  padding: 0.8vmin 5vmin;
+  border: 1px solid #ffd166;
+  border-radius: 3vmin;
+  background: rgb(3 9 44 / 80%);
+  color: #ffd166;
+  font-family: inherit;
+  font-size: max(13px, 2.4vmin);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sc-load-go:disabled {
+  visibility: hidden;
+}
+.sc-load-go:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The key legend (frontend/KeyLegend.tsx): one key is --u wide. */
+.kl {
+  --u: min(8vmin, 7.4vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6vmin;
+  margin-top: 1vmin;
+  font-size: calc(var(--u) * 0.17);
+}
+.kl-boards,
+.kl-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: calc(var(--u) * 0.6);
+}
+.kl-list {
+  gap: 0.6vmin;
+  align-items: center;
+}
+.kl-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.kl-row {
+  display: flex;
+  gap: calc(var(--u) * 0.08);
+  margin: 0 0 calc(var(--u) * 0.08) calc(var(--u) * var(--in));
+}
+.kl-key,
+.kl-gap {
+  box-sizing: border-box;
+  width: calc(var(--u) * var(--w) + var(--u) * 0.08 * (var(--w) - 1));
+  height: calc(var(--u) * 0.8);
+}
+.kl-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #2a63e0;
+  border-radius: calc(var(--u) * 0.1);
+  background: linear-gradient(#0b1a5c, #050d38);
+  line-height: 1;
+  text-align: center;
+}
+.kl-key b {
+  color: #fff;
+  font-size: 1.6em;
+  font-weight: 800;
+}
+.kl-key i {
+  color: #9db6f5;
+  font-style: normal;
+}
+.kl-key.is-off {
+  opacity: 0.25;
+}
+.kl-key.is-fire,
+.kl-key.is-fire b {
+  border-color: #ffd166;
+  color: #ffd166;
+}
+.kl-head {
+  color: #6ea4ff;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.kl-pad {
+  height: 34vmin;
+  max-width: 92vw;
+  font-size: 11px;
+  font-weight: 600;
+}
+@media (max-height: 420px) {
+  .kl {
+    display: none;
+  }
 }
 
 /* --- the HELP briefing: a dialog on the page, in the screen's pixels --------- */

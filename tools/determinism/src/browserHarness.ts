@@ -2,6 +2,7 @@
 // browserVerify.ts and injected into a page; exposes one global that
 // re-simulates a replay and returns its per-tick hash sequence.
 
+import "@metropolis/sim/all-maps";
 import { decodeReplay, simulateReplayHashes } from "@metropolis/sim";
 
 declare global {

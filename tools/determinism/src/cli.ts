@@ -7,6 +7,7 @@
 //
 // Exit code 0 = verified, 1 = mismatch/usage error.
 
+import "@metropolis/sim/all-maps";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {

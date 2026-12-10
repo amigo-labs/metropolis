@@ -23,10 +23,18 @@ import {
   PROJ_ROUND,
   PROJ_SHOCKWAVE,
   PROJ_SPECIAL,
+  getMapById,
+  MAP_REGISTRY,
   PROJ_WARDEN,
 } from "@metropolis/sim";
 import * as THREE from "three";
-import { bucketFor, createGreyboxMeshes, type GreyboxMeshes } from "../src/render/greybox";
+import {
+  bucketFor,
+  CONSOLE_CAPACITY,
+  createGreyboxMeshes,
+  type GreyboxMeshes,
+  TURRET_CAPACITY,
+} from "../src/render/greybox";
 
 /**
  * Max horizontal extent and height of a committed model's body, in metres: its
@@ -185,5 +193,30 @@ describe("projectile stand-ins match the FX models they stand in for", () => {
       expect(b.untinted).toBe(true);
     }
     expect(meshes.projHeavy.untinted).toBeUndefined();
+  });
+});
+
+// The capacities are constants since the client holds only the arenas it has
+// loaded (docs/specs/lazy-maps.md AC-16). The rule they stood for, recomputed
+// from every arena: an arena that outgrows them fails here, not as turrets that
+// shoot and are not drawn.
+describe("the turret and console capacities", () => {
+  test("cover every arena by the rule they were computed with", () => {
+    let turrets = 0;
+    let consoles = 0;
+    for (const info of MAP_REGISTRY) {
+      const map = getMapById(info.id);
+      turrets = Math.max(
+        turrets,
+        map.bases[0].turrets.length +
+          map.bases[1].turrets.length +
+          map.turretSpots.length +
+          map.outpostPlates.length +
+          map.dummySpots.length,
+      );
+      consoles = Math.max(consoles, map.outpostSpots.length);
+    }
+    expect(TURRET_CAPACITY).toBeGreaterThanOrEqual(Math.max(64, Math.ceil(turrets * 1.25)));
+    expect(CONSOLE_CAPACITY).toBeGreaterThanOrEqual(Math.max(8, consoles * 2));
   });
 });

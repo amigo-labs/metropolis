@@ -24,6 +24,7 @@ and the ADR is wrong.
 | [003](003-couch-splitscreen-removed.md) | Couch splitscreen removed; the multi-view renderer stays | accepted |
 | [004](004-p2p-over-turn-relay-as-fallback.md) | Online matches run peer-to-peer over TURN; the Durable Object relay is the fallback | accepted |
 | [005](005-only-the-original-counts.md) | Only the original counts, with named platform exceptions | accepted |
+| [006](006-maps-are-registered-not-bundled.md) | The sim holds a map registry that its host fills; it imports no map data | accepted |
 
 ## Writing a new one
 

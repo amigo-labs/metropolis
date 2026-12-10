@@ -26,26 +26,45 @@ export const TALL_W = 320;
 /** A viewport narrower than this (width / height) gets the one-column page. */
 export const TALL_ASPECT = 0.8;
 
+/** A viewport lower than this (and not portrait) is a phone held sideways. */
+export const SHORT_H = SCREEN_H;
+/** The most a short page is magnified: beyond it the controls only grow. */
+export const SHORT_MAX_SCALE = 1.5;
+
 /**
  * The page the front end is laid out on (ui.md "The screen"): the whole
  * viewport, in the 640 x 480 screen's pixels -- at least 640 x 480 of them,
  * more along whichever axis the viewport has left over, so nothing is
  * letterboxed. A portrait viewport is TALL_W wide and as tall as it comes,
- * the page one scrolling column.
+ * the page one scrolling column. A viewport lower than the screen itself (a
+ * phone held sideways) is fitted by its width instead of shrunk to its
+ * height: the page keeps the screen's 480 pixels and scrolls.
  */
 export interface PageLayout {
   readonly scale: number;
   readonly w: number;
   readonly h: number;
   readonly tall: boolean;
+  /** The page is higher than the viewport and scrolls under it. */
+  readonly short: boolean;
 }
 
 export function pageLayout(viewW: number, viewH: number): PageLayout {
-  if (!(viewW > 0) || !(viewH > 0)) return { scale: 1, w: SCREEN_W, h: SCREEN_H, tall: false };
+  if (!(viewW > 0) || !(viewH > 0)) {
+    return { scale: 1, w: SCREEN_W, h: SCREEN_H, tall: false, short: false };
+  }
   const tall = viewW / viewH < TALL_ASPECT;
+  if (!tall && viewH < SHORT_H) {
+    const scale = Math.min(viewW / SCREEN_W, SHORT_MAX_SCALE);
+    return { scale, w: viewW / scale, h: SCREEN_H, tall, short: true };
+  }
   const scale = tall ? viewW / TALL_W : stageScale(viewW, viewH);
-  return { scale, w: viewW / scale, h: viewH / scale, tall };
+  return { scale, w: viewW / scale, h: viewH / scale, tall, short: false };
 }
+
+/** The scroller a short page lies in: the viewport, moved by a finger. */
+export const SHORT_SCROLL_STYLE =
+  "position:absolute;inset:0;overflow:hidden auto;touch-action:pan-y";
 
 /** The page's CSS: from the viewport's corner, scaled. */
 export function pageStyle(l: PageLayout): string {

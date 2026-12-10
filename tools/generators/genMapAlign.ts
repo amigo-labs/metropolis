@@ -26,6 +26,7 @@
 // tools/generators/test/mapAlign.test.ts re-derives the same numbers from the
 // committed files, so a regenerated .glb or map can never silently drift.
 
+import "@metropolis/sim/all-maps";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getMapById, MAP_REGISTRY, type MapData, worldExtent } from "@metropolis/sim";

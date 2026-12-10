@@ -10,6 +10,7 @@
 // Requires a Chromium binary: CHROMIUM_PATH, else this image's, else the one
 // `bun run browsers` (playwright-core install) downloaded — CI uses the last.
 
+import "@metropolis/sim/all-maps";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeReplay, firstDivergence, simulateReplayHashes } from "@metropolis/sim";

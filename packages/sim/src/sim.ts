@@ -256,7 +256,7 @@ import {
   SKY_WEAPON_MISSILE,
   weaponShotPayload,
 } from "./events";
-import { fnv1aBytes, fnv1aF32, fnv1aInit, fnv1aU32 } from "./hash";
+import { fnv1aF32, fnv1aInit, fnv1aSparse, fnv1aU32 } from "./hash";
 import {
   BTN_ACTION,
   BTN_BACK,
@@ -2961,6 +2961,9 @@ const groundHits = new Int32Array(24);
 const groundKinds = new Int32Array(8);
 const groundFrame = createFrame();
 const groundHit = new Int32Array(3);
+/** One probe's two ends, copied out of the corner tables: no view per probe. */
+const groundFrom = new Int32Array(3);
+const groundTo = new Int32Array(3);
 /** `PLAYER_WALL_PUSH`: a contact's push, each axis, a step. */
 const GROUND_PUSH = 0x24000;
 
@@ -3014,15 +3017,12 @@ function groundPush(state: SimState, p: number, id: number): void {
   for (let i = 0; i < 4; i++) {
     let kind = 0;
     if (set) {
+      for (let k = 0; k < 3; k++) {
+        groundFrom[k] = prev[o + i * 3 + k];
+        groundTo[k] = groundCorners[i * 3 + k];
+      }
       kind =
-        terrainTraceSegment(
-          t,
-          prev.subarray(o + i * 3, o + i * 3 + 3),
-          groundCorners.subarray(i * 3, i * 3 + 3),
-          groundHit,
-          0,
-          state.trace,
-        ) & TRACE_KIND_MASK;
+        terrainTraceSegment(t, groundFrom, groundTo, groundHit, 0, state.trace) & TRACE_KIND_MASK;
     }
     groundKinds[i] = kind;
     groundHits[i * 3] = groundHit[0];
@@ -3030,15 +3030,12 @@ function groundPush(state: SimState, p: number, id: number): void {
   }
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) & 3;
+    for (let k = 0; k < 3; k++) {
+      groundFrom[k] = groundCorners[i * 3 + k];
+      groundTo[k] = groundCorners[j * 3 + k];
+    }
     const kind =
-      terrainTraceSegment(
-        t,
-        groundCorners.subarray(i * 3, i * 3 + 3),
-        groundCorners.subarray(j * 3, j * 3 + 3),
-        groundHit,
-        0,
-        state.trace,
-      ) & TRACE_KIND_MASK;
+      terrainTraceSegment(t, groundFrom, groundTo, groundHit, 0, state.trace) & TRACE_KIND_MASK;
     groundKinds[4 + i] = kind;
     groundHits[(4 + i) * 3] = groundHit[0];
     groundHits[(4 + i) * 3 + 2] = groundHit[2];
@@ -7358,7 +7355,7 @@ export function hash(state: SimState): number {
   }
   h = fnv1aU32(h, ent.high >>> 0);
   h = fnv1aU32(h, ent.freeCount >>> 0);
-  h = fnv1aBytes(h, ent.bytes, 0, ent.fieldBytes);
+  h = fnv1aSparse(h, ent.bytes, ent.words, ent.fieldBytes);
   for (let i = 0; i < ent.freeCount; i++) {
     h = fnv1aU32(h, ent.freeList[i] >>> 0);
   }

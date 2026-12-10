@@ -1,0 +1,4 @@
+# `bun test` registers every arena's map data before any test file runs: the
+# sim's main entry carries none (ADR-006), and the tests resolve arenas by id.
+[test]
+preload = ["./packages/sim/src/allMaps.ts"]

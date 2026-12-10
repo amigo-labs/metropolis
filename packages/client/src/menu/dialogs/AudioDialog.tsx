@@ -30,7 +30,7 @@ export function AudioDialog(props: { audio: AudioEngine; onClose(): void }) {
     props.onClose();
   };
   return (
-    <W9Window layout={L} label={original("Audio")}>
+    <W9Window layout={L} label={original("Audio")} onCancel={props.onClose}>
       <W9Static rect={L.rect(OFF)} text={L.text(OFF)} />
       <W9Static rect={L.rect(MAX)} text={L.text(MAX)} />
       {AUDIO_ROWS.map(([track, label, kind]) => (

@@ -580,7 +580,13 @@ describe("the stage", () => {
     expect(wide.w).toBeCloseTo(853.33, 1);
     expect(wide.tall).toBe(false);
     // 4:3 is the original's screen exactly.
-    expect(pageLayout(1280, 960)).toEqual({ scale: 2, w: 640, h: 480, tall: false });
+    expect(pageLayout(1280, 960)).toEqual({
+      scale: 2,
+      w: 640,
+      h: 480,
+      tall: false,
+      short: false,
+    });
     // Squarer than 4:3: the screen's width, more height.
     expect(pageLayout(1000, 1000).w).toBe(640);
     expect(pageLayout(1000, 1000).h).toBe(640);
@@ -594,6 +600,24 @@ describe("the stage", () => {
       expect(l.w * l.scale).toBeCloseTo(w, 6);
       expect(l.h * l.scale).toBeCloseTo(h, 6);
     }
+  });
+
+  test("a phone held sideways fits the screen's width and scrolls its height", () => {
+    // 844 x 390: shrunk to its height the page would be drawn at 0.81.
+    const l = pageLayout(844, 390);
+    expect(l.short).toBe(true);
+    expect(l.tall).toBe(false);
+    expect(l.scale).toBeCloseTo(844 / 640);
+    expect(l.w).toBeCloseTo(640);
+    expect(l.h).toBe(480); // higher than the viewport's 296: it scrolls
+    expect(l.h * l.scale).toBeGreaterThan(390);
+    // A very wide, low window is not magnified without end.
+    expect(pageLayout(2000, 400).scale).toBe(1.5);
+    expect(pageLayout(2000, 400).w * 1.5).toBeCloseTo(2000);
+    // The screen's own height is not short, and portrait stays portrait.
+    expect(pageLayout(900, 480).short).toBe(false);
+    expect(pageLayout(300, 400).short).toBe(false);
+    expect(pageLayout(300, 400).tall).toBe(true);
   });
 
   test("a portrait viewport is one 320-pixel column", () => {

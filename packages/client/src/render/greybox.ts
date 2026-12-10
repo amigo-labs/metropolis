@@ -8,8 +8,6 @@
 import {
   ANIM_HOVER,
   ARCHETYPE,
-  getMapById,
-  MAP_REGISTRY,
   PROJ_GRENADE,
   PROJ_HEAVY,
   PROJ_HYPER,
@@ -127,36 +125,18 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number) {
  * instances past capacity silently (main.ts), so the result was eight turrets
  * that shoot at you and are simply not drawn.
  *
- * Sized from the map registry rather than per-map because createGreyboxMeshes is
- * called once at boot while the arena can be swapped afterwards — a per-map cap
- * would under-allocate on the next, larger arena.
+ * Sized for the largest arena rather than per-map because createGreyboxMeshes
+ * is called once at boot while the arena can be swapped afterwards — a per-map
+ * cap would under-allocate on the next, larger arena. A constant, not a walk
+ * over the arenas' data: the client holds only the arenas it has loaded
+ * (docs/specs/lazy-maps.md). test/greybox.test.ts recomputes it from all of
+ * them — 1.25 x the worst arena (Venice Beach, 63), never below the historic
+ * 64 — and fails when a new arena outgrows it.
  */
-function turretCapacity(): number {
-  let worst = 0;
-  for (const info of MAP_REGISTRY) {
-    const map = getMapById(info.id);
-    const n =
-      map.bases[0].turrets.length +
-      map.bases[1].turrets.length +
-      map.turretSpots.length +
-      map.outpostPlates.length +
-      map.dummySpots.length;
-    if (n > worst) worst = n;
-  }
-  // Headroom for a future arena, and never below the historic 64 so the small
-  // maps keep their previous allocation exactly.
-  return Math.max(64, Math.ceil(worst * 1.25));
-}
+export const TURRET_CAPACITY = 79;
 
-/** Outpost consoles are one entity per spot; same reasoning as turrets. */
-function consoleCapacity(): number {
-  let worst = 0;
-  for (const info of MAP_REGISTRY) {
-    const n = getMapById(info.id).outpostSpots.length;
-    if (n > worst) worst = n;
-  }
-  return Math.max(8, worst * 2);
-}
+/** Outpost consoles are one entity per spot (4 on every arena), doubled; same check. */
+export const CONSOLE_CAPACITY = 8;
 
 /**
  * Native size of each modelled archetype, from tools/generators/units/manifest.ts
@@ -408,7 +388,7 @@ export function createGreyboxMeshes(scene: THREE.Scene): GreyboxMeshes {
   // Separate InstancedMesh + smaller greybox so Defense stays compact even
   // before / without the Stage B .glb swap. Capacity is registry-sized so PA
   // layouts (72+ turrets) never overflow a single mode bucket.
-  const turretCap = turretCapacity();
+  const turretCap = TURRET_CAPACITY;
   const turretStandard = bucket(scene, turretGeometry, turretCap);
   const turretDefense = bucket(scene, turretDefenseGeometry, turretCap);
   // Split from the one 128-slot bucket the kinds used to share. Sized by what
@@ -448,7 +428,7 @@ export function createGreyboxMeshes(scene: THREE.Scene): GreyboxMeshes {
   roundRow8.untinted = true;
   // A round whose row the client did not see launch, and the shockwave pulse.
   const projectile = bucket(scene, projectileGeometry, 192, true);
-  const consoleBucket = bucket(scene, consoleGeometry, consoleCapacity());
+  const consoleBucket = bucket(scene, consoleGeometry, CONSOLE_CAPACITY);
   const warden = bucket(scene, wardenGeometry, 2);
   return {
     avatarWalker,
