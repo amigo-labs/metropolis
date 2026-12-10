@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MAP_ALIGN } from "./mapAlign.generated";
 import { chunkMapMesh } from "./mapChunks";
+import { fetchPackedGlb } from "./packedGlb";
 
 const loader = new GLTFLoader();
 
@@ -44,7 +45,14 @@ export function loadMapMesh(
   classic = false,
 ): void {
   const url = `/models/${map.id}/${map.id}.glb`;
-  (classic ? classicLoader : loader).loadAsync(url).then(
+  const gltfLoader = classic ? classicLoader : loader;
+  // A production build ships the mesh gzip-packed (scripts/packModels.ts); the
+  // dev server serves public/ as it is. The mesh's textures are files beside
+  // it, so the parse is told its folder.
+  const loading = import.meta.env.PROD
+    ? fetchPackedGlb(url).then((glb) => gltfLoader.parseAsync(glb, `/models/${map.id}/`))
+    : gltfLoader.loadAsync(url);
+  loading.then(
     (gltf) => {
       // A preview swap can outrun this load: the group is already out of the
       // scene and disposed, so attaching (or arming onMaterials for the wrong

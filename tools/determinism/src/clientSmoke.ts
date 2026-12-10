@@ -59,6 +59,9 @@ async function watch(page: Page): Promise<void> {
   page.on("pageerror", (e) => failures.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
     if (m.type() === "error") failures.push(`console: ${m.text()} (${m.location().url})`);
+    // The arena's mesh did not load and the greybox terrain stands in: a match
+    // still runs, so nothing else here would notice (render/meshMap.ts).
+    if (m.text().includes("[meshMap]")) failures.push(`console: ${m.text()}`);
   });
   page.on("requestfailed", (r) => {
     // Chromium aborts its own media requests to re-ask for byte ranges.

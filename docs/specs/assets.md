@@ -64,6 +64,12 @@ forever as a debug render mode (`?render=greybox`).
 ## 4. glTF conventions (Stage B/C)
 
 - One .glb per archetype in `packages/client/public/models/`.
+- **An arena's terrain mesh ships gzip-packed.** The build replaces
+  `models/<mapId>/<mapId>.glb` with `.glb.gz` (63 MB → 7 MB over six arenas) and
+  the client inflates it with `DecompressionStream`, because the host does not
+  compress `model/gltf-binary` on its own and a mesh codec would need WASM, which
+  the Content-Security-Policy forbids (`scripts/packModels.ts`,
+  `src/render/packedGlb.ts`). The dev server serves the plain file.
 - Y-up, meters, origin at ground contact center, +Z facing forward.
 - **Scale: the original's own.** FCOP terrain imports at one grid cell per metre
   and the Cobj extractions are already in those metres, so units, scenery and

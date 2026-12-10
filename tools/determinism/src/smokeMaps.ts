@@ -105,6 +105,10 @@ export async function checkLazyMaps(
   });
   const open = async (): Promise<{ page: Page; asked: string[] }> => {
     const page = await context.newPage();
+    // An arena whose mesh did not load runs on the greybox terrain and warns.
+    page.on("console", (m) => {
+      if (m.text().includes("[meshMap]")) failures.push(`maps: ${m.text()}`);
+    });
     return { page, asked: track(page) };
   };
   try {
