@@ -242,6 +242,25 @@ export function parseLobbyClientMsg(v: unknown): LobbyClientMsg | null {
 
 // --- Logic ----------------------------------------------------------------------
 
+/**
+ * What a seated lobby has to remember across its object's sleep: the object
+ * hibernates between events and wakes with empty memory, so the adapter keeps
+ * this on the host's socket (lobbyDo.ts). Plain JSON, well under the 2 KB a
+ * socket attachment holds.
+ */
+export interface LobbySnapshot {
+  readonly state: "open" | "signaling";
+  readonly lobbyId: string;
+  readonly name: string;
+  readonly visibility: LobbyVisibility;
+  readonly config: MatchConfig;
+  readonly passwordHash: string | null;
+  readonly hostConn: string;
+  readonly joinerConn: string | null;
+  readonly registered: boolean;
+  readonly deadlineAt: number;
+}
+
 export class LobbyLogic {
   private state: LobbyStatus = "idle";
   private lobbyId = "";
@@ -262,6 +281,46 @@ export class LobbyLogic {
 
   get status(): LobbyStatus {
     return this.state;
+  }
+
+  /** The lobby as it must be remembered, or null while there is no host seated. */
+  snapshot(): LobbySnapshot | null {
+    if ((this.state !== "open" && this.state !== "signaling") || !this.hostConn || !this.config) {
+      return null;
+    }
+    return {
+      state: this.state,
+      lobbyId: this.lobbyId,
+      name: this.name,
+      visibility: this.visibility,
+      config: this.config,
+      passwordHash: this.passwordHash,
+      hostConn: this.hostConn,
+      joinerConn: this.joinerConn,
+      registered: this.registered,
+      deadlineAt: this.deadlineAt,
+    };
+  }
+
+  /**
+   * A fresh object picks a remembered lobby up again. `live` are the sockets
+   * that survived the sleep: a joiner no longer among them is gone (the lobby
+   * is open again), any other socket is still waiting to create or join.
+   */
+  restore(snap: LobbySnapshot, live: ReadonlySet<string>): void {
+    const joiner = snap.joinerConn !== null && live.has(snap.joinerConn) ? snap.joinerConn : null;
+    this.state = joiner === null ? "open" : snap.state;
+    this.lobbyId = snap.lobbyId;
+    this.name = snap.name;
+    this.visibility = snap.visibility;
+    this.config = snap.config;
+    this.passwordHash = snap.passwordHash;
+    this.hostConn = snap.hostConn;
+    this.joinerConn = joiner;
+    this.registered = snap.registered;
+    this.deadlineAt = snap.deadlineAt;
+    this.pending.clear();
+    for (const c of live) if (c !== snap.hostConn && c !== joiner) this.pending.add(c);
   }
 
   /** A socket connected; the adapter passes the lobby code from the URL. */

@@ -6,19 +6,30 @@
 // (de)serialization, and executing LobbyEffects (directory register/unregister
 // via the DIRECTORY singleton, alarm scheduling).
 //
-// Lobby state is deliberately in-memory only (no storage billing). If the DO
-// is evicted mid-signaling (sub-minute window, so rare), surviving sockets
-// show up with unknown connIds and are told the lobby closed — both clients
-// simply retry with a fresh code. The persisted alarm still fires and finds
-// nothing to do.
+// Lobby state is deliberately kept out of storage (no storage billing), but it
+// has to outlive this object's memory: with hibernating WebSockets the object
+// sleeps after a few idle seconds and wakes, for the joiner's connect, with
+// nothing in it — a host waiting for a friend to type the code would be "not
+// found". So what the lobby knows (LobbySnapshot) and this session's budget
+// bookkeeping ride on the host's socket attachment, which survives the sleep,
+// and the constructor picks them up again. A socket no snapshot accounts for
+// is told the lobby closed, and its client retries with a fresh code.
 
 import { GATE_SESSION_TURN_MB } from "./gatekeeper";
 import type { Env } from "./index";
-import { LobbyLogic, type LobbyResult, type LobbyServerMsg } from "./lobby";
+import { LobbyLogic, type LobbyResult, type LobbyServerMsg, type LobbySnapshot } from "./lobby";
 import { issueTurnCredentials, type LobbyIceConfig } from "./turn";
 
 interface Attachment {
   connId: string;
+  /** On the host's socket only: the lobby and its session, for the next wake. */
+  kept?: Kept;
+}
+
+interface Kept {
+  lobby: LobbySnapshot;
+  sessionId: string | null;
+  requests: number;
 }
 
 export class LobbyDO implements DurableObject {
@@ -40,7 +51,47 @@ export class LobbyDO implements DurableObject {
   constructor(
     private readonly ctx: DurableObjectState,
     private readonly env: Env,
-  ) {}
+  ) {
+    this.wake();
+  }
+
+  /** After a sleep: the sockets are still here, and the host's holds the lobby. */
+  private wake(): void {
+    let kept: Kept | undefined;
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (!att) continue;
+      this.conns.set(att.connId, ws);
+      if (att.kept) kept = att.kept;
+    }
+    if (!kept) {
+      // Nothing remembered: these sockets are orphans (connIdOf answers null).
+      this.conns.clear();
+      return;
+    }
+    for (const connId of this.conns.keys()) this.known.add(connId);
+    this.logic.restore(kept.lobby, this.known);
+    this.sessionId = kept.sessionId;
+    this.requestCount = kept.requests;
+  }
+
+  /** Writes what the next wake needs onto the host's socket. */
+  private keep(): void {
+    const lobby = this.logic.snapshot();
+    if (!lobby) return;
+    const ws = this.conns.get(lobby.hostConn);
+    if (!ws) return;
+    const kept: Kept = {
+      lobby,
+      sessionId: this.sessionId,
+      requests: this.requestCount + this.internalRequests,
+    };
+    try {
+      ws.serializeAttachment({ connId: lobby.hostConn, kept } satisfies Attachment);
+    } catch {
+      // too large or the socket is gone: the lobby then lasts as long as memory does
+    }
+  }
 
   async fetch(request: Request): Promise<Response> {
     this.requestCount++;
@@ -239,5 +290,6 @@ export class LobbyDO implements DurableObject {
       }
     }
     if (this.logic.status === "closed") await this.gateReconcile();
+    else this.keep();
   }
 }
