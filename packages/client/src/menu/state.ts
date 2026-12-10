@@ -36,8 +36,8 @@ export interface MenuLoading {
   /** Player 1's bindings as they are stored, for the key legend. */
   readonly keys: readonly Binding[];
   /**
-   * The bar is full and the match waits for CONTINUE (solo). A networked start
-   * does not wait: both peers go in together.
+   * The bar is full and the match waits for CONTINUE (solo) or READY
+   * (networked, each peer its own).
    */
   readonly ready: boolean;
 }

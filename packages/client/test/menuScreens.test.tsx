@@ -296,11 +296,12 @@ describe("the animated screens", () => {
     });
     expect(ready).toMatch(/<button[^>]*data-fe="loading:go"[^>]*>Continue/);
     expect(ready).not.toMatch(/<button[^>]*data-fe="loading:go"[^>]*disabled/);
-    // A networked start does not wait: no button.
-    const net = renderApp(baseState({ loading, netStart: {} as MenuState["netStart"] }), {
-      onContinue: () => {},
-    });
-    expect(net).not.toContain("loading:go");
+    // A networked start waits too: each peer presses READY.
+    const net = renderApp(
+      baseState({ loading: { ...loading, ready: true }, netStart: {} as MenuState["netStart"] }),
+      { onContinue: () => {} },
+    );
+    expect(net).toMatch(/<button[^>]*data-fe="loading:go"[^>]*>Ready/);
     expect(net).toContain("loading:keys");
     const pad = renderApp(baseState({ loading: { ...loading, keys: presetTable(0, 1) } }));
     // A gamepad table is a picture of a pad, each bound control named.

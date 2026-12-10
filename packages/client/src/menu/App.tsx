@@ -36,7 +36,7 @@ export interface AppProps {
   overlay?: ComponentChildren;
   /** A panel fired by the keyboard or by an HTML picker (model.ts `activate`). */
   onActivate?: Activate;
-  /** The loading screen's CONTINUE (solo). */
+  /** The loading screen's CONTINUE (solo) or READY (networked). */
   onContinue?: () => void;
   /** The front end's language switch. */
   onLocale?: (locale: Locale) => void;
@@ -69,7 +69,8 @@ export function App(props: AppProps) {
           tip={state.loading.tip}
           keys={state.loading.keys}
           ready={state.loading.ready}
-          onContinue={state.netStart ? undefined : props.onContinue}
+          net={!!state.netStart}
+          onContinue={props.onContinue}
         />
       ) : (
         scrolled(

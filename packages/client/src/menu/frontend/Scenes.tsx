@@ -102,6 +102,8 @@ export function LoadScene(props: {
   keys?: readonly Binding[];
   /** The bar is full: CONTINUE starts the match. */
   ready?: boolean;
+  /** A networked start: the button reads READY, and both peers press theirs. */
+  net?: boolean;
   onContinue?: () => void;
 }) {
   const percent = Math.max(0, Math.min(100, Math.round(props.fill / 2)));
@@ -146,7 +148,7 @@ export function LoadScene(props: {
             disabled={!props.ready}
             onClick={props.onContinue}
           >
-            {t("load.continue")}
+            {t(props.net ? "load.ready" : "load.continue")}
           </button>
         ) : null}
         {props.keys ? <KeyLegend table={props.keys} /> : null}

@@ -327,10 +327,12 @@ word is a message key in both languages (§6):
   does, the three weapons in gold, unbound keys dimmed, the fixed keys (Escape,
   T) included, the rows staggered as a keyboard's are; a joystick's bindings
   on a drawing of a two-stick gamepad (`frontend/PadLegend.tsx`), each bound
-  control named. A solo start **waits
-  under the full bar for CONTINUE** (the button, Enter or Space on it, or a
-  pad's button), so the keys can be read; a networked start does not wait --
-  both peers go in together. An arena that cannot be loaded says so at once.
+  control named. The start **waits
+  under the full bar**: solo for CONTINUE, networked for READY, which each
+  peer presses for itself (the button, Enter or Space on it, or a pad's
+  button). The lockstep steps no tick until both peers are in the match, so
+  the first one in waits there under "Waiting for opponent" and nothing new
+  crosses the wire. An arena that cannot be loaded says so at once.
   The legend is hidden on a viewport under 420 CSS pixels high.
 - **The HELP briefing**: six pages -- the goal, points, buying, outposts and
   heavy units, defending, the walker's controls -- each a looping top-down

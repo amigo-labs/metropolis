@@ -364,7 +364,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       const row = rowOfMap(cfg.mapId);
       state.loading = loadingOf(row >= 0 ? row : config().pick0);
       loadingStart = performance.now();
-      opts.onSelect(cfg.mapId).catch(() => {}); // go() reports a failure
+      going = false;
+      opts.onSelect(cfg.mapId).catch(loadFailed);
     }
     draw();
   };
@@ -385,10 +386,22 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     draw();
   };
 
-  /** The loading screen's CONTINUE: the solo match the front end is set to. */
+  /**
+   * The loading screen's CONTINUE (solo) or READY (networked). Networked, each
+   * peer presses its own: the lockstep steps no tick until both are in the
+   * match, so the first one in waits there for the other ("Waiting for
+   * opponent", main.ts) and nothing new crosses the wire.
+   */
   const proceed = (): void => {
-    if (!state.loading?.ready || state.netStart || going) return;
+    if (!state.loading?.ready || going) return;
     going = true;
+    const agreed = state.netStart;
+    if (agreed) {
+      if (!state.netChoice || !state.lobby) return;
+      const own = state.lobby.slot;
+      go(state.netChoice, agreed.mapId, agreed.loadouts[own], agreed.difficulties[own]);
+      return;
+    }
     const c = config();
     const row = c.pick0;
     go(
@@ -583,14 +596,9 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       }
       if (elapsed >= LOADING_MS + LOADING_HOLD_MS) {
         if (state.loading.fill !== 200) state.loading = { ...state.loading, fill: 200 };
-        const agreed = state.netStart;
-        if (agreed && state.netChoice && state.lobby) {
-          const own = state.lobby.slot;
-          go(state.netChoice, agreed.mapId, agreed.loadouts[own], agreed.difficulties[own]);
-          return;
-        }
-        // Solo: the full bar waits for CONTINUE, so the key legend can be
-        // read (owner's decision 2026-12-10). A pad's button presses it too.
+        // The full bar waits for CONTINUE (solo) or READY (networked), so the
+        // key legend can be read (owner's decision 2026-12-10). A pad's button
+        // presses it too.
         if (!state.loading.ready) {
           state.loading = { ...state.loading, ready: true };
           redraw = true;
