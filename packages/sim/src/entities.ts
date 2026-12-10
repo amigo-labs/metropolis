@@ -11,6 +11,12 @@ export interface EntityStore {
   readonly cap: number;
   /** Whole-buffer byte view; [0, fieldBytes) is the canonically hashable region. */
   readonly bytes: Uint8Array;
+  /**
+   * The same memory as `bytes`, in 32-bit words from byte 0 (the trailing
+   * bytes of a capacity that is not a multiple of 4 are not in it): the state
+   * hash skips the zero words of the unused slots with it (hash.ts fnv1aSparse).
+   */
+  readonly words: Int32Array;
   /** Byte length of the entity-field region (everything except the free-list). */
   readonly fieldBytes: number;
   /** Dense id high watermark: valid ids are [0, high). Grows only. */
@@ -152,6 +158,7 @@ export function createEntityStore(cap: number = MAX_ENTITIES): EntityStore {
   return {
     cap,
     bytes: new Uint8Array(buffer),
+    words: new Int32Array(buffer, 0, buffer.byteLength >>> 2),
     fieldBytes,
     high: 0,
     freeCount: 0,

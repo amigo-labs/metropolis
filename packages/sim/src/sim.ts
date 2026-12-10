@@ -256,7 +256,7 @@ import {
   SKY_WEAPON_MISSILE,
   weaponShotPayload,
 } from "./events";
-import { fnv1aBytes, fnv1aF32, fnv1aInit, fnv1aU32 } from "./hash";
+import { fnv1aF32, fnv1aInit, fnv1aSparse, fnv1aU32 } from "./hash";
 import {
   BTN_ACTION,
   BTN_BACK,
@@ -7358,7 +7358,7 @@ export function hash(state: SimState): number {
   }
   h = fnv1aU32(h, ent.high >>> 0);
   h = fnv1aU32(h, ent.freeCount >>> 0);
-  h = fnv1aBytes(h, ent.bytes, 0, ent.fieldBytes);
+  h = fnv1aSparse(h, ent.bytes, ent.words, ent.fieldBytes);
   for (let i = 0; i < ent.freeCount; i++) {
     h = fnv1aU32(h, ent.freeList[i] >>> 0);
   }
