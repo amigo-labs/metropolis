@@ -4,7 +4,9 @@
 //
 // The limits are the sizes measured when the budget was set (2026-12: one JS
 // bundle of 1077 KB gzip, 4.7 KB of CSS gzip, a 7.6 KB index.html, 190 MB of
-// dist in 739 files, the largest 17.0 MB) plus about a tenth of headroom. A
+// dist in 739 files, the largest 17.0 MB) plus about a tenth of headroom; the
+// first-load limit came with the arenas' map data leaving the bundle (2026-12:
+// 533 KB measured, docs/specs/lazy-maps.md). A
 // change that crosses one is not forbidden — it is a decision: raise the
 // number in the same commit and say why.
 //
@@ -21,8 +23,17 @@ const KB = 1024;
 const MB = 1024 * KB;
 
 export interface BudgetLimits {
-  /** All of dist/assets/*.js, gzip. The game's code plus the bundled sim maps. */
+  /**
+   * All of dist/assets/*.js and the arenas' map data (dist/assets/<arena>-*.json),
+   * gzip: what it counted while the maps were inside the one JS bundle.
+   */
   readonly jsGzip: number;
+  /**
+   * What the bare URL downloads before the menu shows: all of dist/assets/*.js
+   * and the boot arena's map data, gzip (docs/specs/lazy-maps.md AC-17). The
+   * other arenas arrive when they are played.
+   */
+  readonly firstLoadGzip: number;
   /** All of dist/assets/*.css, gzip. */
   readonly cssGzip: number;
   /** index.html as written (it inlines the debug overlay's styles). */
@@ -37,6 +48,7 @@ export interface BudgetLimits {
 
 export const LIMITS: BudgetLimits = {
   jsGzip: 1200 * KB,
+  firstLoadGzip: 600 * KB,
   cssGzip: 8 * KB,
   html: 12 * KB,
   total: 210 * MB,
@@ -46,6 +58,7 @@ export const LIMITS: BudgetLimits = {
 
 export interface BudgetMeasure {
   readonly jsGzip: number;
+  readonly firstLoadGzip: number;
   readonly cssGzip: number;
   readonly html: number;
   readonly total: number;
@@ -53,6 +66,9 @@ export interface BudgetMeasure {
   readonly largestName: string;
   readonly files: number;
 }
+
+/** The arena the bare URL builds its menu world on (the client's URBAN_JUNGLE_ID). */
+const BOOT_ARENA = "urban-jungle";
 
 const fmt = (bytes: number): string =>
   bytes >= 10 * MB ? `${(bytes / MB).toFixed(1)} MB` : `${(bytes / KB).toFixed(1)} KB`;
@@ -64,6 +80,7 @@ export function overBudget(m: BudgetMeasure, limits: BudgetLimits = LIMITS): str
     if (value > limit) out.push(`${name}: ${show(value)} (limit ${show(limit)})`);
   };
   check("JS gzip", m.jsGzip, limits.jsGzip);
+  check("first load gzip", m.firstLoadGzip, limits.firstLoadGzip);
   check("CSS gzip", m.cssGzip, limits.cssGzip);
   check("index.html", m.html, limits.html);
   check("dist total", m.total, limits.total);
@@ -95,15 +112,19 @@ export function measureDist(dist: string): BudgetMeasure {
     }
   };
   walk(dist, "");
-  const gzipOf = (ext: string): number => {
+  const gzipOf = (ext: string, prefix = ""): number => {
     let sum = 0;
     for (const f of readdirSync(join(dist, "assets"))) {
-      if (f.endsWith(ext)) sum += gzipSync(readFileSync(join(dist, "assets", f))).length;
+      if (f.endsWith(ext) && f.startsWith(prefix)) {
+        sum += gzipSync(readFileSync(join(dist, "assets", f))).length;
+      }
     }
     return sum;
   };
+  const js = gzipOf(".js");
   return {
-    jsGzip: gzipOf(".js"),
+    jsGzip: js + gzipOf(".json"),
+    firstLoadGzip: js + gzipOf(".json", `${BOOT_ARENA}-`),
     cssGzip: gzipOf(".css"),
     html: statSync(join(dist, "index.html")).size,
     total,
@@ -121,6 +142,7 @@ if (import.meta.main) {
   }
   const m = measureDist(dist);
   console.log(`JS:         ${fmt(m.jsGzip)} gzip (limit ${fmt(LIMITS.jsGzip)})`);
+  console.log(`first load: ${fmt(m.firstLoadGzip)} gzip (limit ${fmt(LIMITS.firstLoadGzip)})`);
   console.log(`CSS:        ${fmt(m.cssGzip)} gzip (limit ${fmt(LIMITS.cssGzip)})`);
   console.log(`index.html: ${fmt(m.html)} (limit ${fmt(LIMITS.html)})`);
   console.log(

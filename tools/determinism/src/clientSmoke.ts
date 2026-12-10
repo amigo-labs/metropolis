@@ -10,6 +10,7 @@
 //   3. Escape opens the in-game menu,
 //   4. `?lang=de` shows the front end in German,
 //   5. the service worker installs,
+//   6. an arena's map data is loaded when it is needed (smokeMaps.ts),
 // and that none of it logs a console error, throws, requests a missing file or
 // violates the build's Content-Security-Policy.
 //
@@ -25,6 +26,7 @@ import {
   startPreviewServer,
   webglRenderer,
 } from "./browserLaunch";
+import { checkLazyMaps } from "./smokeMaps";
 
 const PORT = Number(process.env.SMOKE_PORT ?? 4173);
 /** START on the offline main group (frontendData: main_offline, panel 11). */
@@ -174,6 +176,9 @@ try {
   });
   if (!sw) failures.push("service worker did not become ready");
   else console.log("service worker: ready");
+
+  // 6. The arenas' map data is loaded on demand (docs/specs/lazy-maps.md).
+  await checkLazyMaps(browser, server.base, failures);
 } catch (err) {
   failures.push(String(err));
 } finally {

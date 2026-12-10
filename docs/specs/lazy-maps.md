@@ -202,28 +202,61 @@ Terms used below:
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
-| AC-12 |      | open   |        |
-| AC-13 |      | open   |        |
-| AC-14 |      | open   |        |
-| AC-15 |      | open   |        |
-| AC-16 |      | open   |        |
-| AC-17 |      | open   |        |
-| AC-18 |      | open   |        |
-| AC-19 |      | open   |        |
+| AC-01 | `packages/sim/test/mapRegistry.test.ts` "bundles no arena data; the all-arenas module bundles all of it" | built |        |
+| AC-02 | `packages/sim/test/mapRegistry.test.ts` "answers with what loadMapFromJson builds from the committed JSON" | built |        |
+| AC-03 | `packages/sim/test/mapRegistry.test.ts` "says a selectable arena is not loaded, and an unknown id is unknown" | built |        |
+| AC-04 | `packages/sim/test/mapRegistry.test.ts` "lists the six selectable arenas, in order, without their data" | built |        |
+| AC-05 | `packages/sim/test/mapRegistry.test.ts` "resolves the built-in test maps" | built |        |
+| AC-06 | `packages/sim/test/mapRegistry.test.ts` "keeps the first registration of an id" | built |        |
+| AC-07 | `bun test`, `bun run replay:verify`, `bun run replay:verify:browser` (full gates); no file under `packages/sim/test/goldens/` and no `SIM_VERSION` in the diff | built |        |
+| AC-08 | `packages/sim/test/mapRegistry.test.ts` "register every arena wherever they resolve one by id"; `bun run typecheck`, `replay:verify`, `balance:pa`, `gen:mapalign` (output unchanged) | built |        |
+| AC-09 | `bun run build && bun run smoke`: `tools/determinism/src/smokeMaps.ts` "the menu asked for Urban Jungle only" | built |        |
+| AC-10 | smoke: `smokeMaps.ts` "each arena's deep link asked for its own data and ran" | built |        |
+| AC-11 | smoke: `smokeMaps.ts` "a failed START stays in the menu, the next one loads and runs" (the menu is opened on La Cantina, START is on Urban Jungle) | built |        |
+| AC-12 | smoke: `smokeMaps.ts` "an online URL asks for all six arenas before it connects" (`?online=` and `?p2p=`); the menu's HOST / JOIN goes through the same `withAllArenas` (main.ts `openNet`) | built |        |
+| AC-13 | smoke: `smokeMaps.ts` "a failed START stays in the menu, …" (German text, no match, OK, START again); `packages/client/test/arenaLoader.test.ts` "a failed request registers nothing", "the next call asks again, …"; both languages: `packages/client/test/i18n.test.tsx` | built |        |
+| AC-14 | smoke: `smokeMaps.ts` "an online URL with an arena missing does not connect and says why"; `arenaLoader.test.ts` "all arenas: one failing rejects, the others stay, a retry asks only for it" | built |        |
+| AC-15 | smoke: `smokeMaps.ts` "a boot arena that cannot be loaded says so" (English and German) | built |        |
+| AC-16 | `packages/client/test/greybox.test.ts` "cover every arena by the rule they were computed with" | built |        |
+| AC-17 | `tools/determinism/test/clientBudget.test.ts` "the first load is the code and the boot arena; …", "the first load is under 600 KB gzip …"; `bun run build && bun run budget` (532.6 KB) | built |        |
+| AC-18 | `clientBudget.test.ts` "the first load is under 600 KB gzip and all code and maps stay under 1200 KB"; `bun run build && bun run smoke` | built |        |
+| AC-19 | `packages/sim/test/mapRegistry.test.ts` "refuses data whose id is no selectable arena" | built |        |
 
 ## Decisions
 
 - 2026-12-10 (owner): load map data per arena; online registers all arenas
   before connecting; a failed load keeps the player in the menu with a
   message. Architecture in ADR-006.
+- 2026-12-10 (build): an arena's map data is a JSON file of the build that the
+  client fetches (`packages/client/src/arenaLoader.ts`), not a JavaScript
+  chunk it imports: a failed `fetch` can simply be repeated (a failed dynamic
+  import is cached by some browsers), a file of another deployment or a
+  fallback page is recognised as "not this arena's data", and `JSON.parse` is
+  the fastest way to read 1–2 MB of it.
+- 2026-12-10 (build): `registerMap` runs the sim's validation
+  (`loadMapFromJson`) before it registers, so "what arrives is rejected"
+  registers nothing without the client knowing the format.
+- 2026-12-10 (build): on an online URL whose **boot arena** cannot be loaded,
+  the text appears as the page-level message of AC-15, not on the connection
+  card of AC-14: the card belongs to the world, and there is no world without
+  the boot arena. Another arena failing shows it on the card. The text is the
+  same.
+- 2026-12-10 (build): the size budget's "JS" figure counts the arenas' JSON
+  files along with `*.js`, so its 1200 KB limit guards what it guarded while
+  the maps were inside the bundle; "first load" is the new figure.
+- 2026-12-10 (build): the service worker was registered on the page's `load`
+  event. The boot now waits for the arena's data, so `load` can be past by
+  then; it registers at once in that case (found by the smoke test).
+- 2026-12-10 (build): `bun test` registers all arenas through a preload
+  (`bunfig.toml`); what the registry and the loader do with nothing registered
+  is tested in a process of its own (`mapRegistryHarness.ts`,
+  `arenaLoaderHarness.ts`).
+- 2026-12-10 (build): red runs. The registry tests failed first on the missing
+  API (`Export named 'isMapRegistered' not found`), then AC-08's on the twelve
+  tool modules without the import. The loader, budget and browser checks were
+  written with their code; the smoke test's first run was red on the service
+  worker above.
+- New public API: sim `registerMap`, `isMapRegistered`, entry
+  `@metropolis/sim/all-maps`; client `ensureArena`, `ensureAllArenas`,
+  `TURRET_CAPACITY`, `CONSOLE_CAPACITY`; `MenuOptions.onSelect` returns a
+  promise; budget `firstLoadGzip`; texts `arena.loadFailed`, `box.arena`.
