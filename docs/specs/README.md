@@ -45,7 +45,7 @@ The workflow was adopted on 2026-12-08; everything before it was built from
 
 | Order | Spec | Status | Depends on |
 | ----- | ---- | ------ | ---------- |
-| 1 | [lazy-maps.md](lazy-maps.md) — the client loads an arena's map data on demand | todo | ADR-006 |
+| 1 | [lazy-maps.md](lazy-maps.md) — the client loads an arena's map data on demand | implemented | ADR-006 |
 
 ## Backlog: gaps not yet written as specs
 

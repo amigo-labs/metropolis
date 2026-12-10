@@ -1,5 +1,5 @@
 ---
-status: todo
+status: implemented
 created: 2026-12-10
 size: M
 design: [architecture.md §2 (sim API, map data), ui.md §1 (menu world), ui.md §6 (languages), netcode.spec.md §1]
@@ -88,73 +88,89 @@ Terms used below:
 
 ## Acceptance criteria
 
-- [ ] AC-01 (always): The sim's main entry (`@metropolis/sim`) imports no map
+- [x] AC-01 (always): The sim's main entry (`@metropolis/sim`) imports no map
       data: a bundle of a module that imports only that entry contains none of
       the six arenas' data.
-- [ ] AC-02 (event): When a selectable arena's committed map JSON is
+- [x] AC-02 (event): When a selectable arena's committed map JSON is
       registered, then `getMapById` with its id returns a `MapData` deep-equal
       to `loadMapFromJson` of that JSON, for each of the six arenas.
-- [ ] AC-03 (error): If `getMapById` is called with the id of a selectable
+- [x] AC-03 (error): If `getMapById` is called with the id of a selectable
       arena that is not registered, then it throws an error that names the id
       and says the arena is not loaded; an id that is no arena at all still
       throws `unknown map id`.
-- [ ] AC-04 (always): `MAP_REGISTRY` lists the six selectable arenas with id and
+- [x] AC-04 (always): `MAP_REGISTRY` lists the six selectable arenas with id and
       display name, in today's order, with no arena registered.
-- [ ] AC-05 (always): The sim's test map and the layered test map resolve by id
+- [x] AC-05 (always): The sim's test map and the layered test map resolve by id
       with nothing registered.
-- [ ] AC-06 (event): When an id is registered a second time, then the second
+- [x] AC-06 (event): When an id is registered a second time, then the second
       registration changes nothing and does not throw (the first data stays).
-- [ ] AC-19 (error): If map data is registered whose id is not a selectable
+- [x] AC-19 (error): If map data is registered whose id is not a selectable
       arena, then `registerMap` throws and registers nothing.
-- [ ] AC-07 (always): `bun test`, `bun run replay:verify` and
+- [x] AC-07 (always): `bun test`, `bun run replay:verify` and
       `bun run replay:verify:browser` pass with every golden hash file
       unchanged and `SIM_VERSION` unchanged.
-- [ ] AC-08 (always): The tools still resolve arenas: `bun run typecheck`,
+- [x] AC-08 (always): The tools still resolve arenas: `bun run typecheck`,
       `bun run replay:verify`, `bun run balance:pa` and `bun run gen:mapalign`
       exit 0, `gen:mapalign` leaves its generated file byte-identical, and no
       module under `tools/` calls `getMapById` without the all-arenas module
       imported in its program (a test over the tool sources checks it).
-- [ ] AC-09 (event): When the built client is opened at its bare URL, then the
+- [x] AC-09 (event): When the built client is opened at its bare URL, then the
       menu shows and the browser has requested the map data of exactly one
       arena (the boot arena, Urban Jungle).
-- [ ] AC-10 (event): When the built client is opened with `?play=1&map=<id>`
+- [x] AC-10 (event): When the built client is opened with `?play=1&map=<id>`
       (no online URL) for each of the six arenas, then the match runs (the sim
       ticks) and the browser has requested the map data of that arena only.
-- [ ] AC-11 (event): When a solo match is started from the menu on an arena
+- [x] AC-11 (event): When a solo match is started from the menu on an arena
       other than the first screen's, then that arena's map data is requested
       then, and the match runs on it.
-- [ ] AC-12 (event): When the client opens an online match (relay or
+- [x] AC-12 (event): When the client opens an online match (relay or
       peer-to-peer, online URL or menu), then the browser has requested all six
       arenas' map data, and they are registered, before its first request to
       the relay or lobby (observed in the browser test as request order).
-- [ ] AC-13 (error): If an arena's map data cannot be loaded when a solo match
+- [x] AC-13 (error): If an arena's map data cannot be loaded when a solo match
       is started from the menu, then no match starts, the menu shows a message
       that says the arena could not be loaded, in the client's language
       (English and German), and its controls still respond; starting again
       requests the data again.
-- [ ] AC-14 (error): If any arena's map data cannot be loaded when an online
+- [x] AC-14 (error): If any arena's map data cannot be loaded when an online
       match is opened (online URL at boot included), then the client makes no
       request to the relay or lobby and shows the same could-not-be-loaded text
       where it shows a failed connection today, in the client's language; the
       arenas that did load stay registered, and opening again requests the
       missing ones.
-- [ ] AC-15 (error): If the boot arena's map data cannot be loaded at boot on
+- [x] AC-15 (error): If the boot arena's map data cannot be loaded at boot on
       a URL that is not an online URL (`?play=1` deep links included), then the
       page shows the could-not-be-loaded text in the client's language instead
       of an empty or frozen screen.
-- [ ] AC-16 (always): The renderer's turret and console instance capacities are
+- [x] AC-16 (always): The renderer's turret and console instance capacities are
       at least what the rule in force before this spec gives over the six
       arenas (turrets: 1.25 × the largest per-arena sum of both bases' turrets,
       turret spots, outpost plates and dummy spots, rounded up, at least 64;
       consoles: 2 × the largest per-arena number of outpost spots, at least
       8), checked by a test over all arenas, and are known without any arena's
       data registered.
-- [ ] AC-17 (always): The JavaScript the bare URL downloads before the menu
+- [x] AC-17 (always): The JavaScript the bare URL downloads before the menu
       shows (the entry file, everything it imports statically and the first
       screen's map data) stays under 600 KB gzip, checked by
       `bun run build && bun run budget`.
-- [ ] AC-18 (always): The size budget's limit on all JavaScript stays at
+- [x] AC-18 (always): The size budget's limit on all JavaScript stays at
       1200 KB gzip, and `bun run build && bun run smoke` passes.
+
+## Summary
+
+> Completed: 2026-12-10
+
+- The sim's main entry imports no arena data: it keeps a registry
+  (`registerMap`, `isMapRegistered`), `getMapById` answers synchronously for
+  registered arenas and the built-in test maps, and `@metropolis/sim/all-maps`
+  registers all six for tools and tests (ADR-006).
+- The client fetches an arena's JSON when it is needed (`arenaLoader.ts`): the
+  boot arena before the world is built, another arena at a solo START, all six
+  before an online match connects.
+- A load that fails starts nothing and says so in English or German: a box in
+  the menu, the lobby's status line or card online, a page message at boot.
+- The renderer's turret and console capacities are checked constants, and the
+  size budget has a first-load figure (532.6 KB gzip measured, limit 600 KB).
 
 ## Technical notes
 
@@ -202,25 +218,25 @@ Terms used below:
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `packages/sim/test/mapRegistry.test.ts` "bundles no arena data; the all-arenas module bundles all of it" | built |        |
-| AC-02 | `packages/sim/test/mapRegistry.test.ts` "answers with what loadMapFromJson builds from the committed JSON" | built |        |
-| AC-03 | `packages/sim/test/mapRegistry.test.ts` "says a selectable arena is not loaded, and an unknown id is unknown" | built |        |
-| AC-04 | `packages/sim/test/mapRegistry.test.ts` "lists the six selectable arenas, in order, without their data" | built |        |
-| AC-05 | `packages/sim/test/mapRegistry.test.ts` "resolves the built-in test maps" | built |        |
-| AC-06 | `packages/sim/test/mapRegistry.test.ts` "keeps the first registration of an id" | built |        |
-| AC-07 | `bun test`, `bun run replay:verify`, `bun run replay:verify:browser` (full gates); no file under `packages/sim/test/goldens/` and no `SIM_VERSION` in the diff | built |        |
-| AC-08 | `packages/sim/test/mapRegistry.test.ts` "register every arena wherever they resolve one by id"; `bun run typecheck`, `replay:verify`, `balance:pa`, `gen:mapalign` (output unchanged) | built |        |
-| AC-09 | `bun run build && bun run smoke`: `tools/determinism/src/smokeMaps.ts` "the menu asked for Urban Jungle only" | built |        |
-| AC-10 | smoke: `smokeMaps.ts` "each arena's deep link asked for its own data and ran" | built |        |
-| AC-11 | smoke: `smokeMaps.ts` "a failed START stays in the menu, the next one loads and runs" (the menu is opened on La Cantina, START is on Urban Jungle; the pushed URL names `map=urban-jungle`) | built |        |
-| AC-12 | smoke: `smokeMaps.ts` "an online URL asks for all six arenas before it connects" (`?online=`, `?p2p=`) and "HOST from the menu loads every arena first, and says when one is missing" (room code and lobby) | built |        |
-| AC-13 | smoke: `smokeMaps.ts` "a failed START stays in the menu, …" (German text, no match, OK, START again); `packages/client/test/arenaLoader.test.ts` "a failed request registers nothing", "the next call asks again, …"; both languages: `packages/client/test/i18n.test.tsx` | built |        |
-| AC-14 | smoke: `smokeMaps.ts` "an online URL with an arena missing does not connect and says why", "an online URL whose boot arena is missing says so on the same card", "HOST from the menu loads every arena first, and says when one is missing" (no relay request, the text in the dialog's status line, a second HOST asks for the missing arena only); `arenaLoader.test.ts` "all arenas: one failing rejects, the others stay, a retry asks only for it" | built |        |
-| AC-15 | smoke: `smokeMaps.ts` "a boot arena that cannot be loaded says so" (English and German) | built |        |
-| AC-16 | `packages/client/test/greybox.test.ts` "cover every arena by the rule they were computed with" | built |        |
-| AC-17 | `tools/determinism/test/clientBudget.test.ts` "the first load is the code and the boot arena; …", "the first load is under 600 KB gzip …"; `bun run build && bun run budget` (532.6 KB) | built |        |
-| AC-18 | `clientBudget.test.ts` "the first load is under 600 KB gzip and all code and maps stay under 1200 KB"; `bun run build && bun run smoke` | built |        |
-| AC-19 | `packages/sim/test/mapRegistry.test.ts` "refuses data whose id is no selectable arena" | built |        |
+| AC-01 | `packages/sim/test/mapRegistry.test.ts` "bundles no arena data; the all-arenas module bundles all of it" | verified | 44a4127 |
+| AC-02 | `packages/sim/test/mapRegistry.test.ts` "answers with what loadMapFromJson builds from the committed JSON" | verified | 44a4127 |
+| AC-03 | `packages/sim/test/mapRegistry.test.ts` "says a selectable arena is not loaded, and an unknown id is unknown" | verified | 44a4127 |
+| AC-04 | `packages/sim/test/mapRegistry.test.ts` "lists the six selectable arenas, in order, without their data" | verified | 44a4127 |
+| AC-05 | `packages/sim/test/mapRegistry.test.ts` "resolves the built-in test maps" | verified | 44a4127 |
+| AC-06 | `packages/sim/test/mapRegistry.test.ts` "keeps the first registration of an id" | verified | 44a4127 |
+| AC-07 | `bun test`, `bun run replay:verify`, `bun run replay:verify:browser` (full gates); no file under `packages/sim/test/goldens/` and no `SIM_VERSION` in the diff | verified | 44a4127 |
+| AC-08 | `packages/sim/test/mapRegistry.test.ts` "register every arena wherever they resolve one by id"; `bun run typecheck`, `replay:verify`, `balance:pa`, `gen:mapalign` (output unchanged) | verified | 44a4127 |
+| AC-09 | `bun run build && bun run smoke`: `tools/determinism/src/smokeMaps.ts` "the menu asked for Urban Jungle only" | verified | 9ac4459 |
+| AC-10 | smoke: `smokeMaps.ts` "each arena's deep link asked for its own data and ran" | verified | 9ac4459 |
+| AC-11 | smoke: `smokeMaps.ts` "a failed START stays in the menu, the next one loads and runs" (the menu is opened on La Cantina, START is on Urban Jungle; the pushed URL names `map=urban-jungle`) | verified | 44a4127 |
+| AC-12 | smoke: `smokeMaps.ts` "an online URL asks for all six arenas before it connects" (`?online=`, `?p2p=`) and "HOST from the menu loads every arena first, and says when one is missing" (room code and lobby) | verified | 44a4127 |
+| AC-13 | smoke: `smokeMaps.ts` "a failed START stays in the menu, …" (German text, no match, OK, START again); `packages/client/test/arenaLoader.test.ts` "a failed request registers nothing", "the next call asks again, …"; both languages: `packages/client/test/i18n.test.tsx` | verified | 44a4127 |
+| AC-14 | smoke: `smokeMaps.ts` "an online URL with an arena missing does not connect and says why", "an online URL whose boot arena is missing says so on the same card", "HOST from the menu loads every arena first, and says when one is missing" (no relay request, the text in the dialog's status line, a second HOST asks for the missing arena only); `arenaLoader.test.ts` "all arenas: one failing rejects, the others stay, a retry asks only for it" | verified | 44a4127 |
+| AC-15 | smoke: `smokeMaps.ts` "a boot arena that cannot be loaded says so" (English and German) | verified | 44a4127 |
+| AC-16 | `packages/client/test/greybox.test.ts` "cover every arena by the rule they were computed with" | verified | 44a4127 |
+| AC-17 | `tools/determinism/test/clientBudget.test.ts` "the first load is the code and the boot arena; …", "the first load is under 600 KB gzip …"; `bun run build && bun run budget` (532.6 KB) | verified | 9ac4459 |
+| AC-18 | `clientBudget.test.ts` "the first load is under 600 KB gzip and all code and maps stay under 1200 KB"; `bun run build && bun run smoke` | verified | 9ac4459 |
+| AC-19 | `packages/sim/test/mapRegistry.test.ts` "refuses data whose id is no selectable arena" | verified | 44a4127 |
 
 ## Decisions
 
