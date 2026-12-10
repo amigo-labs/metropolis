@@ -170,6 +170,9 @@ Offered where the main pointer is a finger (`(pointer: coarse)`), or by
 `?touch=1`; `?touch=0` switches them off. They are up exactly while the keys
 are the game's (a live match, not paused, no menu), and gone otherwise.
 
+Sized in units of 1.3 % of the viewport's short side (capped so both clusters
+fit side by side): the gun button is about 106 CSS px on a 390 px high phone.
+
 - **Left thumb:** a stick that is the original's four digital buttons, not
   an axis: forward, back, turn left, turn right, any two at once in eight
   45-degree slices, with a dead zone of 0.3 of its radius

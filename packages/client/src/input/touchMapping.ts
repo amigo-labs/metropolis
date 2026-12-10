@@ -53,7 +53,7 @@ export interface TouchButtonSpec {
   /** The bits it holds down; 0 for a tap. */
   readonly bits: number;
   readonly tap?: TouchTap;
-  /** Where it sits, in vmin: its size and its distance from two edges. */
+  /** Where it sits, in layout units (touch.css --tu): its size and its distance from two edges. */
   readonly size: number;
   /** "centre": `x` is the offset of its left edge from the middle. */
   readonly side: "left" | "right" | "centre";
@@ -194,7 +194,7 @@ export const TOUCH_BUTTONS: readonly TouchButtonSpec[] = [
   },
 ];
 
-/** The stick's place and size, vmin from the left and bottom edges. */
+/** The stick's place and size, layout units from the left and bottom edges. */
 export const TOUCH_STICK = { size: 38, x: 9, y: 13 } as const;
 
 /**

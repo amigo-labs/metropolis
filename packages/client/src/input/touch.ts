@@ -25,6 +25,9 @@ export interface TouchControls {
   setActive(on: boolean): void;
 }
 
+/** A length of the layout's unit (touch.css --tu) as CSS. */
+const u = (n: number): string => `calc(${n} * var(--tu))`;
+
 export function createTouchControls(parent: HTMLElement): TouchControls {
   const root = document.createElement("div");
   root.className = "tc";
@@ -33,7 +36,7 @@ export function createTouchControls(parent: HTMLElement): TouchControls {
   const stick = document.createElement("div");
   stick.className = "tc-stick";
   stick.dataset.touch = "stick";
-  stick.style.cssText = `left:${TOUCH_STICK.x}vmin;bottom:${TOUCH_STICK.y}vmin;width:${TOUCH_STICK.size}vmin;height:${TOUCH_STICK.size}vmin`;
+  stick.style.cssText = `left:${u(TOUCH_STICK.x)};bottom:${u(TOUCH_STICK.y)};width:${u(TOUCH_STICK.size)};height:${u(TOUCH_STICK.size)}`;
   const knob = document.createElement("div");
   knob.className = "tc-knob";
   stick.appendChild(knob);
@@ -46,8 +49,8 @@ export function createTouchControls(parent: HTMLElement): TouchControls {
     el.className = spec.tap ? "tc-b tc-b--tap" : "tc-b";
     el.dataset.touch = spec.id;
     const x =
-      spec.side === "centre" ? `left:calc(50% + ${spec.x}vmin)` : `${spec.side}:${spec.x}vmin`;
-    el.style.cssText = `${x};${spec.from}:${spec.y}vmin;width:${spec.size}vmin;height:${spec.size}vmin;font-size:${spec.size * 0.145}vmin`;
+      spec.side === "centre" ? `left:calc(50% + ${u(spec.x)})` : `${spec.side}:${u(spec.x)}`;
+    el.style.cssText = `${x};${spec.from}:${u(spec.y)};width:${u(spec.size)};height:${u(spec.size)};font-size:${u(spec.size * 0.145)}`;
     root.appendChild(el);
     els.push(el);
   }
