@@ -140,6 +140,12 @@ try {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.up();
+  // The loading screen shows player 1's keys and waits for CONTINUE.
+  await page.waitForSelector('[data-fe="loading:go"]:not(:disabled)', { timeout: 30_000 });
+  const keyW = await page.locator('[data-fe="loading:keys"] .kl-key', { hasText: "W" }).count();
+  if (keyW < 1) failures.push("loading: no key legend");
+  await shot(page, "smoke-loading");
+  await page.click('[data-fe="loading:go"]');
   await page.waitForURL(/[?&]warden=\d+/, { timeout: 60_000 });
   await page.waitForSelector(".mhud", { timeout: 60_000 });
   const first = await hudTick(page);

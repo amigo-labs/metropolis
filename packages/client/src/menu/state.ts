@@ -4,6 +4,7 @@
 // of it, which is what lets `bun test` render the screen to a string.
 
 import type { MatchConfig } from "@metropolis/sim";
+import type { Binding } from "../input/bindings";
 import type { FeScreen } from "./frontend/model";
 import type { NetLobby } from "./frontend/netLobby";
 import type { MenuChoice } from "./routing";
@@ -32,6 +33,13 @@ export interface MenuLoading {
   readonly tip: number;
   /** The bar's fill, 0..200 as the original's. */
   readonly fill: number;
+  /** Player 1's bindings as they are stored, for the key legend. */
+  readonly keys: readonly Binding[];
+  /**
+   * The bar is full and the match waits for CONTINUE (solo). A networked start
+   * does not wait: both peers go in together.
+   */
+  readonly ready: boolean;
 }
 
 export interface MenuState {

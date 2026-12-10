@@ -13,11 +13,15 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "preact-render-to-string";
 import { setLocale } from "../src/i18n/locale";
+import { presetTable } from "../src/input/bindings";
 import { App, type AppProps } from "../src/menu/App";
 import { FE_GROUPS } from "../src/menu/frontend/frontendData.generated";
 import { createScreen, enterSet, newGameConfig } from "../src/menu/frontend/model";
 import { HELP_PAGES, HelpPanel } from "../src/menu/frontend/Scenes";
 import type { MenuState } from "../src/menu/state";
+
+/** Player 1 on the default preset, as the loading screen is handed it. */
+const KEYS = presetTable(0, 3);
 
 function baseState(patch: Partial<MenuState> = {}): MenuState {
   return {
@@ -218,7 +222,9 @@ describe("the main screen", () => {
   });
 
   test("the loading screen: the arena's name, the bar's fill and a tip, no bitmap", () => {
-    const html = renderApp(baseState({ loading: { name: "Urban Jungle", tip: 3, fill: 120 } }));
+    const html = renderApp(
+      baseState({ loading: { name: "Urban Jungle", tip: 3, fill: 120, keys: KEYS, ready: false } }),
+    );
     expect(html).toContain('data-fe="loading"');
     expect(html).toContain(">Urban Jungle<");
     expect(html).toMatch(/data-fe="loading:fill" style="width:60%"/);
@@ -230,7 +236,9 @@ describe("the main screen", () => {
 
   test("every tip index lands on a tip", () => {
     for (const tip of [0, 5, 6, -1, 17]) {
-      const html = renderApp(baseState({ loading: { name: "x", tip, fill: 0 } }));
+      const html = renderApp(
+        baseState({ loading: { name: "x", tip, fill: 0, keys: KEYS, ready: false } }),
+      );
       expect(html).toMatch(/class="sc-load-tip-head">Tip:<\/span> \S/);
     }
   });
@@ -273,6 +281,36 @@ describe("the animated screens", () => {
     expect(html).toContain(">6 / 6<");
   });
 
+  test("the loading screen shows player 1's keys and waits for CONTINUE", () => {
+    const loading = { name: "Urban Jungle", tip: 0, fill: 200, keys: KEYS, ready: false };
+    const filling = renderApp(baseState({ loading }), { onContinue: () => {} });
+    // Every key of the WASD preset with what it does; the weapons marked.
+    expect(filling).toMatch(/class="kl-key"[^>]*><b>W<\/b><i>Forward<\/i>/);
+    expect(filling).toMatch(/class="kl-key is-fire"[^>]*><b>J<\/b><i>Gun<\/i>/);
+    expect(filling).toMatch(/class="kl-key"[^>]*><b>T<\/b><i>Transform<\/i>/);
+    expect(filling).toMatch(/class="kl-key is-off"[^>]*><b>G<\/b><\/span>/);
+    // CONTINUE is there but dead until the bar is full.
+    expect(filling).toMatch(/<button[^>]*data-fe="loading:go"[^>]*disabled[^>]*>Continue/);
+    const ready = renderApp(baseState({ loading: { ...loading, ready: true } }), {
+      onContinue: () => {},
+    });
+    expect(ready).toMatch(/<button[^>]*data-fe="loading:go"[^>]*>Continue/);
+    expect(ready).not.toMatch(/<button[^>]*data-fe="loading:go"[^>]*disabled/);
+    // A networked start does not wait: no button.
+    const net = renderApp(baseState({ loading, netStart: {} as MenuState["netStart"] }), {
+      onContinue: () => {},
+    });
+    expect(net).not.toContain("loading:go");
+    expect(net).toContain("loading:keys");
+    const pad = renderApp(baseState({ loading: { ...loading, keys: presetTable(0, 1) } }));
+    // A gamepad table is a picture of a pad, each bound control named.
+    expect(pad).toMatch(/<svg class="kl-pad"/);
+    expect(pad).toMatch(/<text[^>]*>↑ Forward<\/text>/);
+    expect(pad).toMatch(/<text[^>]*fill="#ffd166"[^>]*>Gun<\/text>/);
+    expect(pad.match(/<text/g)?.length).toBe(14);
+    expect(pad).not.toContain("<b>Esc</b>");
+  });
+
   test("the briefing and the loading screen speak German", () => {
     setLocale("de");
     try {
@@ -280,7 +318,9 @@ describe("the animated screens", () => {
       expect(help).toContain("So wird gespielt");
       expect(help).toContain("Bring einen Panzer in die gegnerische Basis");
       expect(help).toContain(">Weiter<");
-      const load = renderApp(baseState({ loading: { name: "La Cantina", tip: 0, fill: 0 } }));
+      const load = renderApp(
+        baseState({ loading: { name: "La Cantina", tip: 0, fill: 0, keys: KEYS, ready: false } }),
+      );
       expect(load).toContain("Einsatz in");
       expect(load).toContain("Tipp:");
     } finally {

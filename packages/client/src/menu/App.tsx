@@ -36,6 +36,8 @@ export interface AppProps {
   overlay?: ComponentChildren;
   /** A panel fired by the keyboard or by an HTML picker (model.ts `activate`). */
   onActivate?: Activate;
+  /** The loading screen's CONTINUE (solo). */
+  onContinue?: () => void;
   /** The front end's language switch. */
   onLocale?: (locale: Locale) => void;
 }
@@ -61,7 +63,14 @@ export function App(props: AppProps) {
   return (
     <div class={`fe-root${page.tall ? " is-tall" : ""}`}>
       {state.loading ? (
-        <LoadScene name={state.loading.name} fill={state.loading.fill} tip={state.loading.tip} />
+        <LoadScene
+          name={state.loading.name}
+          fill={state.loading.fill}
+          tip={state.loading.tip}
+          keys={state.loading.keys}
+          ready={state.loading.ready}
+          onContinue={state.netStart ? undefined : props.onContinue}
+        />
       ) : (
         scrolled(
           page.short,

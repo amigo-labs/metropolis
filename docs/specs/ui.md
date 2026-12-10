@@ -320,6 +320,18 @@ word is a message key in both languages (§6):
   sweeping radar with red, blue and neutral blips, the bar with its percentage
   (the original's `progress * 200 / 1024`, timed over 2.4 s) and one of six
   tips about the rules, drawn at random.
+  Under the tip it shows **player 1's keys** (owner's decision 2026-12-10,
+  `frontend/KeyLegend.tsx`, `input/keyLegend.ts`): the stored bindings drawn as
+  the keys sit on a keyboard -- the letter block with Escape, the arrow keys
+  and the keypad when one of theirs is bound -- each bound key with what it
+  does, the three weapons in gold, unbound keys dimmed, the fixed keys (Escape,
+  T) included, the rows staggered as a keyboard's are; a joystick's bindings
+  on a drawing of a two-stick gamepad (`frontend/PadLegend.tsx`), each bound
+  control named. A solo start **waits
+  under the full bar for CONTINUE** (the button, Enter or Space on it, or a
+  pad's button), so the keys can be read; a networked start does not wait --
+  both peers go in together. An arena that cannot be loaded says so at once.
+  The legend is hidden on a viewport under 420 CSS pixels high.
 - **The HELP briefing**: six pages -- the goal, points, buying, outposts and
   heavy units, defending, the walker's controls -- each a looping top-down
   diagram (the two bases, the road, tanks, turrets, the walker) over a title

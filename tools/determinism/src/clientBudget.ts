@@ -6,7 +6,8 @@
 // bundle of 1077 KB gzip, 4.7 KB of CSS gzip, a 7.6 KB index.html, 190 MB of
 // dist in 739 files, the largest 17.0 MB) plus about a tenth of headroom; the
 // first-load limit came with the arenas' map data leaving the bundle (2026-12:
-// 533 KB measured, docs/specs/lazy-maps.md). A
+// 533 KB measured, docs/specs/lazy-maps.md); the CSS limit went from 8 to 9 KB
+// with the loading screen's key legend (2026-12, owner's decision). A
 // change that crosses one is not forbidden — it is a decision: raise the
 // number in the same commit and say why.
 //
@@ -49,7 +50,7 @@ export interface BudgetLimits {
 export const LIMITS: BudgetLimits = {
   jsGzip: 1200 * KB,
   firstLoadGzip: 600 * KB,
-  cssGzip: 8 * KB,
+  cssGzip: 9 * KB,
   html: 12 * KB,
   total: 210 * MB,
   largestFile: 24 * MB,

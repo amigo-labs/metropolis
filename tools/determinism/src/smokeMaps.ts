@@ -158,6 +158,7 @@ export async function checkLazyMaps(
       await page.locator(".w9-btn", { hasText: "OK" }).first().click();
       await page.waitForSelector(".w9-box-text", { state: "detached", timeout: 10_000 });
       await press(page, START);
+      await page.click('[data-fe="loading:go"]:not(:disabled)', { timeout: 30_000 });
       await page.waitForURL(/[?&]warden=\d+/, { timeout: 60_000 });
       await ticking(page, 5);
       if (!/[?&]map=urban-jungle(&|$)/.test(page.url())) {
