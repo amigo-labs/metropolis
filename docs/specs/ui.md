@@ -157,8 +157,15 @@ original's pixel any more and the backdrops are not drawn:
   those pixels wide (600 high): on a wide window the backdrop takes the sides
   and the controls are not stretched (owner, same day).
 - A portrait viewport (narrower than 4:5) is 320 of those pixels wide and one
-  scrolling column: read-outs, arena list, START, the bottom groups, then the
-  main buttons two abreast.
+  column that fills it and does not scroll (owner, 2026-12-11: "on the phone
+  I do not want to have to scroll"; until then it was a scrolling column): the
+  tabs, the arena list as cards two abreast, START, the bottom groups, then
+  the main buttons two abreast with the language switch in the cell after
+  them. The panels
+  share whatever height the page has. Where 320 pixels of width would leave
+  the page lower than the column needs (`stage.ts` `TALL_MIN_H`, 540; 580 for
+  the networked set with its two loadouts), the page is fitted by its height
+  instead and is wider than 320.
 - A viewport lower than 480 CSS pixels that is not portrait (a phone held
   sideways) is fitted by its width instead of shrunk to its height: the same
   grid at up to 1.5 times the screen's pixels, the page 480 of them high and
@@ -168,30 +175,38 @@ original's pixel any more and the backdrops are not drawn:
 - The dialogs and the movies keep the original's 640 x 480 shape on a stage
   scaled to fit and centred over the page; the page is dimmed under a dialog.
 
-- **Solo:** the set `pa_1p` — the dossier (LOAD GAME, SAVE GAME, ONLINE,
+- **Two tabs** (owner's decision 2026-12-11, `menu-mode-tabs.md`) stand over
+  the arena list: Single Player and Multiplayer. Exactly one is selected, the
+  menu always opens on Single Player, and a tab press does nothing while a
+  dialog, a movie, the intro or the loading screen is up.
+- **Single Player:** the set `pa_1p` — the dossier (LOAD GAME, SAVE GAME,
   PREFERENCES, HELP; START), player 1's column (three weapon slots with rank arrows,
   the red walker, HARD / NORMAL / EASY), the Sky Captain (level 1-10 and its
   taunt) and the Precinct Assault map.
-- **Online** (owner's decision 2026-12-10, in place of the original's HOST
+- **Multiplayer** (owner's decision 2026-12-11, in place of the ONLINE button
+  and its dialog of 2026-12-10, themselves in place of the original's HOST
   GAME / JOIN GAME, their two dialogs and the networked set between them and
-  the match): one button, ONLINE, and one dialog
-  (`menu/dialogs/NetDialogs.tsx`). The player gives a name — required, 15
-  characters, remembered — and then either creates a game, which shows a
-  5-character code to pass on and waits, or types the code of somebody
-  else's and joins. Both use the peer-to-peer lobby (hosting.spec §5),
-  private and without a password; a sold-out day (hosting.spec §6) greys the
-  create button, joining still works. The dialog stays up, its status line
-  saying what the session does, until the two are linked; each side is then
-  ready at once, the host's agreed config starts the match (netcode.spec §4,
-  `netLobby.ts` with `autoReady`), and the loading screen follows directly:
-  the arena, "Against <the other's name>", the controls and READY, which each
-  player presses for themselves. The arena and the rules are those of the
-  player whose code it is; the weapons are each player's own, from the main
-  screen. Cancel or Escape drops the session. Gone with it: the connection
-  type (the relay's room code stays reachable by `?online=`), the game's name,
-  the password, the public list of games. The set `net_pa` and its lobby
-  exchange stay in the model, tested, and are no longer entered from the
-  screen.
+  the match): the same arena list and the player's column, PREFERENCES and
+  HELP, and where the Sky Captain stands the **online panel**
+  (`frontend/online.ts`, `Panels.tsx`); no START, LOAD GAME or SAVE GAME. The
+  player gives a name — required, 15 characters, remembered — and then either
+  creates a game, which shows a 5-character code to pass on and waits, or
+  types the code of somebody else's and joins. Both use the peer-to-peer
+  lobby (hosting.spec §5), private and without a password; a sold-out day
+  (hosting.spec §6, asked when the tab is selected) greys the create button,
+  joining still works. While a session is open the panel's status line says
+  what it does, CANCEL is offered, and the arena list and the column take no
+  press (the session was opened on those picks); CANCEL, Escape or the Single
+  Player tab drop it. Once the two are linked each side is ready at once, the
+  host's agreed config starts the match (netcode.spec §4, `netLobby.ts` with
+  `autoReady`), and the loading screen follows directly: the arena, "Against
+  <the other's name>", the controls and READY, which each player presses for
+  themselves. The arena and the rules are those of the player whose code it
+  is — the panel says so; the weapons are each player's own. Gone since
+  2026-12-10: the connection type (the relay's room code stays reachable by
+  `?online=`), the game's name, the password, the public list of games. The
+  set `net_pa` and its lobby exchange stay in the model, tested, and are not
+  entered from the screen.
 
 Everything on it is the model in `menu/frontend/model.ts`, pure and tested
 without a DOM: the panels' kinds (0 lights while held and fires on the release

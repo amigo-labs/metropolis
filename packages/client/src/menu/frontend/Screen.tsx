@@ -3,9 +3,14 @@
 // left black bars on every other shape, so Metropolis lays the same groups out
 // again -- the main group's buttons, the arena list and START in a dossier
 // on top, the two bottom groups under it -- in a grid that
-// takes whatever room the window has, and in one scrolling column on a
+// takes whatever room the window has, and in one column that fits it on a
 // portrait screen. Nothing is placed by the original's pixel any more and its
 // backdrops are not drawn.
+//
+// Two tabs choose what the page is for (menu-mode-tabs.md, owner's decision
+// 2026-12-11): Single Player, the solo screen; Multiplayer, the same arena
+// list and loadout with the online panel where the Sky Captain stands, and
+// without START, LOAD GAME and SAVE GAME.
 //
 // Only what does something in a browser is on the page (owner's decision
 // 2026-12-09, fcop-fidelity.md F8, F11, F21): NEW GAME, QUIT, the PRECINCT
@@ -29,7 +34,15 @@ import {
   groupOf,
   panelFlags,
 } from "./model";
-import { type Activate, LevelPanel, LoadoutPanel, MapPanel } from "./Panels";
+import type { MenuTab, OnlineState } from "./online";
+import {
+  type Activate,
+  LevelPanel,
+  LoadoutPanel,
+  MapPanel,
+  type OnlineHandlers,
+  OnlinePanelView,
+} from "./Panels";
 import type { FeGroup } from "./types";
 
 /**
@@ -92,27 +105,81 @@ const NOT_DRAWN: readonly string[] = [
   "frontend_panel_quit",
   "frontend_panel_game_mode",
   "frontend_panel_players",
-  // Metropolis: HOST GAME's button reads ONLINE and does both (ui.md §3).
+  // Metropolis: a match over the internet is the Multiplayer tab's (ui.md §3).
+  "frontend_panel_host",
   "frontend_panel_join",
 ];
+/** What acts on the solo match and its progress: not on the Multiplayer tab. */
+const SOLO_ONLY: readonly string[] = ["frontend_panel_load_game", "frontend_panel_save_game"];
+const TABS: readonly (readonly [MenuTab, "tab.solo" | "tab.online"])[] = [
+  ["solo", "tab.solo"],
+  ["online", "tab.online"],
+];
+
+/**
+ * The two tabs over the arena list (menu-mode-tabs.md, owner's decision
+ * 2026-12-11): Single Player, and Multiplayer with the online panel.
+ */
+function Tabs(props: { tab: MenuTab; onTab?: (tab: MenuTab) => void }) {
+  return (
+    <div class="fe-tabs" role="tablist" aria-label={t("tab.list")}>
+      {TABS.map(([tab, key]) => (
+        <button
+          type="button"
+          key={tab}
+          role="tab"
+          class={`fe-btn fe-tab${tab === props.tab ? " is-on" : ""}`}
+          aria-selected={tab === props.tab ? "true" : "false"}
+          data-fe={`tab:${tab}`}
+          onClick={() => props.onTab?.(tab)}
+        >
+          {t(key)}
+        </button>
+      ))}
+    </div>
+  );
+}
 /** The buttons under the arena list. */
 const ACTIONS: readonly string[] = ["frontend_panel_briefing", "frontend_panel_start"];
 
 /** The bottom group of a side: a player's column or the Sky Captain. */
-function Side(props: { screen: FeScreen; side: "left" | "right"; fire: Activate }) {
+function Side(props: {
+  screen: FeScreen;
+  side: "left" | "right";
+  fire: Activate;
+  inert?: boolean;
+}) {
   const g = groupOf(props.screen, props.side);
   if (g.key === "sky_captain") {
     return <LevelPanel screen={props.screen} group={g} onActivate={props.fire} />;
   }
-  return <LoadoutPanel screen={props.screen} role={props.side} group={g} onActivate={props.fire} />;
+  return (
+    <LoadoutPanel
+      screen={props.screen}
+      role={props.side}
+      group={g}
+      onActivate={props.fire}
+      inert={props.inert}
+    />
+  );
 }
 
 export function FrontScreen({
   screen,
   onActivate,
   onLocale,
+  tab = "solo",
+  online,
+  onTab,
+  onlineHandlers,
 }: {
   screen: FeScreen;
+  /** The selected tab; the networked set (`screen.net`) has none. */
+  tab?: MenuTab;
+  /** The online panel's state, drawn on the Multiplayer tab. */
+  online?: OnlineState;
+  onTab?: (tab: MenuTab) => void;
+  onlineHandlers?: OnlineHandlers;
   onActivate?: Activate;
   /** The language switch was pressed (index.ts stores it and re-renders). */
   onLocale?: (locale: Locale) => void;
@@ -120,6 +187,9 @@ export function FrontScreen({
   const fire = onActivate ?? NO_ACTIVATE;
   const role: GroupRole = "main";
   const g: FeGroup = groupOf(screen, role);
+  // The Multiplayer page: the tab's, never the networked set's.
+  const multi = tab === "online" && online !== undefined && !screen.net;
+  const busy = multi && online.busy;
 
   /** Panel `i` as a button, or null where the model keeps it off the screen. */
   const button = (i: number): JSX.Element | null => {
@@ -127,8 +197,7 @@ export function FrontScreen({
     // 0x0040aa87: only the disabled bit keeps a panel off the screen; a
     // hidden one is drawn and refuses the click.
     if (f & FLAG_DISABLED) return null;
-    const online = g.panels[i].callback === "frontend_panel_host";
-    const name = online ? t("panel.online") : panelName(g.panels[i].plain?.label);
+    const name = panelName(g.panels[i].plain?.label);
     if (name === "") return null;
     return (
       <button
@@ -140,7 +209,7 @@ export function FrontScreen({
         data-hit={`${g.key}:${i}`}
         onClick={() => fire(role, i)}
       >
-        {online ? name : original(name)}
+        {original(name)}
       </button>
     );
   };
@@ -154,10 +223,12 @@ export function FrontScreen({
   for (let i = 0; i < g.panels.length; i++) {
     const p = g.panels[i];
     if (NOT_DRAWN.includes(p.callback)) continue;
+    if (multi && SOLO_ONLY.includes(p.callback)) continue;
     const b = button(i);
     if (!b) continue;
     if (ACTIONS.includes(p.callback)) {
-      actions.push(b);
+      // A networked match starts when the two are linked: no START there.
+      if (!multi) actions.push(b);
       continue;
     }
     if (block.length > 0 && p.y - lastY > p.h) {
@@ -181,7 +252,10 @@ export function FrontScreen({
 
   const net = g.extra?.name === "frontend_group_extra_409e70";
   return (
-    <div class={`fe-screen${screen.net ? " is-net" : ""}`} data-fe="screen">
+    <div
+      class={`fe-screen${screen.net ? " is-net" : ""}${multi ? " is-multi" : ""}`}
+      data-fe="screen"
+    >
       <div class="fe-dossier">
         <nav class="fe-nav">
           {net ? <ConnectedTo peer={screen.net?.peer ?? ""} /> : null}
@@ -189,12 +263,22 @@ export function FrontScreen({
           <LanguageSwitch onLocale={onLocale} />
         </nav>
         <div class="fe-picks">
-          <MapPanel screen={screen} group={groupOf(screen, "radio")} onActivate={fire} />
-          <div class="fe-actions">{actions}</div>
+          {screen.net ? null : <Tabs tab={tab} onTab={onTab} />}
+          <MapPanel
+            screen={screen}
+            group={groupOf(screen, "radio")}
+            onActivate={fire}
+            inert={busy}
+          />
+          {actions.length > 0 ? <div class="fe-actions">{actions}</div> : null}
         </div>
       </div>
-      <Side screen={screen} side="left" fire={fire} />
-      <Side screen={screen} side="right" fire={fire} />
+      <Side screen={screen} side="left" fire={fire} inert={busy} />
+      {multi ? (
+        <OnlinePanelView online={online} handlers={onlineHandlers} />
+      ) : (
+        <Side screen={screen} side="right" fire={fire} />
+      )}
     </div>
   );
 }

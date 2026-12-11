@@ -7,6 +7,7 @@ import type { MatchConfig } from "@metropolis/sim";
 import type { Binding } from "../input/bindings";
 import type { FeScreen } from "./frontend/model";
 import type { NetLobby } from "./frontend/netLobby";
+import type { MenuTab, OnlineState } from "./frontend/online";
 import type { MenuChoice } from "./routing";
 import type { W9Box } from "./win9x/Win9x";
 
@@ -20,8 +21,6 @@ export type MenuDialog =
   | { readonly kind: "options" }
   | { readonly kind: "save" }
   | { readonly kind: "load" }
-  /** ONLINE: make a game or join one by its code (dialogs/NetDialogs.tsx). */
-  | { readonly kind: "online" }
   /** HELP: the animated briefing (frontend/Scenes.tsx), on page `step`. */
   | { readonly kind: "help"; readonly step: number }
   | MenuBox;
@@ -54,7 +53,11 @@ export interface MenuState {
   loading: MenuLoading | null;
   /** The boot's intro is running over the front end (frontend/Scenes.tsx). */
   intro?: boolean;
-  /** The networked lobby's START: the session the ONLINE dialog set up. */
+  /** The selected tab: Single Player or Multiplayer (menu-mode-tabs.md). */
+  tab: MenuTab;
+  /** The Multiplayer tab's online panel (frontend/online.ts). */
+  online: OnlineState;
+  /** The networked start: the session the online panel set up. */
   netChoice: MenuChoice | null;
   /** The networked lobby's exchange (netLobby.ts), while the networked set is up. */
   lobby: NetLobby | null;

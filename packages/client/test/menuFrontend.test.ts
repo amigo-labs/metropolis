@@ -64,7 +64,13 @@ import {
   saveToSlot,
   slotNames,
 } from "../src/menu/frontend/progress";
-import { pageLayout, pageStyle, stageScale } from "../src/menu/frontend/stage";
+import {
+  pageLayout,
+  pageStyle,
+  stageScale,
+  TALL_MIN_H,
+  TALL_MIN_H_NET,
+} from "../src/menu/frontend/stage";
 
 function panel(screen: FeScreen, groupKey: string, callback: string, ordinal: number) {
   const g = FE_GROUPS[groupKey];
@@ -626,6 +632,32 @@ describe("the stage", () => {
     expect(l.w).toBe(320);
     expect(l.scale).toBeCloseTo(1.21875);
     expect(pageLayout(800, 1000).tall).toBe(false); // 4:5 is still the grid
+  });
+
+  test("a squat portrait viewport is fitted by height: the column never scrolls", () => {
+    // 375 x 550 (a small phone under the browser's bars): 320 wide it would
+    // be 469 high, less than the column needs.
+    const l = pageLayout(375, 550);
+    expect(l.tall).toBe(true);
+    expect(l.short).toBe(false);
+    expect(l.h).toBe(TALL_MIN_H);
+    expect(l.w).toBeGreaterThan(320);
+    expect(l.w * l.scale).toBeCloseTo(375, 6);
+    expect(l.h * l.scale).toBeCloseTo(550, 6);
+    // The networked set's two loadouts need more of it.
+    const net = pageLayout(390, 664, TALL_MIN_H_NET);
+    expect(net.h).toBe(TALL_MIN_H_NET);
+    expect(pageLayout(390, 664).h).toBeGreaterThan(TALL_MIN_H); // solo: as it comes
+    // No portrait page is ever lower than its least height.
+    for (const [w, h] of [
+      [300, 400],
+      [360, 600],
+      [412, 820],
+      [768, 1024],
+    ]) {
+      expect(pageLayout(w, h).h).toBeGreaterThanOrEqual(TALL_MIN_H - 1e-9);
+      expect(pageLayout(w, h, TALL_MIN_H_NET).h).toBeGreaterThanOrEqual(TALL_MIN_H_NET - 1e-9);
+    }
     expect(pageStyle(pageLayout(1280, 960))).toBe("width:640px;height:480px;transform:scale(2)");
   });
 });

@@ -12,11 +12,14 @@
 import type { ComponentChildren } from "preact";
 import type { Locale } from "../i18n/i18n";
 import { t } from "../i18n/locale";
-import type { Activate } from "./frontend/Panels";
+import type { MenuTab } from "./frontend/online";
+import type { Activate, OnlineHandlers } from "./frontend/Panels";
 import { Intro, LoadScene } from "./frontend/Scenes";
 import { FrontScreen } from "./frontend/Screen";
 import {
   pageLayout,
+  TALL_MIN_H,
+  TALL_MIN_H_NET,
   pageStyle,
   SCREEN_H,
   SCREEN_W,
@@ -38,6 +41,10 @@ export interface AppProps {
   onActivate?: Activate;
   /** The loading screen's CONTINUE (solo) or READY (networked). */
   onContinue?: () => void;
+  /** A tab was pressed. */
+  onTab?: (tab: MenuTab) => void;
+  /** The online panel's controls. */
+  onlineHandlers?: OnlineHandlers;
   /** The front end's language switch. */
   onLocale?: (locale: Locale) => void;
 }
@@ -58,10 +65,11 @@ export function App(props: AppProps) {
   const page = pageLayout(
     state.view ? state.view[0] : SCREEN_W * state.scale,
     state.view ? state.view[1] : SCREEN_H * state.scale,
+    state.screen.net ? TALL_MIN_H_NET : TALL_MIN_H,
   );
   const help = state.dialog?.kind === "help";
   return (
-    <div class={`fe-root${page.tall ? " is-tall" : ""}`}>
+    <div class={`fe-root${page.tall ? " is-tall" : ""}`} style={`--fe-s:${page.scale}`}>
       {state.loading ? (
         <LoadScene
           name={state.loading.name}
@@ -85,6 +93,10 @@ export function App(props: AppProps) {
               screen={state.screen}
               onActivate={props.onActivate}
               onLocale={props.onLocale}
+              tab={state.tab}
+              online={state.online}
+              onTab={props.onTab}
+              onlineHandlers={props.onlineHandlers}
             />
           </div>,
         )

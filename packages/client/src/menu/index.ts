@@ -19,12 +19,12 @@ import { getLocale, saveLocalePref, setLocale, t } from "../i18n/locale";
 import { type Binding, JOY_BUTTON_MAX } from "../input/bindings";
 import { loadControls } from "../input/controlsStore";
 import { firstJoyControl, firstPad } from "../input/gamepad";
-import type { TexPref } from "../render/texVariants";
+import { storeP2pBootstrap } from "../net/p2pSession";
 import "../ui/cockpit.css";
 import "./menu.css";
 import "./scenes.css";
+import type { TexPref } from "../render/texVariants";
 import { App } from "./App";
-import { OnlineDialog } from "./dialogs/NetDialogs";
 import { type GameRules, OptionsDialog } from "./dialogs/OptionsDialog";
 import { SaveLoadDialog } from "./dialogs/SaveLoadDialog";
 import { FE_PA_MAPS } from "./frontend/frontendData.generated";
@@ -50,12 +50,13 @@ import {
   movieBoxHelp,
   playMovie,
 } from "./frontend/movie";
-import { NetLobby } from "./frontend/netLobby";
+import { loadPlayerName, NetLobby, storePlayerName } from "./frontend/netLobby";
+import { newOnlineState, OnlinePanel, pressEscape, pressTab } from "./frontend/online";
 import { loadConfig, storeConfig } from "./frontend/progress";
 import { HELP_PAGES, HelpPanel, INTRO_MS, LOAD_TIPS } from "./frontend/Scenes";
 import { stageScale } from "./frontend/stage";
 import { uiSounds } from "./frontend/uiSound";
-import { isLocalhost, type MenuChoice } from "./routing";
+import { apiBase, isLocalhost, type MenuChoice, randomRoomCode } from "./routing";
 import type { MenuDialog, MenuLoading, MenuState } from "./state";
 import { W9MessageBox } from "./win9x/Win9x";
 
@@ -220,6 +221,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     dialog: null,
     loading: null,
     intro: introWanted(),
+    tab: "solo",
+    online: newOnlineState(loadPlayerName()),
     netChoice: null,
     lobby: null,
     netStart: null,
@@ -308,7 +311,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
   };
 
   /**
-   * ONLINE's create or join: a lobby on the local config's picks, and main.ts
+   * The online panel's create or join: a lobby on the local config's picks, and main.ts
    * opens it. Nobody presses a START between the link and the loading screen
    * (ui.md §3), so each side is ready as soon as it is linked.
    */
@@ -323,6 +326,54 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     });
     opts.openNet(choice, lobby);
     return lobby;
+  };
+
+  /**
+   * The Multiplayer tab's online panel (frontend/online.ts). Linked and
+   * agreed is the original's next state 4: the loading screen, where each
+   * player presses READY.
+   */
+  const online = new OnlinePanel<NetLobby>(state.online, {
+    connect,
+    storeName: storePlayerName,
+    randomCode: () => randomRoomCode(),
+    bootstrap: (code, role) =>
+      storeP2pBootstrap(
+        code,
+        role === "host"
+          ? { role: "host", name: `Lobby ${code}`, visibility: "private" }
+          : { role: "join" },
+      ),
+    started: (choice, lobby) => {
+      const cfg = lobby.config;
+      if (!cfg) {
+        lobby.close();
+        return;
+      }
+      // A dialog open over the busy panel gives way to the loading screen.
+      state.dialog = null;
+      state.netChoice = choice;
+      state.lobby = lobby;
+      state.netStart = cfg;
+      const row = rowOfMap(cfg.mapId);
+      state.loading = loadingOf(row >= 0 ? row : config().pick0, lobby.peerName);
+      loadingStart = performance.now();
+      going = false;
+      opts.onSelect(cfg.mapId).catch(loadFailed);
+    },
+    changed: () => draw(),
+  });
+
+  /** hosting.spec.md §6: no capacity left, no new game (joining still works). */
+  const askBudget = (): void => {
+    fetch(`${apiBase()}/api/budget`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { available: boolean } | null) => {
+        if (gone || !b) return;
+        online.setSoldOut(!b.available);
+        draw();
+      })
+      .catch(() => {});
   };
 
   /** CANCEL, or the peer gone: frontend_begin(1), back to the offline set. */
@@ -382,10 +433,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
         return;
       case "save_game":
         open({ kind: "save" });
-        return;
-      case "host":
-      case "join":
-        open({ kind: "online" });
         return;
       case "options":
         open({ kind: "options" });
@@ -510,7 +557,14 @@ export function runMenu(opts: MenuOptions): MenuHandle {
       }
       return;
     }
+    // Escape drops the online panel's session, as it closed ONLINE's dialog.
+    if (e.key === "Escape" && pressEscape(state.tab, !blocked(), online)) {
+      draw();
+      return;
+    }
     if (blocked()) return;
+    // The arrows move the caret in the online panel's fields.
+    if (e.target instanceof HTMLInputElement) return;
     const dx = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const dy = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (dx === 0 && dy === 0) return;
@@ -617,28 +671,6 @@ export function runMenu(opts: MenuOptions): MenuHandle {
             open(res?.box ? { kind: "box", ...res.box } : null);
           },
         });
-      case "online":
-        return h(OnlineDialog, {
-          onConnect: connect,
-          onDone: (r) => {
-            state.dialog = null;
-            const cfg = r?.lobby.config;
-            if (r && cfg) {
-              // Linked and agreed: the original's next state 4, the loading
-              // screen, where each player presses READY.
-              r.lobby.onChange = null;
-              state.netChoice = r.choice;
-              state.lobby = r.lobby;
-              state.netStart = cfg;
-              const row = rowOfMap(cfg.mapId);
-              state.loading = loadingOf(row >= 0 ? row : config().pick0, r.lobby.peerName);
-              loadingStart = performance.now();
-              going = false;
-              opts.onSelect(cfg.mapId).catch(loadFailed);
-            }
-            draw();
-          },
-        });
       case "help":
         return h(HelpPanel, {
           step: d.step,
@@ -680,6 +712,44 @@ export function runMenu(opts: MenuOptions): MenuHandle {
           handle(activate(state.screen, role, index));
         },
         onContinue: proceed,
+        onTab: (tab) => {
+          const to = pressTab(state.tab, tab, !blocked(), online);
+          if (to === state.tab) return;
+          state.tab = to;
+          uiSounds.playAll([SND_CLICK]);
+          if (to === "online") askBudget();
+          draw();
+        },
+        onlineHandlers: {
+          onName: (name) => {
+            if (blocked()) return;
+            online.setName(name);
+            draw();
+          },
+          onCode: (code) => {
+            if (blocked()) return;
+            online.setCode(code);
+            draw();
+          },
+          onCreate: () => {
+            if (blocked()) return;
+            online.create();
+            draw();
+          },
+          onJoin: () => {
+            if (blocked()) return;
+            online.join();
+            draw();
+          },
+          onCopy: () => {
+            navigator.clipboard?.writeText(state.online.own).catch(() => {});
+          },
+          onCancel: () => {
+            if (blocked()) return;
+            online.cancel();
+            draw();
+          },
+        },
         onLocale: (locale) => {
           if (blocked() || locale === getLocale()) return;
           saveLocalePref(locale);
@@ -706,6 +776,8 @@ export function runMenu(opts: MenuOptions): MenuHandle {
     dismiss(): void {
       if (gone) return;
       endIntro();
+      // A session still waiting goes with the menu; a started one is the match's.
+      online.cancel();
       gone = true;
       movie?.stop();
       cancelAnimationFrame(raf);

@@ -51,7 +51,7 @@ describe("the dictionaries", () => {
   });
 });
 
-/** Template controls Metropolis does not draw (OptionsDialog.tsx, NetDialogs.tsx). */
+/** Template controls Metropolis does not draw (OptionsDialog.tsx). */
 const NOT_DRAWN = [
   "Display Mode",
   "* Only supported in a window",

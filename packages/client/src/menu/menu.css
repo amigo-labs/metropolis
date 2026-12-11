@@ -117,10 +117,6 @@
   border-color: #ffd76a;
   color: #ffd76a;
 }
-.fe-root.is-tall .fe-lang {
-  grid-column: 1 / -1;
-  justify-self: center;
-}
 .fe-connected {
   display: flex;
   flex-direction: column;
@@ -141,59 +137,127 @@
   width: 130px;
 }
 
-/* --- a portrait screen: one scrolling column, the picks first --------------- */
+/* The two tabs over the arena list (Screen.tsx `Tabs`). */
+.fe-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+.fe-tab {
+  flex: 1 1 0;
+  letter-spacing: 1.5px;
+}
+.fe-tab.is-on {
+  border-color: #d4e2ff;
+  background: linear-gradient(#1d54d8, #0c1f66);
+  background-clip: padding-box;
+  color: #fff;
+}
+
+/* --- a portrait screen: one column that fills the page, the picks first -----
+   Nothing scrolls (owner, 2026-12-11): the panels share the height the page
+   has -- never less than stage.ts TALL_MIN_H -- and the buttons keep theirs. */
 .fe-root.is-tall .fe-screen {
+  max-width: none;
   max-height: none;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  /* The safety net only: a column that fits does not move. */
   overflow: hidden auto;
   touch-action: pan-y;
-  padding: 8px;
+  padding: 6px;
+}
+/* The platform's links (`.fe-platform`) take the bottom line when shown. */
+.fe-root.is-tall:has(.fe-platform) .fe-screen {
+  padding-bottom: 22px;
 }
 .fe-root.is-tall .fe-dossier {
   display: contents;
 }
-.fe-root.is-tall .fe-picks,
-.fe-root.is-tall .fe-nav,
 .fe-root.is-tall .fp {
-  flex: 0 0 auto;
+  min-height: auto;
+}
+.fe-root.is-tall .fe-picks {
+  flex: 4 1 auto;
+  min-height: auto;
+  gap: 6px;
+}
+.fe-root.is-tall .fp-loadout {
+  flex: 3 1 auto;
+}
+.fe-root.is-tall .fp-level,
+.fe-root.is-tall .fp-online {
+  flex: 2 1 auto;
 }
 .fe-root.is-tall .fe-nav {
+  flex: 0 0 auto;
   order: 9;
   max-width: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding-bottom: 20px;
+  gap: 5px 6px;
 }
 .fe-root.is-tall .fe-nav-block {
   display: contents;
 }
 .fe-root.is-tall .fe-connected {
   grid-column: 1 / -1;
+  flex-direction: row;
+}
+/* The language switch takes the cell beside the last button. */
+.fe-root.is-tall .fe-lang {
+  width: auto;
+  align-self: stretch;
 }
 .fe-root.is-tall .fe-btn {
-  height: 28px;
+  height: 26px;
 }
 .fe-root.is-tall .fe-actions .fe-btn {
   flex: 1 1 0;
 }
-.fe-root.is-tall .fp-map {
-  flex: 0 0 30px;
+/* The arenas two abreast, each a card: its name over its state. */
+.fe-root.is-tall .fp-map-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-rows: minmax(24px, 1fr);
+  gap: 4px;
 }
-.fe-root.is-tall .fp-level {
-  min-height: 120px;
+.fe-root.is-tall .fp-map {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  max-height: 40px;
+}
+.fe-root.is-tall .fp-map-name,
+.fe-root.is-tall .fp-map-state {
+  max-width: 100%;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fe-root.is-tall .fp-side {
   flex-basis: 72px;
 }
+/* The walker takes the height the weapons leave it and asks for none. */
 .fe-root.is-tall .fp-portrait {
+  flex: 1 1 0;
+  height: 0;
   width: 72px;
+}
+.fe-root.is-tall .fp-weapon {
+  flex-basis: auto;
 }
 .fe-root.is-tall .fp-weapon-head {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
+}
+.fe-root.is-tall .fp-level {
+  gap: 4px;
+  padding: 5px 10px;
 }
 
 /* The "Connected To:" caption: GDI's CreateFontA(16, 12, ..., FIXED_PITCH |
@@ -513,6 +577,99 @@
   margin: 0;
   color: var(--w9-shadow);
   font-size: 8px;
+}
+
+/* --- the online panel (Panels.tsx `OnlinePanelView`) ------------------------ */
+.fp-online {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 10px;
+}
+.fp-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fp-field .fp-label {
+  flex: 0 0 34%;
+  overflow: hidden;
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 19px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--w9-field);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 60%);
+  color: #fff;
+  /* A phone's browser zooms the page into a field whose text is under 16 CSS
+     pixels: the field's text is that large on the glass (`--fe-s`, App.tsx). */
+  font: inherit;
+  font-size: max(10px, calc(16px / var(--fe-s, 2)));
+  font-weight: 700;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fp-input:focus-visible {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+.fp-input:disabled {
+  color: var(--w9-shadow);
+}
+.fp-code {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.fp-act {
+  flex: 0 0 34%;
+  height: 19px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #14309a, var(--w9-raise));
+  box-shadow: inset 0 0 0 1px var(--w9-line);
+  color: var(--w9-ink);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp-act:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1c44c8, #10277e);
+  color: #fff;
+}
+.fp-act:disabled {
+  background: var(--w9-face);
+  color: var(--w9-shadow);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 40%);
+}
+.fp-status {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 19px;
+  display: flex;
+  align-items: center;
+  color: #ffd166;
+  line-height: 1.15;
+}
+/* A session is open on these picks (menu-mode-tabs.md AC-10). */
+.fp[inert] {
+  opacity: 0.45;
 }
 
 /* --- the arena list --------------------------------------------------------- */
