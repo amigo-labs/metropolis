@@ -15,9 +15,9 @@ import { render } from "preact-render-to-string";
 import { setLocale } from "../src/i18n/locale";
 import { presetTable } from "../src/input/bindings";
 import { App, type AppProps } from "../src/menu/App";
-import { OnlineDialog } from "../src/menu/dialogs/NetDialogs";
 import { FE_GROUPS } from "../src/menu/frontend/frontendData.generated";
 import { createScreen, enterSet, newGameConfig } from "../src/menu/frontend/model";
+import { newOnlineState, type OnlineState } from "../src/menu/frontend/online";
 import { HELP_PAGES, HelpPanel } from "../src/menu/frontend/Scenes";
 import type { MenuState } from "../src/menu/state";
 
@@ -31,6 +31,10 @@ function baseState(patch: Partial<MenuState> = {}): MenuState {
     dialog: null,
     loading: null,
     netChoice: null,
+    lobby: null,
+    netStart: null,
+    tab: "solo",
+    online: newOnlineState(""),
     ...patch,
   };
 }
@@ -59,12 +63,12 @@ describe("the main screen", () => {
     expect(html).not.toContain('data-fe="column_right"'); // no second column in 1P
   });
 
-  test("the left column of five buttons and START; BRIEFING is not drawn", () => {
+  test("the left column of four buttons and START; BRIEFING is not drawn", () => {
     const html = renderApp(baseState());
-    for (const name of ["LOAD GAME", "SAVE GAME", "ONLINE", "PREFERENCES", "HELP", "START"]) {
+    for (const name of ["LOAD GAME", "SAVE GAME", "PREFERENCES", "HELP", "START"]) {
       expect(html).toContain(`>${name}<`);
     }
-    // One ONLINE button stands for the original's two (owner's decision 2026-12-10).
+    // A match over the internet is the Multiplayer tab's (owner's decision 2026-12-11).
     expect(html).not.toContain(">HOST GAME<");
     expect(html).not.toContain(">JOIN GAME<");
     expect(html).not.toContain(">BRIEFING<"); // disabled in PA
@@ -157,7 +161,7 @@ describe("the main screen", () => {
 
   test("every button of the main group is a real button with its caption as text", () => {
     const html = renderApp(baseState());
-    for (const name of ["LOAD GAME", "ONLINE", "PREFERENCES", "HELP", "START"]) {
+    for (const name of ["LOAD GAME", "PREFERENCES", "HELP", "START"]) {
       expect(html).toMatch(new RegExp(`<button[^>]*class="fe-btn"[^>]*>${name}</button>`));
     }
     expect(html).not.toContain(">BRIEFING<"); // disabled in PA: not drawn
@@ -185,10 +189,12 @@ describe("the main screen", () => {
     );
   });
 
-  test("no button is placed by the original's pixel; the nav keeps its three blocks", () => {
+  test("no button is placed by the original's pixel; the nav keeps its two blocks", () => {
     const html = renderApp(baseState());
     expect(html).not.toMatch(/class="fe-btn"[^>]*style=/);
-    expect(html.match(/class="fe-nav-block"/g)).toHaveLength(3);
+    // LOAD GAME / SAVE GAME, and PREFERENCES / HELP: the block between them
+    // held ONLINE, which is the Multiplayer tab now.
+    expect(html.match(/class="fe-nav-block"/g)).toHaveLength(2);
     // START sits with the arena list.
     expect(html).toMatch(/class="fe-actions"><button[^>]*data-fe="main_offline:11"/);
   });
@@ -395,35 +401,127 @@ describe("escaping", () => {
   });
 });
 
-describe("ONLINE (owner's decision 2026-12-10)", () => {
-  const dialog = (): string =>
-    render(
-      <OnlineDialog
-        onConnect={() => {
-          throw new Error("not opened");
-        }}
-        onDone={() => {}}
-      />,
-    );
+describe("the tabs and the Multiplayer page (docs/specs/menu-mode-tabs.md)", () => {
+  const tabOf = (html: string, tab: string): string =>
+    html.match(new RegExp(`<button[^>]*data-fe="tab:${tab}"[^>]*>[^<]*</button>`))?.[0] ?? "";
+  const onlinePage = (patch: Partial<OnlineState> = {}): string =>
+    renderApp(baseState({ tab: "online", online: { ...newOnlineState("Ada"), ...patch } }));
 
-  test("one dialog: a name, a game of one's own, a code to join with", () => {
-    const html = dialog();
-    expect(html).toContain("Play Online");
-    for (const text of ["Player Name", "Your Code", "Join With a Code", "Connection Status"]) {
-      expect(html, text).toContain(`<legend>${text}</legend>`);
-    }
-    expect(html).toMatch(/<button[^>]*id="online-create"[^>]*><span[^>]*>Create Game</);
-    expect(html).toMatch(/<button[^>]*id="online-join"[^>]*><span[^>]*>Join</);
-    // What the two dialogs it replaces asked for is gone.
-    for (const gone of ["Connection Type", "Password", "Public", "Game Name"]) {
-      expect(html, gone).not.toContain(gone);
+  test("AC-01: two tabs, Single Player selected when the menu opens", () => {
+    const html = renderApp(baseState());
+    expect(tabOf(html, "solo")).toContain(">Single Player<");
+    expect(tabOf(html, "online")).toContain(">Multiplayer<");
+    expect(tabOf(html, "solo")).toContain('aria-selected="true"');
+    expect(tabOf(html, "online")).toContain('aria-selected="false"');
+    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+    const there = onlinePage();
+    expect(tabOf(there, "online")).toContain('aria-selected="true"');
+    expect(there.match(/aria-selected="true"/g)).toHaveLength(1);
+    setLocale("de");
+    try {
+      const de = renderApp(baseState());
+      expect(tabOf(de, "solo")).toContain(">Einzelspieler<");
+      expect(tabOf(de, "online")).toContain(">Mehrspieler<");
+    } finally {
+      setLocale("en");
     }
   });
 
-  test("without a name neither button works, and the status line says why", () => {
-    const html = dialog();
-    expect(html).toMatch(/<button[^>]*id="online-create"[^>]*disabled/);
-    expect(html).toMatch(/<button[^>]*id="online-join"[^>]*disabled/);
-    expect(html).toContain("Enter your name first");
+  test("AC-02: Single Player is the solo screen, without ONLINE and without the online panel", () => {
+    const html = renderApp(baseState());
+    for (const name of ["LOAD GAME", "SAVE GAME", "PREFERENCES", "HELP", "START"]) {
+      expect(html, name).toContain(`>${name}<`);
+    }
+    for (const key of ["radio_pa", "column_left", "sky_captain", "lang:en", "lang:de"]) {
+      expect(html, key).toContain(`data-fe="${key}"`);
+    }
+    expect(html).not.toContain(">ONLINE<");
+    expect(html).not.toContain('data-fe="online"');
+  });
+
+  test("AC-03: Multiplayer is the arena, the loadout and the online panel", () => {
+    const html = onlinePage();
+    for (const key of ["radio_pa", "column_left", "online", "lang:en", "lang:de"]) {
+      expect(html, key).toContain(`data-fe="${key}"`);
+    }
+    for (const name of ["PREFERENCES", "HELP"]) expect(html, name).toContain(`>${name}<`);
+    for (const gone of ["START", "LOAD GAME", "SAVE GAME", "ONLINE"]) {
+      expect(html, gone).not.toContain(`>${gone}<`);
+    }
+    expect(html).not.toContain('data-fe="sky_captain"');
+  });
+
+  test("AC-05: the name field, pre-filled and 15 long; no name, no create and no join", () => {
+    const named = onlinePage({ code: "ABCDE" });
+    expect(named).toMatch(/<input[^>]*data-fe="online:name"[^>]*maxlength="15"[^>]*value="Ada"/);
+    expect(named).not.toMatch(/<button[^>]*data-fe="online:create"[^>]*disabled/);
+    expect(named).not.toMatch(/<button[^>]*data-fe="online:join"[^>]*disabled/);
+    // No code typed: join is off.
+    expect(onlinePage()).toMatch(/<button[^>]*data-fe="online:join"[^>]*disabled/);
+    const anon = onlinePage({ name: " ", code: "ABCDE" });
+    expect(anon).toMatch(/<button[^>]*data-fe="online:create"[^>]*disabled/);
+    expect(anon).toMatch(/<button[^>]*data-fe="online:join"[^>]*disabled/);
+    expect(anon).toMatch(/data-fe="online:status"[^>]*>Enter your name first</);
+  });
+
+  test("AC-06: a game of one's own shows its code, and create reads Copy Code", () => {
+    const idle = onlinePage();
+    expect(idle).toMatch(/<button[^>]*data-fe="online:create"[^>]*>Create Game</);
+    const html = onlinePage({ busy: true, own: "QWERT", status: "Lobby open" });
+    expect(html).toMatch(/data-fe="online:own"[^>]*>QWERT</);
+    expect(html).toMatch(/<button[^>]*data-fe="online:create"[^>]*>Copy Code</);
+    expect(html).not.toMatch(/<button[^>]*data-fe="online:create"[^>]*disabled/);
+  });
+
+  test("AC-09: sold out greys create and says so", () => {
+    const html = onlinePage({ soldOut: true, code: "ABCDE" });
+    expect(html).toMatch(/<button[^>]*data-fe="online:create"[^>]*disabled/);
+    expect(html).not.toMatch(/<button[^>]*data-fe="online:join"[^>]*disabled/);
+    expect(html).toMatch(/data-fe="online:status"[^>]*>Sold out for today/);
+  });
+
+  test("AC-10: busy shows the status and CANCEL, locks the fields and makes the picks inert", () => {
+    const idle = onlinePage({ code: "ABCDE" });
+    expect(idle).not.toContain('data-fe="online:cancel"');
+    expect(idle).not.toContain("inert");
+    const html = onlinePage({ busy: true, code: "ABCDE", status: "Connecting to opponent…" });
+    expect(html).toMatch(/data-fe="online:status"[^>]*>Connecting to opponent…</);
+    expect(html).toMatch(/<button[^>]*data-fe="online:cancel"[^>]*>Cancel</);
+    expect(html).toMatch(/<input[^>]*data-fe="online:name"[^>]*disabled/);
+    expect(html).toMatch(/<input[^>]*data-fe="online:code"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*data-fe="online:join"[^>]*disabled/);
+    expect(html).toMatch(/<section[^>]*\binert\b[^>]*data-fe="radio_pa"/);
+    expect(html).toMatch(/<section[^>]*\binert\b[^>]*data-fe="column_left"/);
+    // The panel itself and the tabs still take a press.
+    expect(html).not.toMatch(/<section[^>]*\binert\b[^>]*data-fe="online"/);
+  });
+
+  test("AC-14, AC-17: German throughout; typed text is text; whose arena counts", () => {
+    expect(onlinePage()).toContain(
+      "The arena and the rules are those of whoever creates the game.",
+    );
+    const hostile = onlinePage({ name: '"><script>x</script>', status: "<b>x</b>" });
+    expect(hostile).not.toContain("<script>");
+    expect(hostile).not.toContain("<b>x</b>");
+    setLocale("de");
+    try {
+      const de = onlinePage({ busy: true, own: "QWERT" });
+      for (const text of [
+        "Spielername",
+        "Dein Code",
+        "Code kopieren",
+        "Mit Code beitreten",
+        "Beitreten",
+        "Abbrechen",
+        "Arena und Regeln bestimmt, wer das Spiel erstellt.",
+      ]) {
+        expect(de, text).toContain(text);
+      }
+      for (const en of ["Player Name", "Your Code", "Copy Code", "Cancel", "Join With"]) {
+        expect(de, en).not.toContain(en);
+      }
+    } finally {
+      setLocale("en");
+    }
   });
 });

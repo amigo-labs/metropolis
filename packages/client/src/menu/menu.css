@@ -137,6 +137,23 @@
   width: 130px;
 }
 
+/* The two tabs over the arena list (Screen.tsx `Tabs`). */
+.fe-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+.fe-tab {
+  flex: 1 1 0;
+  letter-spacing: 1.5px;
+}
+.fe-tab.is-on {
+  border-color: #d4e2ff;
+  background: linear-gradient(#1d54d8, #0c1f66);
+  background-clip: padding-box;
+  color: #fff;
+}
+
 /* --- a portrait screen: one column that fills the page, the picks first -----
    Nothing scrolls (owner, 2026-12-11): the panels share the height the page
    has -- never less than stage.ts TALL_MIN_H -- and the buttons keep theirs. */
@@ -169,7 +186,8 @@
 .fe-root.is-tall .fp-loadout {
   flex: 3 1 auto;
 }
-.fe-root.is-tall .fp-level {
+.fe-root.is-tall .fp-level,
+.fe-root.is-tall .fp-online {
   flex: 2 1 auto;
 }
 .fe-root.is-tall .fe-nav {
@@ -559,6 +577,99 @@
   margin: 0;
   color: var(--w9-shadow);
   font-size: 8px;
+}
+
+/* --- the online panel (Panels.tsx `OnlinePanelView`) ------------------------ */
+.fp-online {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 10px;
+}
+.fp-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fp-field .fp-label {
+  flex: 0 0 34%;
+  overflow: hidden;
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 19px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--w9-field);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 60%);
+  color: #fff;
+  /* A phone's browser zooms the page into a field whose text is under 16 CSS
+     pixels: the field's text is that large on the glass (`--fe-s`, App.tsx). */
+  font: inherit;
+  font-size: max(10px, calc(16px / var(--fe-s, 2)));
+  font-weight: 700;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fp-input:focus-visible {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+.fp-input:disabled {
+  color: var(--w9-shadow);
+}
+.fp-code {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.fp-act {
+  flex: 0 0 34%;
+  height: 19px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #14309a, var(--w9-raise));
+  box-shadow: inset 0 0 0 1px var(--w9-line);
+  color: var(--w9-ink);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp-act:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1c44c8, #10277e);
+  color: #fff;
+}
+.fp-act:disabled {
+  background: var(--w9-face);
+  color: var(--w9-shadow);
+  box-shadow: inset 0 0 0 1px rgb(42 99 224 / 40%);
+}
+.fp-status {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 19px;
+  display: flex;
+  align-items: center;
+  color: #ffd166;
+  line-height: 1.15;
+}
+/* A session is open on these picks (menu-mode-tabs.md AC-10). */
+.fp[inert] {
+  opacity: 0.45;
 }
 
 /* --- the arena list --------------------------------------------------------- */

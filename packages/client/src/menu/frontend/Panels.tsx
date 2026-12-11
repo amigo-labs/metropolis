@@ -25,6 +25,8 @@ import {
   panelFlags,
   simIndexOf,
 } from "./model";
+import { NAME_LIMIT } from "./netLobby";
+import { CODE_LENGTH, canCreate, canJoin, type OnlineState, statusLine } from "./online";
 import type { FeGroup } from "./types";
 
 const PICTURE_BASE = "/ui/frontend/";
@@ -106,6 +108,8 @@ export function LoadoutPanel(props: {
   role: "left" | "right";
   group: FeGroup;
   onActivate: Activate;
+  /** A session is open on these picks: the column takes no press. */
+  inert?: boolean;
 }) {
   const { screen, role, group } = props;
   const which = role === "left" ? 0 : 1;
@@ -169,6 +173,7 @@ export function LoadoutPanel(props: {
   return (
     <section
       class={`w9 fp fp-loadout${locked ? " is-locked" : ""}`}
+      inert={props.inert}
       aria-label={t("panel.loadout", { n: which + 1 })}
       data-fe={group.key}
     >
@@ -260,7 +265,13 @@ export function LevelPanel(props: { screen: FeScreen; group: FeGroup; onActivate
 }
 
 /** The arena list: one button per Precinct Assault map, the pick lit. */
-export function MapPanel(props: { screen: FeScreen; group: FeGroup; onActivate: Activate }) {
+export function MapPanel(props: {
+  screen: FeScreen;
+  group: FeGroup;
+  onActivate: Activate;
+  /** A session is open on this pick: the list takes no press. */
+  inert?: boolean;
+}) {
   const { screen, group } = props;
   const c = screen.config;
   const joiner = screen.net !== null && !screen.net.hosting;
@@ -301,7 +312,12 @@ export function MapPanel(props: { screen: FeScreen; group: FeGroup; onActivate: 
     );
   }
   return (
-    <section class="w9 fp fp-maps" aria-label={t("panel.arena")} data-fe={group.key}>
+    <section
+      class="w9 fp fp-maps"
+      inert={props.inert}
+      aria-label={t("panel.arena")}
+      data-fe={group.key}
+    >
       <div class="fp-title">
         {t("panel.arena")}
         {joiner ? <span class="fp-waiting">{t("panel.hostPicks")}</span> : null}
@@ -317,6 +333,111 @@ export function MapPanel(props: { screen: FeScreen; group: FeGroup; onActivate: 
         ) : null}
       </div>
       <div class="fp-map-list">{rows}</div>
+    </section>
+  );
+}
+
+/** What the online panel's controls do (index.ts hands them to online.ts). */
+export interface OnlineHandlers {
+  onName(name: string): void;
+  onCode(code: string): void;
+  onCreate(): void;
+  onJoin(): void;
+  onCopy(): void;
+  onCancel(): void;
+}
+
+const NO_ONLINE: OnlineHandlers = {
+  onName() {},
+  onCode() {},
+  onCreate() {},
+  onJoin() {},
+  onCopy() {},
+  onCancel() {},
+};
+
+const valueOf = (e: Event): string => (e.currentTarget as HTMLInputElement).value;
+
+/**
+ * The Multiplayer tab's online panel (menu-mode-tabs.md): the player's name,
+ * a game of one's own and its code, a code to join with, and what the session
+ * says. A pure function of `online`; the name and the codes are other
+ * people's text and only ever JSX children or values (ui.md §1).
+ */
+export function OnlinePanelView(props: { online: OnlineState; handlers?: OnlineHandlers }) {
+  const o = props.online;
+  const on = props.handlers ?? NO_ONLINE;
+  const hosting = o.own !== "";
+  return (
+    <section class="w9 fp fp-online" aria-label={t("net.panel")} data-fe="online">
+      <div class="fp-title">{t("net.panel")}</div>
+      <label class="fp-field">
+        <span class="fp-label">{t("net.playerName")}</span>
+        <input
+          class="fp-input"
+          type="text"
+          data-fe="online:name"
+          maxLength={NAME_LIMIT}
+          value={o.name}
+          disabled={o.busy}
+          autocomplete="off"
+          spellcheck={false}
+          onInput={(e) => on.onName(valueOf(e))}
+        />
+      </label>
+      <div class="fp-field">
+        <span class="fp-label">{t("net.yourCode")}</span>
+        <output class="fp-input fp-code" data-fe="online:own">
+          {o.own}
+        </output>
+        <button
+          type="button"
+          class="fp-act"
+          data-fe="online:create"
+          disabled={!hosting && !canCreate(o)}
+          onClick={hosting ? on.onCopy : on.onCreate}
+        >
+          {t(hosting ? "net.copy" : "net.create")}
+        </button>
+      </div>
+      <label class="fp-field">
+        <span class="fp-label">{t("net.joinCode")}</span>
+        <input
+          class="fp-input fp-code"
+          type="text"
+          data-fe="online:code"
+          maxLength={CODE_LENGTH}
+          value={o.code}
+          disabled={o.busy}
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck={false}
+          onInput={(e) => on.onCode(valueOf(e))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") on.onJoin();
+          }}
+        />
+        <button
+          type="button"
+          class="fp-act"
+          data-fe="online:join"
+          disabled={!canJoin(o)}
+          onClick={on.onJoin}
+        >
+          {t("net.join")}
+        </button>
+      </label>
+      <div class="fp-field fp-online-foot">
+        <output class="fp-status" aria-label={t("net.status")} data-fe="online:status">
+          {statusLine(o)}
+        </output>
+        {o.busy ? (
+          <button type="button" class="fp-act" data-fe="online:cancel" onClick={on.onCancel}>
+            {t("net.cancel")}
+          </button>
+        ) : null}
+      </div>
+      <p class="fp-hint">{t("net.hostDecides")}</p>
     </section>
   );
 }

@@ -30,7 +30,7 @@ export const TALL_ASPECT = 0.8;
  * a portrait viewport squatter than TALL_W : TALL_MIN_H is fitted by its
  * height instead, the column wider, so the page never scrolls.
  */
-export const TALL_MIN_H = 510;
+export const TALL_MIN_H = 540;
 /** The same for the networked set, whose column holds two loadouts. */
 export const TALL_MIN_H_NET = 580;
 
