@@ -17,6 +17,8 @@ import { Intro, LoadScene } from "./frontend/Scenes";
 import { FrontScreen } from "./frontend/Screen";
 import {
   pageLayout,
+  TALL_MIN_H,
+  TALL_MIN_H_NET,
   pageStyle,
   SCREEN_H,
   SCREEN_W,
@@ -58,6 +60,7 @@ export function App(props: AppProps) {
   const page = pageLayout(
     state.view ? state.view[0] : SCREEN_W * state.scale,
     state.view ? state.view[1] : SCREEN_H * state.scale,
+    state.screen.net ? TALL_MIN_H_NET : TALL_MIN_H,
   );
   const help = state.dialog?.kind === "help";
   return (

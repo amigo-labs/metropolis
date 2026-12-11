@@ -157,8 +157,14 @@ original's pixel any more and the backdrops are not drawn:
   those pixels wide (600 high): on a wide window the backdrop takes the sides
   and the controls are not stretched (owner, same day).
 - A portrait viewport (narrower than 4:5) is 320 of those pixels wide and one
-  scrolling column: read-outs, arena list, START, the bottom groups, then the
-  main buttons two abreast.
+  column that fills it and does not scroll (owner, 2026-12-11: "on the phone
+  I do not want to have to scroll"; until then it was a scrolling column): the
+  arena list as cards two abreast, START, the bottom groups, then the main
+  buttons two abreast with the language switch in their last cell. The panels
+  share whatever height the page has. Where 320 pixels of width would leave
+  the page lower than the column needs (`stage.ts` `TALL_MIN_H`, 510; 580 for
+  the networked set with its two loadouts), the page is fitted by its height
+  instead and is wider than 320.
 - A viewport lower than 480 CSS pixels that is not portrait (a phone held
   sideways) is fitted by its width instead of shrunk to its height: the same
   grid at up to 1.5 times the screen's pixels, the page 480 of them high and

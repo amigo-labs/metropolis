@@ -3,7 +3,7 @@
 // left black bars on every other shape, so Metropolis lays the same groups out
 // again -- the main group's buttons, the arena list and START in a dossier
 // on top, the two bottom groups under it -- in a grid that
-// takes whatever room the window has, and in one scrolling column on a
+// takes whatever room the window has, and in one column that fits it on a
 // portrait screen. Nothing is placed by the original's pixel any more and its
 // backdrops are not drawn.
 //

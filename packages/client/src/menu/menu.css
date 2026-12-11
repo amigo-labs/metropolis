@@ -117,10 +117,6 @@
   border-color: #ffd76a;
   color: #ffd76a;
 }
-.fe-root.is-tall .fe-lang {
-  grid-column: 1 / -1;
-  justify-self: center;
-}
 .fe-connected {
   display: flex;
   flex-direction: column;
@@ -141,59 +137,109 @@
   width: 130px;
 }
 
-/* --- a portrait screen: one scrolling column, the picks first --------------- */
+/* --- a portrait screen: one column that fills the page, the picks first -----
+   Nothing scrolls (owner, 2026-12-11): the panels share the height the page
+   has -- never less than stage.ts TALL_MIN_H -- and the buttons keep theirs. */
 .fe-root.is-tall .fe-screen {
+  max-width: none;
   max-height: none;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  /* The safety net only: a column that fits does not move. */
   overflow: hidden auto;
   touch-action: pan-y;
-  padding: 8px;
+  padding: 6px;
+}
+/* The platform's links (`.fe-platform`) take the bottom line when shown. */
+.fe-root.is-tall:has(.fe-platform) .fe-screen {
+  padding-bottom: 22px;
 }
 .fe-root.is-tall .fe-dossier {
   display: contents;
 }
-.fe-root.is-tall .fe-picks,
-.fe-root.is-tall .fe-nav,
 .fe-root.is-tall .fp {
-  flex: 0 0 auto;
+  min-height: auto;
+}
+.fe-root.is-tall .fe-picks {
+  flex: 4 1 auto;
+  min-height: auto;
+  gap: 6px;
+}
+.fe-root.is-tall .fp-loadout {
+  flex: 3 1 auto;
+}
+.fe-root.is-tall .fp-level {
+  flex: 2 1 auto;
 }
 .fe-root.is-tall .fe-nav {
+  flex: 0 0 auto;
   order: 9;
   max-width: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding-bottom: 20px;
+  gap: 5px 6px;
 }
 .fe-root.is-tall .fe-nav-block {
   display: contents;
 }
 .fe-root.is-tall .fe-connected {
   grid-column: 1 / -1;
+  flex-direction: row;
+}
+/* The language switch takes the cell beside the last button. */
+.fe-root.is-tall .fe-lang {
+  width: auto;
+  align-self: stretch;
 }
 .fe-root.is-tall .fe-btn {
-  height: 28px;
+  height: 26px;
 }
 .fe-root.is-tall .fe-actions .fe-btn {
   flex: 1 1 0;
 }
-.fe-root.is-tall .fp-map {
-  flex: 0 0 30px;
+/* The arenas two abreast, each a card: its name over its state. */
+.fe-root.is-tall .fp-map-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-rows: minmax(24px, 1fr);
+  gap: 4px;
 }
-.fe-root.is-tall .fp-level {
-  min-height: 120px;
+.fe-root.is-tall .fp-map {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  max-height: 40px;
+}
+.fe-root.is-tall .fp-map-name,
+.fe-root.is-tall .fp-map-state {
+  max-width: 100%;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fe-root.is-tall .fp-side {
   flex-basis: 72px;
 }
+/* The walker takes the height the weapons leave it and asks for none. */
 .fe-root.is-tall .fp-portrait {
+  flex: 1 1 0;
+  height: 0;
   width: 72px;
+}
+.fe-root.is-tall .fp-weapon {
+  flex-basis: auto;
 }
 .fe-root.is-tall .fp-weapon-head {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
+}
+.fe-root.is-tall .fp-level {
+  gap: 4px;
+  padding: 5px 10px;
 }
 
 /* The "Connected To:" caption: GDI's CreateFontA(16, 12, ..., FIXED_PITCH |
