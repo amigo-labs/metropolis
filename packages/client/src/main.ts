@@ -176,6 +176,7 @@ import { drawFacers, initFacers, setFacerClock } from "./render/facers";
 import { materialList } from "./render/fcopModel";
 import { createFlyState, initFlyInput, poseFlyStart, updateFlyCamera } from "./render/flyCamera";
 import { createFx, createFxPoses, POSE_STRIDE } from "./render/fx";
+import { parseFxEnhance } from "./render/fx/enhance";
 import { bucketFor, createGreyboxMeshes } from "./render/greybox";
 import { type CameraCaption, createCameraCaption } from "./render/hud/caption";
 import { createMatchHud, type MatchHud } from "./render/hud/hud";
@@ -1033,6 +1034,7 @@ const shatterModel = {
 const shatterUv = new Float32Array(2);
 const fx = createFx(scene, sounds.effects, {
   poses: fxPoses,
+  enhance: parseFxEnhance(params),
   launchRecord: (payload) => sounds.launchRecord(payload),
   ground: (x, z) => sampleHeight(map, x, z),
   shatter: (archetype, team) => {

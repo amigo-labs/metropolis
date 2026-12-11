@@ -50,6 +50,7 @@ import { type EffectChain, type EffectListener, makeRaiseAt, type RaiseAt } from
 import { FX_ARENAS } from "../effects/fcopEffects.generated";
 import { ENGINE_HZ, type Fx88, type FxRecord } from "../effects/records";
 import { type FxPoses, FxView, POSE_STRIDE } from "./fx/common";
+import { FX_ENHANCE_OFF, FxEnhance, type FxEnhanceConfig } from "./fx/enhance";
 import { Flashes } from "./fx/flashes";
 import { Nodes } from "./fx/nodes";
 import { PARTICLE_ATLAS_URL, Particles } from "./fx/particles";
@@ -99,6 +100,8 @@ export interface FxOptions {
    * Electric Gun's link, which its jump draws with (audio/cues.ts launchRecord).
    */
   readonly launchRecord?: (payload: number) => FxRecord | undefined;
+  /** The enhanced layer's variants (render/fx/enhance.ts), none by default. */
+  readonly enhance?: FxEnhanceConfig;
 }
 
 export interface ShotFx {
@@ -135,6 +138,8 @@ export interface ShotFx {
     shatter: number;
     /** The skeleton shatter's triangles still drawn. */
     bones: number;
+    /** The enhanced layer's live particles. */
+    enhanced: number;
   };
   /** True once the original's particle atlas is bound. */
   readonly atlasReady: boolean;
@@ -258,6 +263,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
   const nodes = new Nodes(scene);
   const ribbons = new Ribbons(scene);
   const shatter = new Shatter(scene);
+  const enhance = new FxEnhance(scene, options.enhance ?? FX_ENHANCE_OFF);
   const view = new FxView();
   const poses = options.poses ?? null;
   const shieldRadius = options.shieldRadius ?? (() => 0);
@@ -268,6 +274,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
     nodes.groundAt = options.ground;
     ribbons.groundAt = options.ground;
     shatter.groundAt = options.ground;
+    enhance.groundAt = options.ground;
   }
   if (options.shatter) shatter.source = options.shatter;
   if (options.shatterSkeleton) shatter.skeleton = options.shatterSkeleton;
@@ -326,6 +333,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
   }
 
   function pump(events: EventBuffer, resolve: FxPoseResolver): void {
+    enhance.pump(events, resolve);
     const data = events.data;
     for (let i = 0; i < events.count; i++) {
       const o = i * EVENT_STRIDE;
@@ -450,6 +458,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
     ribbons.update(dt, poses, view, particles, MUZZLE_OFFSET, MUZZLE_HEIGHT);
     particles.flush();
     nodes.update(dt, poses, view);
+    enhance.update(dt / ENGINE_HZ, view);
   }
 
   function reset(): void {
@@ -459,6 +468,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
     nodes.reset();
     ribbons.reset();
     shatter.reset();
+    enhance.reset();
   }
 
   function bolt(row: number, x: number, y: number, z: number, yaw: number, pitch: number): boolean {
@@ -498,6 +508,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
         bolts: r.bolts,
         shatter: shatter.faces(),
         bones: shatter.skeletons.drawn(),
+        enhanced: enhance.count,
       };
     },
   };
