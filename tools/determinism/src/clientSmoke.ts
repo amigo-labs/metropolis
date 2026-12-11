@@ -217,7 +217,7 @@ try {
     });
   for (const [name, panel] of [
     ["PREFERENCES", 5],
-    ["ONLINE", 3],
+    ["LOAD GAME", 1],
   ] as const) {
     const opener = `button[data-fe="main_offline:${panel}"]`;
     await keys.click(opener);
@@ -239,6 +239,30 @@ try {
     if (closed && !back) failures.push(`dialogs: closing ${name} does not return the focus`);
   }
   console.log("dialogs: focus, Tab and Escape checked");
+
+  // 4c. The tabs (menu-mode-tabs.md): Multiplayer swaps START and the Sky
+  // Captain for the online panel, typing a name frees "create", and Single
+  // Player brings the solo screen back.
+  await keys.click('button[data-fe="tab:online"]');
+  const multi = await keys
+    .waitForSelector('[data-fe="online"]', { timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!multi) failures.push("tabs: Multiplayer does not show the online panel");
+  else {
+    if ((await keys.locator(START).count()) > 0) failures.push("tabs: START on Multiplayer");
+    await keys.fill('[data-fe="online:name"]', "Smoke");
+    if (await keys.locator('[data-fe="online:create"]').isDisabled()) {
+      failures.push("tabs: a name does not free the create button");
+    }
+    await keys.click('button[data-fe="tab:solo"]');
+    const solo = await keys
+      .waitForSelector(START, { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!solo) failures.push("tabs: Single Player does not bring START back");
+    else console.log("tabs: Multiplayer and back");
+  }
   await keys.close();
 
   // 5. The service worker (production builds only): offline solo depends on it.

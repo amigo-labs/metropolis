@@ -10,10 +10,10 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 
 /** START on the offline main group (frontendData: main_offline, panel 11). */
 const START = 'button[data-fe="main_offline:11"]';
-/** ONLINE on the same group (frontend_panel_host's panel). */
-const ONLINE = 'button[data-fe="main_offline:3"]';
-/** The ONLINE dialog's "create game". */
-const CREATE = "#online-create";
+/** The Multiplayer tab (menu-mode-tabs.md). */
+const ONLINE = 'button[data-fe="tab:online"]';
+/** The online panel's "create game". */
+const CREATE = '[data-fe="online:create"]';
 const ARENAS = [
   "urban-jungle",
   "proving-ground",
@@ -37,7 +37,7 @@ interface PageGlobals {
 
 /**
  * What a page asked for, in order: an arena's name, or "relay" for a request to
- * the relay or the lobby service. The ONLINE dialog's capacity question
+ * the relay or the lobby service. The online panel's capacity question
  * (/api/budget) is asked when the dialog opens, before any match is: not one.
  */
 function track(page: Page): string[] {
@@ -241,7 +241,7 @@ export async function checkLazyMaps(
     console.log("maps: an online URL whose boot arena is missing says so on the same card");
 
     // AC-12, AC-14 from the menu: ONLINE's "create game" (the peer-to-peer
-    // lobby). The dialog's last field is the status line.
+    // lobby), on the Multiplayer tab. The panel's status line says why.
     {
       const { page, asked } = await open();
       const unblock = await block(page, "venice-beach");
@@ -249,10 +249,9 @@ export async function checkLazyMaps(
       await menuReady(page);
       await press(page, ONLINE);
       await page.waitForSelector(CREATE, { timeout: 10_000 });
-      await page.locator(".w9-edit").first().fill("Smoke");
-      const status = page.locator(".w9-edit").nth(3);
-      const statusText = async (): Promise<string> =>
-        await status.evaluate((el) => (el as unknown as { value: string }).value);
+      await page.locator('[data-fe="online:name"]').fill("Smoke");
+      const status = page.locator('[data-fe="online:status"]');
+      const statusText = async (): Promise<string> => (await status.textContent()) ?? "";
       // One arena missing: no request to the relay or lobby, and the reason.
       await page.locator(CREATE).click();
       const deadline = Date.now() + 30_000;
