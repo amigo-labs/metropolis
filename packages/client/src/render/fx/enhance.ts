@@ -11,7 +11,9 @@
 //   explosion  a flash and a glow on the ground, a ring, a cluster of fire with
 //              two late bursts, sparks, rising embers, a thick column of smoke
 //
-// On by default; ?fxplus=off draws the original's records alone.
+// On by default: the Preferences dialog's switch (render/texVariants.ts
+// loadFxPlusPref) turns it off and on live; ?fxplus=off|on decides the boot
+// state over the stored choice.
 //
 // One pool of camera-facing quads, two draws (alpha-blended smoke under the
 // additive fire and light). The shapes are procedural in the fragment shader,
@@ -55,9 +57,13 @@ export type EnhanceResolver = (
   out: Float32Array,
 ) => boolean;
 
-/** ?fxplus=off: the original's records alone; anything else the layer too. */
-export function parseFxEnhance(params: URLSearchParams): boolean {
-  return params.get("fxplus") !== "off";
+/**
+ * Whether the layer is drawn at boot: ?fxplus=off or on, else the stored
+ * preference `pref`.
+ */
+export function parseFxEnhance(params: URLSearchParams, pref = true): boolean {
+  const raw = params.get("fxplus");
+  return raw === "off" ? false : raw === "on" ? true : pref;
 }
 
 // --- shapes -------------------------------------------------------------------
@@ -508,13 +514,13 @@ function aimVel(dx: number, dy: number, dz: number, spread: number, speed: numbe
 export class FxEnhance {
   private readonly add: Pool;
   private readonly alpha: Pool;
-  readonly enabled: boolean;
+  private on: boolean;
   groundAt: ((x: number, z: number) => number) | null = null;
   /** A shot counter, to thin out a rapid gun's smoke. */
   private shots = 0;
 
   constructor(scene: THREE.Scene, enabled: boolean, cap = ENHANCE_MAX) {
-    this.enabled = enabled;
+    this.on = enabled;
     this.alpha = new Pool(cap, makeLayer(scene, cap, THREE.NormalBlending, 11));
     this.add = new Pool(cap, makeLayer(scene, cap, THREE.AdditiveBlending, 12));
   }
@@ -533,7 +539,7 @@ export class FxEnhance {
 
   /** This tick's events: shots, hits, round impacts, blasts and deaths. */
   pump(events: EventBuffer, resolve: EnhanceResolver): void {
-    if (!this.enabled) return;
+    if (!this.on) return;
     const d = events.data;
     for (let i = 0; i < events.count; i++) {
       const o = i * EVENT_STRIDE;
@@ -827,6 +833,17 @@ export class FxEnhance {
     this.alpha.update(dt, this.groundAt);
     this.add.write();
     this.alpha.write();
+  }
+
+  get enabled(): boolean {
+    return this.on;
+  }
+
+  /** The Preferences switch, live: off drops everything in flight. */
+  set enabled(on: boolean) {
+    if (on === this.on) return;
+    this.on = on;
+    if (!on) this.reset();
   }
 
   reset(): void {

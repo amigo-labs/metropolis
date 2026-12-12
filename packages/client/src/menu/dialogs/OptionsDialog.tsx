@@ -5,7 +5,8 @@
 // audio mean anything, and until 2026-12-06 Metropolis drew the rest greyed
 // (fcop-fidelity.md F12). By the owner's decision of that day the dead
 // controls are gone and the dialog is laid out for what it does: a Display
-// group (Fullscreen, HD textures, Bloom), the two sub-dialogs' buttons, and
+// group (Fullscreen, HD textures, Bloom, and since 2026-12-12 the enhanced
+// weapon effects of ADR-007), the two sub-dialogs' buttons, and
 // the "Game rules" group with the owner's five extra-weapon switches (F23;
 // all off by default, the original's Precinct Assault; in the networked lobby
 // only the host may change them). The template still gives the dialog's size,
@@ -20,8 +21,10 @@ import { t } from "../../i18n/locale";
 import type { Binding } from "../../input/bindings";
 import {
   loadBloomPref,
+  loadFxPlusPref,
   loadTexPref,
   saveBloomPref,
+  saveFxPlusPref,
   saveTexPref,
   type TexPref,
 } from "../../render/texVariants";
@@ -33,19 +36,20 @@ import { ControlsDialog } from "./ControlsDialog";
 
 const D = FE_DIALOGS.options;
 
-/** The Display group and its three switches, in the dialog's units. */
-export const DISPLAY_GROUP_DLU: readonly number[] = [7, 7, 125, 56];
+/** The Display group and its four switches, in the dialog's units. */
+export const DISPLAY_GROUP_DLU: readonly number[] = [7, 7, 125, 69];
 export const FULLSCREEN_DLU: readonly number[] = [14, 20, 112, 10];
 export const HD_TEXTURES_DLU: readonly number[] = [14, 33, 112, 10];
 export const BLOOM_DLU: readonly number[] = [14, 46, 112, 10];
+export const FX_PLUS_DLU: readonly number[] = [14, 59, 112, 10];
 /** Controller Configuration and Audio, beside the group. */
 export const CONTROLS_BUTTON_DLU: readonly number[] = [146, 12, 123, 14];
 export const AUDIO_BUTTON_DLU: readonly number[] = [146, 32, 123, 14];
 /** The game rules: a group over Ok / Cancel, three switches a row. */
-export const RULES_GROUP_DLU: readonly number[] = [7, 70, 262, 40];
+export const RULES_GROUP_DLU: readonly number[] = [7, 83, 262, 40];
 /** Where switch `i` (EXTRA_WEAPONS order) sits, in the dialog's units. */
 export function extraSwitchDlu(i: number): readonly number[] {
-  return [14 + (i % 3) * 86, 83 + Math.floor(i / 3) * 13, 80, 10];
+  return [14 + (i % 3) * 86, 96 + Math.floor(i / 3) * 13, 80, 10];
 }
 
 export interface GameRules {
@@ -59,6 +63,8 @@ export function OptionsDialog(props: {
   onTexPref(pref: TexPref): void;
   /** Ok with a changed Bloom switch (persisted already). */
   onBloom?(enabled: boolean): void;
+  /** Ok with a changed enhanced-effects switch (persisted already). */
+  onFxPlus?(enabled: boolean): void;
   onControls?(tables: Binding[][]): void;
   /** The game rules as they stand; absent hides the group. */
   rules?: GameRules;
@@ -72,6 +78,7 @@ export function OptionsDialog(props: {
   const [full, setFull] = useState<boolean>(() => !!document.fullscreenElement);
   const [hd, setHd] = useState<boolean>(() => loadTexPref() === "hd");
   const [bloom, setBloom] = useState<boolean>(loadBloomPref);
+  const [fxPlus, setFxPlus] = useState<boolean>(loadFxPlusPref);
   const [sub, setSub] = useState<"controls" | "audio" | null>(null);
 
   const ok = (): void => {
@@ -90,6 +97,10 @@ export function OptionsDialog(props: {
     if (bloom !== loadBloomPref()) {
       saveBloomPref(bloom);
       props.onBloom?.(bloom);
+    }
+    if (fxPlus !== loadFxPlusPref()) {
+      saveFxPlusPref(fxPlus);
+      props.onFxPlus?.(fxPlus);
     }
     if (props.rules && !props.rulesLocked && extra !== props.rules.extraWeapons) {
       props.onRules?.({ extraWeapons: extra });
@@ -118,6 +129,12 @@ export function OptionsDialog(props: {
           text={t("options.bloom")}
           checked={bloom}
           onChange={setBloom}
+        />
+        <W9Check
+          rect={L.at(FX_PLUS_DLU)}
+          text={t("options.fxPlus")}
+          checked={fxPlus}
+          onChange={setFxPlus}
         />
         <W9Button
           rect={L.at(CONTROLS_BUTTON_DLU)}

@@ -28,8 +28,10 @@ reads the same sim events as the sound cues and draws, per the owner's choice:
   a cluster of fire with two late bursts, sparks, rising embers, a thick column
   of smoke. A rocket's or mortar's blast and every unit's death.
 
-It is on by default; `?fxplus=off` draws the original's records alone, for
-comparing against the original.
+It is on by default. Preferences' Display group carries a switch for it
+("Enhanced weapon effects" / "Verbesserte Waffeneffekte", stored with the other
+graphics preferences, applied at once); `?fxplus=off|on` decides the boot state
+over the stored choice, for comparing against the original.
 
 ## Alternatives
 
@@ -49,5 +51,5 @@ comparing against the original.
   frame loop, everything on the sim's clock (paused with the sim).
 - A comparison with the original (the owner's side-by-side look,
   `fcop-fidelity.md`) is made with `?fxplus=off`.
-- A menu switch for it (Graphics) is not built; it would need text in both
-  languages (`ui.md` §6).
+- The Preferences dialog's Display group grew a fourth switch and the game
+  rules group moved down by one row, both inside the template's 277 x 158 DLU.

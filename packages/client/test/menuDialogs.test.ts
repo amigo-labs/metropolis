@@ -16,6 +16,7 @@ import {
   DISPLAY_GROUP_DLU,
   extraSwitchDlu,
   FULLSCREEN_DLU,
+  FX_PLUS_DLU,
   HD_TEXTURES_DLU,
   RULES_GROUP_DLU,
 } from "../src/menu/dialogs/OptionsDialog";
@@ -104,10 +105,10 @@ describe("dialog units", () => {
   const overlaps = (a: readonly number[], b: readonly number[]): boolean =>
     a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
-  test("Preferences: the three display switches inside their group, nothing overlapping", () => {
+  test("Preferences: the four display switches inside their group, nothing overlapping", () => {
     const d = FE_DIALOGS.options;
     const ok = d.controls.find((c) => c.id === 1001)?.dlu as readonly number[];
-    const switches = [FULLSCREEN_DLU, HD_TEXTURES_DLU, BLOOM_DLU];
+    const switches = [FULLSCREEN_DLU, HD_TEXTURES_DLU, BLOOM_DLU, FX_PLUS_DLU];
     for (const r of switches) expect(inside(r, DISPLAY_GROUP_DLU)).toBe(true);
     const all = [...switches, CONTROLS_BUTTON_DLU, AUDIO_BUTTON_DLU];
     for (let i = 0; i < all.length; i++) {
