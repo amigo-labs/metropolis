@@ -20,6 +20,9 @@
 // Mini Gun's ribbon (tables.json exe). The world rounds whose Cobj is line
 // facers (rows 1, 3 and 6) are drawn here too, from the entity pass (`bolt`).
 //
+// On top of all of it, the enhanced layer (render/fx/enhance.ts, ADR-007):
+// Metropolis' own muzzle flashes, impacts and explosions, from the same events.
+//
 // Everything runs on the sim's clock in the original's engine ticks (300 a
 // second), so effects freeze with a paused sim. Pools are fixed-size and
 // filled in place; nothing allocates once a match runs.
@@ -50,7 +53,7 @@ import { type EffectChain, type EffectListener, makeRaiseAt, type RaiseAt } from
 import { FX_ARENAS } from "../effects/fcopEffects.generated";
 import { ENGINE_HZ, type Fx88, type FxRecord } from "../effects/records";
 import { type FxPoses, FxView, POSE_STRIDE } from "./fx/common";
-import { FX_ENHANCE_OFF, FxEnhance, type FxEnhanceConfig } from "./fx/enhance";
+import { FxEnhance } from "./fx/enhance";
 import { Flashes } from "./fx/flashes";
 import { Nodes } from "./fx/nodes";
 import { PARTICLE_ATLAS_URL, Particles } from "./fx/particles";
@@ -100,8 +103,8 @@ export interface FxOptions {
    * Electric Gun's link, which its jump draws with (audio/cues.ts launchRecord).
    */
   readonly launchRecord?: (payload: number) => FxRecord | undefined;
-  /** The enhanced layer's variants (render/fx/enhance.ts), none by default. */
-  readonly enhance?: FxEnhanceConfig;
+  /** Draw the enhanced layer (render/fx/enhance.ts, ADR-007); off by default here, main.ts turns it on. */
+  readonly enhance?: boolean;
 }
 
 export interface ShotFx {
@@ -263,7 +266,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
   const nodes = new Nodes(scene);
   const ribbons = new Ribbons(scene);
   const shatter = new Shatter(scene);
-  const enhance = new FxEnhance(scene, options.enhance ?? FX_ENHANCE_OFF);
+  const enhance = new FxEnhance(scene, options.enhance ?? false);
   const view = new FxView();
   const poses = options.poses ?? null;
   const shieldRadius = options.shieldRadius ?? (() => 0);

@@ -1,11 +1,17 @@
-// Enhanced weapon effects: an optional layer drawn on top of the original's
-// effect records (render/fx.ts), for muzzle flashes, impacts and explosions.
+// Enhanced weapon effects: a layer drawn on top of the original's effect
+// records (render/fx.ts), for muzzle flashes, impacts and explosions
+// (ADR-007, the owner's choice of 2026-12-12 among three variants each).
 //
 // The original's records stay exactly as they are; this layer adds modern
-// particles around them — flashes, fire, smoke, sparks, shockwaves — from the
-// same sim events the sound cues read. Each of the three groups has three
-// variants under evaluation, picked on the URL: ?fxm=1..3 (muzzle), ?fxi=1..3
-// (impact), ?fxe=1..3 (explosion); 0 or absent draws nothing extra.
+// particles around them from the same sim events the sound cues read:
+//
+//   muzzle     a big flash that lights the ground, a tongue of fire, sparks,
+//              lingering smoke
+//   impact     a flash, puffs of dust, a few sparks
+//   explosion  a flash and a glow on the ground, a ring, a cluster of fire with
+//              two late bursts, sparks, rising embers, a thick column of smoke
+//
+// On by default; ?fxplus=off draws the original's records alone.
 //
 // One pool of camera-facing quads, two draws (alpha-blended smoke under the
 // additive fire and light). The shapes are procedural in the fragment shader,
@@ -40,13 +46,6 @@ import {
 import * as THREE from "three";
 import { FX_OUTPUT, type FxView, prepareMesh } from "./common";
 
-/** Which variant of each group is drawn; 0 is none (the original alone). */
-export interface FxEnhanceConfig {
-  readonly muzzle: number;
-  readonly impact: number;
-  readonly explosion: number;
-}
-
 /** Where an event happened: render/fx.ts's FxPoseResolver. */
 export type EnhanceResolver = (
   type: number,
@@ -56,20 +55,9 @@ export type EnhanceResolver = (
   out: Float32Array,
 ) => boolean;
 
-export const FX_ENHANCE_OFF: FxEnhanceConfig = { muzzle: 0, impact: 0, explosion: 0 };
-
-function variantOf(raw: string | null): number {
-  const n = Math.trunc(Number(raw ?? "0"));
-  return n >= 1 && n <= 3 ? n : 0;
-}
-
-/** ?fxm, ?fxi, ?fxe: the variant of each group, 1..3, anything else none. */
-export function parseFxEnhance(params: URLSearchParams): FxEnhanceConfig {
-  return {
-    muzzle: variantOf(params.get("fxm")),
-    impact: variantOf(params.get("fxi")),
-    explosion: variantOf(params.get("fxe")),
-  };
+/** ?fxplus=off: the original's records alone; anything else the layer too. */
+export function parseFxEnhance(params: URLSearchParams): boolean {
+  return params.get("fxplus") !== "off";
 }
 
 // --- shapes -------------------------------------------------------------------
@@ -520,19 +508,15 @@ function aimVel(dx: number, dy: number, dz: number, spread: number, speed: numbe
 export class FxEnhance {
   private readonly add: Pool;
   private readonly alpha: Pool;
-  private readonly cfg: FxEnhanceConfig;
+  readonly enabled: boolean;
   groundAt: ((x: number, z: number) => number) | null = null;
   /** A shot counter, to thin out a rapid gun's smoke. */
   private shots = 0;
 
-  constructor(scene: THREE.Scene, cfg: FxEnhanceConfig, cap = ENHANCE_MAX) {
-    this.cfg = cfg;
+  constructor(scene: THREE.Scene, enabled: boolean, cap = ENHANCE_MAX) {
+    this.enabled = enabled;
     this.alpha = new Pool(cap, makeLayer(scene, cap, THREE.NormalBlending, 11));
     this.add = new Pool(cap, makeLayer(scene, cap, THREE.AdditiveBlending, 12));
-  }
-
-  get enabled(): boolean {
-    return this.cfg.muzzle + this.cfg.impact + this.cfg.explosion > 0;
   }
 
   get count(): number {
@@ -557,7 +541,7 @@ export class FxEnhance {
       const a = d[o + 1];
       const b = d[o + 2];
       const c = d[o + 3];
-      if (type === EV_SHOT && this.cfg.muzzle > 0) {
+      if (type === EV_SHOT) {
         if (!resolve(EV_SHOT, a, b, c, pose)) continue;
         const yaw = pose[3];
         const fx = Math.cos(yaw);
@@ -569,7 +553,7 @@ export class FxEnhance {
         const size =
           b === SHOT_SLOT_GUN ? 0.6 : b === SHOT_SLOT_HEAVY || b === SHOT_SLOT_SPECIAL ? 1.1 : 0.85;
         this.muzzle(x, y, z, fx, fz, size);
-      } else if (type === EV_HIT && this.cfg.impact > 0) {
+      } else if (type === EV_HIT) {
         if (!resolve(EV_HIT, a, b, c, pose)) continue;
         this.impact(
           pose[0] + rand(-0.25, 0.25),
@@ -577,7 +561,7 @@ export class FxEnhance {
           pose[2] + rand(-0.25, 0.25),
           0.8,
         );
-      } else if (type === EV_ROUND_IMPACT && this.cfg.impact > 0) {
+      } else if (type === EV_ROUND_IMPACT) {
         const x = a / 16;
         const z = b / 16;
         this.impact(x, this.ground(x, z, 0) + 0.35, z, 1);
@@ -591,10 +575,9 @@ export class FxEnhance {
             : c === PROJ_HEAVY || c === PROJ_HYPER || c === PROJ_GRENADE
               ? 1
               : 0;
-        if (big > 0 && this.cfg.explosion > 0) this.explosion(x, this.ground(x, z, 0), z, big);
-        else if (big === 0 && this.cfg.impact > 0)
-          this.impact(x, this.ground(x, z, 0) + 0.35, z, 1.2);
-      } else if (type === EV_DEATH && this.cfg.explosion > 0) {
+        if (big > 0) this.explosion(x, this.ground(x, z, 0), z, big);
+        else if (big === 0) this.impact(x, this.ground(x, z, 0) + 0.35, z, 1.2);
+      } else if (type === EV_DEATH) {
         if (c === ARCHETYPE.PROJECTILE || c === ARCHETYPE.CONSOLE) continue;
         if (!resolve(EV_DEATH, a, b, c, pose)) continue;
         const r = ARCHETYPE_RADIUS[c] ?? 0.6;
@@ -607,75 +590,7 @@ export class FxEnhance {
   // --- muzzle -------------------------------------------------------------------
 
   private muzzle(x: number, y: number, z: number, fx: number, fz: number, s: number): void {
-    const v = this.cfg.muzzle;
     this.shots++;
-    if (v === 1) {
-      // Crisp: a white-hot star and a short orange glow.
-      reset(SH_STAR, x, y, z);
-      E.life = 0.06;
-      E.size0 = 0.9 * s;
-      E.size1 = 1.1 * s;
-      colour0(1, 0.95, 0.7);
-      colour1(1, 0.7, 0.3);
-      this.emit(LAYER_ADD);
-      reset(SH_GLOW, x + fx * 0.15 * s, y, z + fz * 0.15 * s);
-      E.life = 0.1;
-      E.size0 = 0.7 * s;
-      E.size1 = 1.0 * s;
-      colour0(1, 0.65, 0.25);
-      colour1(0.8, 0.25, 0.05);
-      E.alpha = 0.8;
-      this.emit(LAYER_ADD);
-      return;
-    }
-    if (v === 2) {
-      // Punchy: a cone of flame forward, sparks, a puff.
-      for (let k = 0; k < 3; k++) {
-        reset(SH_STREAK, x, y, z);
-        aimVel(fx, 0, fz, 0.15, rand(5, 9) * s);
-        E.life = 0.07;
-        E.size0 = 0.35 * s;
-        E.size1 = 0.25 * s;
-        E.stretch = 0.22;
-        E.drag = 8;
-        colour0(1, 0.85, 0.45);
-        colour1(1, 0.35, 0.05);
-        this.emit(LAYER_ADD);
-      }
-      reset(SH_GLOW, x, y, z);
-      E.life = 0.08;
-      E.size0 = 0.9 * s;
-      E.size1 = 0.6 * s;
-      colour0(1, 0.7, 0.3);
-      colour1(1, 0.3, 0.05);
-      this.emit(LAYER_ADD);
-      for (let k = 0; k < 3; k++) {
-        reset(SH_STREAK, x, y, z);
-        aimVel(fx, 0.3, fz, 0.6, rand(6, 12));
-        E.life = rand(0.12, 0.22);
-        E.size0 = 0.06;
-        E.size1 = 0.04;
-        E.stretch = 0.04;
-        E.gravity = 9;
-        colour0(1, 0.9, 0.5);
-        colour1(1, 0.4, 0.1);
-        this.emit(LAYER_ADD);
-      }
-      if (s >= 0.8 || this.shots % 3 === 0) {
-        reset(SH_SMOKE, x + fx * 0.3, y, z + fz * 0.3);
-        aimVel(fx, 0.4, fz, 0.3, 1.2);
-        E.life = 0.45;
-        E.size0 = 0.3 * s;
-        E.size1 = 0.9 * s;
-        E.drag = 3;
-        E.alpha = 0.35;
-        colour0(0.55, 0.52, 0.5);
-        colour1(0.4, 0.4, 0.4);
-        E.fade = 0.5;
-        this.emit(LAYER_ALPHA);
-      }
-      return;
-    }
     // Heavy: a big flash that lights the ground, lingering smoke, sparks.
     reset(SH_STAR, x, y, z);
     E.life = 0.08;
@@ -738,119 +653,40 @@ export class FxEnhance {
   // --- impact -------------------------------------------------------------------
 
   private impact(x: number, y: number, z: number, s: number): void {
-    const v = this.cfg.impact;
-    if (v === 1) {
-      // Sparks: a spray of hot streaks and a small flash.
-      reset(SH_STAR, x, y, z);
-      E.life = 0.07;
-      E.size0 = 0.7 * s;
-      E.size1 = 0.5 * s;
-      colour0(1, 0.95, 0.75);
-      colour1(1, 0.6, 0.2);
-      this.emit(LAYER_ADD);
-      for (let k = 0; k < 6; k++) {
-        reset(SH_STREAK, x, y, z);
-        aimVel(0, 0.6, 0, 1, rand(4, 9) * s);
-        E.life = rand(0.2, 0.4);
-        E.size0 = 0.06;
-        E.size1 = 0.04;
-        E.stretch = 0.05;
-        E.gravity = 12;
-        E.bounce = 0.3;
-        colour0(1, 0.9, 0.55);
-        colour1(1, 0.35, 0.05);
-        this.emit(LAYER_ADD);
-      }
-      return;
-    }
-    if (v === 2) {
-      // Dust and sparks: a flash, a few puffs of dust, a few sparks.
-      reset(SH_GLOW, x, y, z);
-      E.life = 0.08;
-      E.size0 = 0.8 * s;
-      E.size1 = 0.5 * s;
-      colour0(1, 0.85, 0.5);
-      colour1(1, 0.45, 0.1);
-      this.emit(LAYER_ADD);
-      for (let k = 0; k < 3; k++) {
-        reset(SH_SMOKE, x + rand(-0.1, 0.1), y, z + rand(-0.1, 0.1));
-        aimVel(0, 0.8, 0, 0.8, rand(0.8, 1.8) * s);
-        E.life = rand(0.5, 0.8);
-        E.size0 = 0.25 * s;
-        E.size1 = 0.9 * s;
-        E.drag = 3;
-        E.spin = rand(-1.5, 1.5);
-        E.alpha = 0.5;
-        colour0(0.62, 0.55, 0.45);
-        colour1(0.5, 0.47, 0.42);
-        E.fade = 0.5;
-        this.emit(LAYER_ALPHA);
-      }
-      for (let k = 0; k < 4; k++) {
-        reset(SH_STREAK, x, y, z);
-        aimVel(0, 0.7, 0, 1, rand(3, 7) * s);
-        E.life = rand(0.15, 0.3);
-        E.size0 = 0.05;
-        E.size1 = 0.03;
-        E.stretch = 0.05;
-        E.gravity = 12;
-        colour0(1, 0.85, 0.5);
-        colour1(1, 0.4, 0.1);
-        this.emit(LAYER_ADD);
-      }
-      return;
-    }
-    // Energetic: a hot core, a ring, sparks that bounce, an ember, a wisp.
-    reset(SH_STAR, x, y, z);
-    E.life = 0.09;
-    E.size0 = 1.0 * s;
-    E.size1 = 0.7 * s;
-    colour0(1, 1, 0.9);
-    colour1(1, 0.65, 0.25);
-    this.emit(LAYER_ADD);
+    // Dust and sparks: a flash, a few puffs of dust, a few sparks.
     reset(SH_GLOW, x, y, z);
-    E.life = 0.35;
-    E.size0 = 0.5 * s;
-    E.size1 = 0.3 * s;
-    E.alpha = 0.7;
-    colour0(1, 0.55, 0.15);
-    colour1(0.6, 0.1, 0.02);
-    E.fade = 0.5;
+    E.life = 0.08;
+    E.size0 = 0.8 * s;
+    E.size1 = 0.5 * s;
+    colour0(1, 0.85, 0.5);
+    colour1(1, 0.45, 0.1);
     this.emit(LAYER_ADD);
-    const gy = this.ground(x, z, y - 0.35);
-    reset(SH_RING, x, gy, z);
-    E.life = 0.22;
-    E.size0 = 0.3 * s;
-    E.size1 = 1.6 * s;
-    E.alpha = 0.6;
-    colour0(1, 0.8, 0.45);
-    colour1(1, 0.4, 0.1);
-    this.emit(LAYER_ADD);
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 3; k++) {
+      reset(SH_SMOKE, x + rand(-0.1, 0.1), y, z + rand(-0.1, 0.1));
+      aimVel(0, 0.8, 0, 0.8, rand(0.8, 1.8) * s);
+      E.life = rand(0.5, 0.8);
+      E.size0 = 0.25 * s;
+      E.size1 = 0.9 * s;
+      E.drag = 3;
+      E.spin = rand(-1.5, 1.5);
+      E.alpha = 0.5;
+      colour0(0.62, 0.55, 0.45);
+      colour1(0.5, 0.47, 0.42);
+      E.fade = 0.5;
+      this.emit(LAYER_ALPHA);
+    }
+    for (let k = 0; k < 4; k++) {
       reset(SH_STREAK, x, y, z);
-      aimVel(0, 0.7, 0, 1, rand(4, 10) * s);
-      E.life = rand(0.3, 0.6);
-      E.size0 = 0.07;
-      E.size1 = 0.04;
+      aimVel(0, 0.7, 0, 1, rand(3, 7) * s);
+      E.life = rand(0.15, 0.3);
+      E.size0 = 0.05;
+      E.size1 = 0.03;
       E.stretch = 0.05;
-      E.gravity = 11;
-      E.bounce = 0.4;
-      colour0(1, 0.95, 0.6);
-      colour1(1, 0.3, 0.05);
+      E.gravity = 12;
+      colour0(1, 0.85, 0.5);
+      colour1(1, 0.4, 0.1);
       this.emit(LAYER_ADD);
     }
-    reset(SH_SMOKE, x, y, z);
-    E.vy = 1.2;
-    E.life = 0.8;
-    E.size0 = 0.3 * s;
-    E.size1 = 1.1 * s;
-    E.drag = 1.5;
-    E.spin = rand(-1, 1);
-    E.alpha = 0.35;
-    colour0(0.35, 0.33, 0.32);
-    colour1(0.45, 0.45, 0.46);
-    E.fade = 0.5;
-    this.emit(LAYER_ALPHA);
   }
 
   // --- explosion ----------------------------------------------------------------
@@ -934,41 +770,6 @@ export class FxEnhance {
   }
 
   private explosion(x: number, gy: number, z: number, s: number): void {
-    const v = this.cfg.explosion;
-    if (v === 1) {
-      // Fireball: layered fire, then a rising column of smoke.
-      this.flash(x, gy, z, s * 0.7, 0.08);
-      this.fireball(x, gy, z, s, 6, 0);
-      this.smoke(x, gy, z, s, 5, 1.8, 1);
-      return;
-    }
-    if (v === 2) {
-      // Shockwave: a hard flash, a ring racing out along the ground, debris.
-      this.flash(x, gy, z, s, 0.1);
-      reset(SH_RING, x, gy, z);
-      E.life = 0.45;
-      E.size0 = 0.4 * s;
-      E.size1 = 5.5 * s;
-      E.alpha = 0.9;
-      colour0(1, 0.9, 0.7);
-      colour1(1, 0.45, 0.15);
-      E.fade = 0.5;
-      this.emit(LAYER_ADD);
-      reset(SH_RING, x, gy, z);
-      E.life = 0.7;
-      E.size0 = 0.3 * s;
-      E.size1 = 3.5 * s;
-      E.alpha = 0.5;
-      colour0(0.7, 0.62, 0.5);
-      colour1(0.4, 0.38, 0.35);
-      E.fade = 0.5;
-      this.emit(LAYER_ALPHA);
-      this.groundGlow(x, gy, z, s, 0.35);
-      this.fireball(x, gy, z, s * 0.85, 4, 0.02);
-      this.sparks(x, gy, z, s, 16, 11);
-      this.smoke(x, gy, z, s, 3, 1.4, 1.2);
-      return;
-    }
     // Cinematic: flash, a cluster of fire, two late bursts, sparks, rising
     // embers, a ring, and a thick column of smoke.
     this.flash(x, gy, z, s * 1.2, 0.12);

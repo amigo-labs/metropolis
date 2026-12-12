@@ -12,7 +12,7 @@ import {
 } from "@metropolis/sim";
 import * as THREE from "three";
 import { FxView } from "../src/render/fx/common";
-import { FX_ENHANCE_OFF, FxEnhance, parseFxEnhance } from "../src/render/fx/enhance";
+import { FxEnhance, parseFxEnhance } from "../src/render/fx/enhance";
 
 function resolve(_t: number, _a: number, _b: number, _c: number, out: Float32Array): boolean {
   out[0] = 10;
@@ -22,55 +22,57 @@ function resolve(_t: number, _a: number, _b: number, _c: number, out: Float32Arr
   return true;
 }
 
-function battle() {
+function one(type: number, a: number, b: number, c: number) {
   const ev = createEventBuffer();
-  pushEvent(ev, EV_SHOT, 1, SHOT_SLOT_GUN, 0);
-  pushEvent(ev, EV_HIT, 2, 0, 1);
-  pushEvent(ev, EV_EXPLOSION, 160, 320, PROJ_HEAVY);
-  pushEvent(ev, EV_DEATH, 2, 0, ARCHETYPE.RUNNER);
+  pushEvent(ev, type, a, b, c);
   return ev;
 }
 
-describe("enhanced weapon effects", () => {
-  test("?fxm, ?fxi and ?fxe pick a variant 1..3, anything else none", () => {
-    expect(parseFxEnhance(new URLSearchParams("fxm=1&fxi=3&fxe=2"))).toEqual({
-      muzzle: 1,
-      impact: 3,
-      explosion: 2,
-    });
-    expect(parseFxEnhance(new URLSearchParams("fxm=4&fxi=x"))).toEqual(FX_ENHANCE_OFF);
+function emitted(type: number, a: number, b: number, c: number): number {
+  const fx = new FxEnhance(new THREE.Scene(), true);
+  fx.groundAt = () => 0;
+  fx.pump(one(type, a, b, c), resolve);
+  return fx.count;
+}
+
+describe("enhanced weapon effects (ADR-007)", () => {
+  test("on unless ?fxplus=off", () => {
+    expect(parseFxEnhance(new URLSearchParams(""))).toBe(true);
+    expect(parseFxEnhance(new URLSearchParams("fxplus=on"))).toBe(true);
+    expect(parseFxEnhance(new URLSearchParams("fxplus=off"))).toBe(false);
   });
 
   test("off draws nothing extra", () => {
-    const fx = new FxEnhance(new THREE.Scene(), FX_ENHANCE_OFF);
-    fx.pump(battle(), resolve);
+    const fx = new FxEnhance(new THREE.Scene(), false);
+    fx.pump(one(EV_DEATH, 2, 0, ARCHETYPE.RUNNER), resolve);
     expect(fx.count).toBe(0);
   });
 
-  for (let v = 1; v <= 3; v++) {
-    test(`variant ${v} of every group emits, then dies out on the sim's clock`, () => {
-      const fx = new FxEnhance(new THREE.Scene(), { muzzle: v, impact: v, explosion: v });
-      fx.groundAt = () => 0;
-      fx.pump(battle(), resolve);
-      expect(fx.count).toBeGreaterThan(0);
-      const view = new FxView();
-      // A paused sim (no time) keeps everything.
-      const n = fx.count;
-      fx.update(0, view);
-      expect(fx.count).toBe(n);
-      for (let i = 0; i < 100; i++) fx.update(1 / 15, view);
-      expect(fx.count).toBe(0);
-    });
-  }
+  test("a shot, a hit, a rocket's blast and a death each emit; a death the most", () => {
+    const shot = emitted(EV_SHOT, 1, SHOT_SLOT_GUN, 0);
+    const hit = emitted(EV_HIT, 2, 0, 1);
+    const blast = emitted(EV_EXPLOSION, 160, 320, PROJ_HEAVY);
+    const death = emitted(EV_DEATH, 2, 0, ARCHETYPE.RUNNER);
+    expect(shot).toBeGreaterThan(0);
+    expect(hit).toBeGreaterThan(0);
+    expect(blast).toBeGreaterThan(hit);
+    expect(death).toBeGreaterThan(hit);
+  });
 
-  test("each group alone emits only for its own events", () => {
-    const ev = createEventBuffer();
-    pushEvent(ev, EV_SHOT, 1, SHOT_SLOT_GUN, 0);
-    const explosionOnly = new FxEnhance(new THREE.Scene(), { muzzle: 0, impact: 0, explosion: 2 });
-    explosionOnly.pump(ev, resolve);
-    expect(explosionOnly.count).toBe(0);
-    const muzzleOnly = new FxEnhance(new THREE.Scene(), { muzzle: 2, impact: 0, explosion: 0 });
-    muzzleOnly.pump(ev, resolve);
-    expect(muzzleOnly.count).toBeGreaterThan(0);
+  test("a dying round or console draws no explosion", () => {
+    expect(emitted(EV_DEATH, 2, 0, ARCHETYPE.PROJECTILE)).toBe(0);
+    expect(emitted(EV_DEATH, 2, 0, ARCHETYPE.CONSOLE)).toBe(0);
+  });
+
+  test("everything dies out on the sim's clock, and a paused sim keeps it", () => {
+    const fx = new FxEnhance(new THREE.Scene(), true);
+    fx.groundAt = () => 0;
+    fx.pump(one(EV_DEATH, 2, 0, ARCHETYPE.RUNNER), resolve);
+    const view = new FxView();
+    const n = fx.count;
+    fx.update(0, view);
+    expect(fx.count).toBe(n);
+    for (let i = 0; i < 100; i++) fx.update(1 / 15, view);
+    expect(fx.count).toBe(0);
   });
 });

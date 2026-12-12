@@ -1,0 +1,53 @@
+# ADR-007: Enhanced weapon effects on top of the original's records
+
+## Status
+
+Accepted (owner's decision of 2026-12-12). An addition on top of
+[ADR-005](005-only-the-original-counts.md), like the HD textures.
+
+## Context
+
+The weapon effects are the original's effect records, drawn the way the
+reverse engineering reads their drawers (`docs/specs/fcop-fx.md`,
+`fcop-fidelity.md` E1–E13). Next to a present-day game they read thin: small
+flashes, no smoke, no light on the ground. The owner asked for better muzzle
+flashes, impacts and explosions, and chose from three variants of each, shown
+as before/after clips (`bun run verify:fxclips`, PR #100).
+
+## Decision
+
+A layer of Metropolis' own particles is drawn **on top of** the original's
+records, which stay unchanged (`packages/client/src/render/fx/enhance.ts`). It
+reads the same sim events as the sound cues and draws, per the owner's choice:
+
+- **muzzle flash — "heavy"** (variant C): a big flash that lights the ground, a
+  tongue of fire, sparks, lingering smoke;
+- **impact — "dust and sparks"** (variant B): a flash, puffs of dust, a few
+  sparks;
+- **explosion — "cinematic"** (variant C): flash and glow on the ground, a ring,
+  a cluster of fire with two late bursts, sparks, rising embers, a thick column
+  of smoke. A rocket's or mortar's blast and every unit's death.
+
+It is on by default; `?fxplus=off` draws the original's records alone, for
+comparing against the original.
+
+## Alternatives
+
+- **Replacing the original's records** with new effects: loses the fidelity
+  work of Phase 14 wave 4, and the records also carry sound and timing.
+- **Off by default, as an option** (the HD textures' model): the owner chose
+  the look as the game's.
+- **The other two variants of each group** (a crisp flash or a burst of flame;
+  sparks only or an energy burst; a fireball or a shockwave): shown and not
+  chosen; the code is in git history (PR #100's first commit).
+
+## Consequences
+
+- Client only: the sim, its hashes and the goldens are untouched; peers can
+  draw the layer differently without a desync.
+- Rendering rules hold: one pool, two instanced draws, no allocation in the
+  frame loop, everything on the sim's clock (paused with the sim).
+- A comparison with the original (the owner's side-by-side look,
+  `fcop-fidelity.md`) is made with `?fxplus=off`.
+- A menu switch for it (Graphics) is not built; it would need text in both
+  languages (`ui.md` §6).
