@@ -50,5 +50,6 @@ Platform exceptions that stay:
 - Later owner decisions named in the specs are additions on top of this rule,
   each recorded where it applies: the HTML HUD and the front end's HTML pickers
   for sharpness at any size (`ui.md`), the five extra-weapon switches under
-  "Game rules", the WASD preset as the default, and the two languages
-  (`ui.md` §6).
+  "Game rules", the WASD preset as the default, the two languages
+  (`ui.md` §6), and the enhanced weapon effects on top of the original's
+  records ([ADR-007](007-enhanced-weapon-effects.md)).

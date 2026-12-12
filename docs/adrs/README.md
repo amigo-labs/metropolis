@@ -25,6 +25,7 @@ and the ADR is wrong.
 | [004](004-p2p-over-turn-relay-as-fallback.md) | Online matches run peer-to-peer over TURN; the Durable Object relay is the fallback | accepted |
 | [005](005-only-the-original-counts.md) | Only the original counts, with named platform exceptions | accepted |
 | [006](006-maps-are-registered-not-bundled.md) | The sim holds a map registry that its host fills; it imports no map data | accepted |
+| [007](007-enhanced-weapon-effects.md) | Enhanced muzzle flashes, impacts and explosions drawn on top of the original's records | accepted |
 
 ## Writing a new one
 
