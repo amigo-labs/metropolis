@@ -126,6 +126,8 @@ export interface ShotFx {
   begin(mapId: string): void;
   /** Drop every live effect immediately (match teardown). */
   reset(): void;
+  /** Turn the enhanced layer (render/fx/enhance.ts) on or off, live. */
+  setEnhanced(on: boolean): void;
   /** Live instances per class (tests and the debug HUD). */
   debugCounts(): {
     flashes: number;
@@ -484,6 +486,9 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
     bolt,
     update,
     reset,
+    setEnhanced(on: boolean): void {
+      enhance.enabled = on;
+    },
     begin(mapId: string): void {
       reset();
       // Each unit model's primitives, built here rather than at its first death

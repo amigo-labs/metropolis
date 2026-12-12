@@ -216,6 +216,7 @@ import {
 import {
   createVariantSwitcher,
   loadBloomPref,
+  loadFxPlusPref,
   loadTexPref,
   parseTexPref,
   type TexPref,
@@ -1034,7 +1035,8 @@ const shatterModel = {
 const shatterUv = new Float32Array(2);
 const fx = createFx(scene, sounds.effects, {
   poses: fxPoses,
-  enhance: parseFxEnhance(params),
+  // The enhanced effects (ADR-007): ?fxplus=off|on over the stored switch.
+  enhance: parseFxEnhance(params, loadFxPlusPref()),
   launchRecord: (payload) => sounds.launchRecord(payload),
   ground: (x, z) => sampleHeight(map, x, z),
   shatter: (archetype, team) => {
@@ -3138,6 +3140,8 @@ function menuOptions(): Parameters<typeof runMenu>[0] {
     },
     // PREFERENCES' Bloom switch: the composer is built or freed at once.
     onBloom: setBloom,
+    // PREFERENCES' enhanced-effects switch: on or off at once.
+    onFxPlus: (enabled) => fx.setEnhanced(enabled),
     // The controls screen saves the bindings; they apply at once.
     onControls: (table) => keyboard.setTable(table),
   };

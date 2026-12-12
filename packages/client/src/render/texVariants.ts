@@ -84,8 +84,26 @@ export function saveBloomPref(enabled: boolean): void {
   writeGfxPref("bloom", enabled);
 }
 
+// --- Player preference: "Enhanced weapon effects" -----------------------------
+// The layer of ADR-007 over the original's effect records. Same record; default
+// ON, the owner's choice of 2026-12-12.
+
+export function loadFxPlusPref(): boolean {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}");
+    const on = (parsed as { fxplus?: unknown }).fxplus;
+    return typeof on === "boolean" ? on : true;
+  } catch {
+    return true;
+  }
+}
+
+export function saveFxPlusPref(enabled: boolean): void {
+  writeGfxPref("fxplus", enabled);
+}
+
 /** Read-merge-write so every gfx pref shares one record without clobbering. */
-function writeGfxPref(key: "textures" | "bloom", value: unknown): void {
+function writeGfxPref(key: "textures" | "bloom" | "fxplus", value: unknown): void {
   try {
     let current: Record<string, unknown> = {};
     try {

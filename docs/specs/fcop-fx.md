@@ -153,7 +153,7 @@ presumably campaign weapons sharing the bank.
 
 > **On top of the original's records**, the client draws its own muzzle flashes,
 > impacts and explosions (`render/fx/enhance.ts`, [ADR-007](../adrs/007-enhanced-weapon-effects.md),
-> the owner's choice of 2026-12-12). They are not the original's; `?fxplus=off`
+> the owner's choice of 2026-12-12; a Preferences switch). They are not the original's; `?fxplus=off`
 > draws the records alone for a side-by-side look.
 
 > **Overtaken by Phase 14 wave 4.** The bolts fly and the turret / unit split holds
