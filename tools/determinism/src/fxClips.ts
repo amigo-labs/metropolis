@@ -1,19 +1,19 @@
-// Weapon-effect clips for side-by-side comparison: boots a solo match on a test
-// arena, freezes the frame loop, lines up enemy tanks in front of the player's
-// mech, and fires the default loadout (Mini Gun, Hell Fire, Mortar) at them,
-// stepping the sim one tick per captured frame. Every variant replays the same
-// ticks (the sim is deterministic), so only the drawing differs. Each variant
-// is a query string appended to the URL (render/fx/enhance.ts reads ?fxm, ?fxi,
-// ?fxe); the frames are encoded with ffmpeg into one mp4 per variant.
+// Weapon-effect clips for side-by-side comparison: boots a solo match on La
+// Cantina, freezes the frame loop, lines up enemy tanks in front of the player's
+// mech, and fires the Mini Gun and two Hell Fire rockets at them, stepping the
+// sim one tick per captured frame. Every variant replays the same ticks (the
+// sim is deterministic and frozen as soon as it exists), so only the drawing
+// differs. Each variant is a query string appended to the URL; the frames are
+// encoded with ffmpeg into one mp4 per variant.
 //
-//   bun run verify:fxclips                       # the original only
-//   FX_CLIPS="orig:Original=;m1:Muzzle A=fxm=1" bun run verify:fxclips
-//   FX_CLIPS_GRID="muzzle=orig,m1,m2,m3"         # 2 x 2 comparison, labelled
+//   bun run verify:fxclips                       # with and without the enhanced layer
+//   FX_CLIPS="orig:Original=fxplus=off" bun run verify:fxclips
+//   FX_CLIPS_GRID="compare=orig,new"             # side by side, labelled
 //
 // A variant is `name[:label]=query`. FX_CLIPS_GRID composes recorded clips
-// (`out=a,b,c,d;out2=...`) into one labelled 2 x 2 mp4 each; FX_CLIPS_RECORD=0
-// skips the recording and composes what is on disk. FX_CLIPS_OUT chooses where
-// the mp4s land (default docs/verification/fx-clips).
+// (`out=a,b[,c,d];out2=...`) into one labelled mp4 each, side by side or 2 x 2;
+// FX_CLIPS_RECORD=0 skips the recording and composes what is on disk.
+// FX_CLIPS_OUT chooses where the mp4s land (default docs/verification/fx-clips).
 
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -105,8 +105,10 @@ async function record(page: Page, base: string, scene: Scene, query: string, dir
   await page.waitForFunction(() => !!(globalThis as unknown as Partial<Dbg>).metropolisStep, {
     timeout: 60000,
   });
-  await page.waitForTimeout(2500);
+  // Frozen at once, so every variant starts from the same tick; then the
+  // arena's assets get time to arrive.
   await page.evaluate(() => (globalThis as unknown as Dbg).metropolisPause(true));
+  await page.waitForTimeout(2500);
   await page.mouse.click(10, 10);
   // The picture only: every DOM overlay (HUD, debug legend) hidden.
   await page.addStyleTag({
@@ -277,7 +279,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const scene = SCENES[process.env.FX_CLIPS_SCENE ?? "combat"];
   if (!scene) throw new Error("unknown FX_CLIPS_SCENE");
-  const variants = (process.env.FX_CLIPS ?? "orig=")
+  const variants = (process.env.FX_CLIPS ?? "orig:Original=fxplus=off;new:Enhanced=")
     .split(";")
     .filter(Boolean)
     .map((s) => {
@@ -290,7 +292,9 @@ async function main(): Promise<void> {
     });
   const labelOf = new Map(variants.map(([n, , l]) => [n, l]));
   const composeAll = (): void => {
-    for (const spec of (process.env.FX_CLIPS_GRID ?? "").split(";").filter(Boolean)) {
+    for (const spec of (process.env.FX_CLIPS_GRID ?? "compare=orig,new")
+      .split(";")
+      .filter(Boolean)) {
       const [out, list] = spec.split("=");
       const names = (list ?? "").split(",");
       const file = join(OUT, `${scene.name}-${out}.mp4`);
