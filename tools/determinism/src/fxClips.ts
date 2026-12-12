@@ -26,6 +26,9 @@ const MAP_ID = process.env.FX_CLIPS_MAP ?? "la-cantina";
 const WIDTH = Number(process.env.FX_CLIPS_WIDTH ?? "960");
 const HEIGHT = Number(process.env.FX_CLIPS_HEIGHT ?? "540");
 
+/** The tick every clip starts from (past any tick a load runs before the freeze). */
+const START_TICK = 60;
+
 /** The WASD preset's fire keys (input/bindings.ts WASD_PRESET: J, K, L). */
 const KEY = { gun: "KeyJ", heavy: "KeyK", special: "KeyL" };
 
@@ -76,6 +79,7 @@ const SCENES: Record<string, Scene> = {
 };
 
 interface Sim {
+  tick: number;
   avatarId: Int32Array;
   ent: {
     alive: Uint8Array;
@@ -105,9 +109,17 @@ async function record(page: Page, base: string, scene: Scene, query: string, dir
   await page.waitForFunction(() => !!(globalThis as unknown as Partial<Dbg>).metropolisStep, {
     timeout: 60000,
   });
-  // Frozen at once, so every variant starts from the same tick; then the
-  // arena's assets get time to arrive.
-  await page.evaluate(() => (globalThis as unknown as Dbg).metropolisPause(true));
+  // Frozen at once, then stepped to one fixed tick: the frame loop ran a
+  // different number of ticks before the freeze on every load, and the sim
+  // is deterministic, so from START_TICK on every variant replays the same
+  // battle. Then the arena's assets get time to arrive.
+  const tick = await page.evaluate((t) => {
+    const g = globalThis as unknown as Dbg;
+    g.metropolisPause(true);
+    const now = g.metropolisSim.tick;
+    return now < t ? g.metropolisStep(t - now) : now;
+  }, START_TICK);
+  if (tick !== START_TICK) throw new Error(`froze at tick ${tick}, past ${START_TICK}`);
   await page.waitForTimeout(2500);
   await page.mouse.click(10, 10);
   // The picture only: every DOM overlay (HUD, debug legend) hidden.
