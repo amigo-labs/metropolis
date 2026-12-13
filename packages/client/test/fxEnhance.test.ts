@@ -107,13 +107,14 @@ describe("enhanced transform", () => {
     expect(parseTransformStyle(new URLSearchParams(""))).toBe("energy");
     expect(parseTransformStyle(new URLSearchParams("fxtransform=thrust"))).toBe("thrust");
     expect(parseTransformStyle(new URLSearchParams("fxtransform=shock"))).toBe("shock");
+    expect(parseTransformStyle(new URLSearchParams("fxtransform=all"))).toBe("all");
     expect(parseTransformStyle(new URLSearchParams("fxtransform=off"))).toBe("off");
     expect(parseTransformStyle(new URLSearchParams("fxtransform=nonsense"))).toBe("energy");
   });
 
   test("every look draws through the change, both ways, and dies out after it", () => {
     const view = new FxView();
-    for (const style of ["energy", "thrust", "shock"] as const) {
+    for (const style of ["energy", "thrust", "shock", "all"] as const) {
       for (const hover of [true, false]) {
         const fx = transforming(style, hover);
         fx.update(1 / 30, view);

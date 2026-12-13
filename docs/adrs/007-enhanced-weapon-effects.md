@@ -72,6 +72,7 @@ as with the weapon effects, chosen by `?fxtransform=`:
 - **shock**: a white flash and two rings at the start, the hull pulsing, a
   second flash with rising embers at the end.
 
+`?fxtransform=all` draws the three at once, for comparison.
 `FX_CLIPS_SCENE=transform bun run verify:fxclips` records them side by side.
 Once the owner has chosen, the other two leave the code and this addendum
 names the one that stayed.

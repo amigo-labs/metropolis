@@ -11,7 +11,7 @@
 //   explosion  a flash and a glow on the ground, a ring, a cluster of fire with
 //              two late bursts, sparks, rising embers, a thick column of smoke
 //   transform  the X1-Alpha's change of form, followed for its 41 ticks: three
-//              candidate looks (`?fxtransform=energy|thrust|shock|off`), the
+//              candidate looks (`?fxtransform=energy|thrust|shock|all|off`), the
 //              owner's choice still open (ADR-007's addendum)
 //
 // On by default: the Preferences dialog's switch (render/texVariants.ts
@@ -72,12 +72,15 @@ export function parseFxEnhance(params: URLSearchParams, pref = true): boolean {
 }
 
 /** The transform's look: three candidates for the owner's choice, or none. */
-export type TransformStyle = "off" | "energy" | "thrust" | "shock";
+export type TransformStyle = "off" | "energy" | "thrust" | "shock" | "all";
 
-/** `?fxtransform=energy|thrust|shock|off`; the default while the choice is open: energy. */
+/**
+ * `?fxtransform=energy|thrust|shock|all|off` (`all` draws the three at once);
+ * the default while the choice is open: energy.
+ */
 export function parseTransformStyle(params: URLSearchParams): TransformStyle {
   const raw = params.get("fxtransform");
-  return raw === "off" || raw === "thrust" || raw === "shock" || raw === "energy" ? raw : "energy";
+  return raw === "off" || raw === "thrust" || raw === "shock" || raw === "all" ? raw : "energy";
 }
 
 /** Transforms in flight at most: one a mech, and a match has two. */
@@ -897,10 +900,11 @@ export class FxEnhance {
       const end = t1 >= span;
       this.morphAge[k] = t1;
       if (end) this.morphEntity[k] = -1;
-      if (this.transformStyle === "energy") this.morphEnergy(x, y, z, gy, t0, t1, span, start, end);
-      else if (this.transformStyle === "thrust")
-        this.morphThrust(x, y, z, gy, hover, t0, t1, span, start, end);
-      else this.morphShock(x, y, z, gy, t0, t1, start, end);
+      const style = this.transformStyle;
+      const all = style === "all";
+      if (all || style === "energy") this.morphEnergy(x, y, z, gy, t0, t1, span, start, end);
+      if (all || style === "thrust") this.morphThrust(x, y, z, gy, hover, t0, t1, span, start, end);
+      if (all || style === "shock") this.morphShock(x, y, z, gy, t0, t1, start, end);
     }
   }
 
