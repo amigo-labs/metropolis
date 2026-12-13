@@ -53,3 +53,25 @@ over the stored choice, for comparing against the original.
   `fcop-fidelity.md`) is made with `?fxplus=off`.
 - The Preferences dialog's Display group grew a fourth switch and the game
   rules group moved down by one row, both inside the template's 277 x 158 DLU.
+
+## Addendum: the transform (2026-12-13, choice open)
+
+The owner asked for the same on the X1-Alpha's change of form, which the
+original draws as its legs' and cockpit's own animation, a ten-strand link and
+a flash (`fcop-fidelity.md` G11, E5). The layer now follows a transforming
+mech for the 41 ticks of the change (`EV_TRANSFORM`), again on top of the
+original's records and under the same Preferences switch. Three candidates,
+as with the weapon effects, chosen by `?fxtransform=`:
+
+- **energy** (the default while the choice is open): rings of blue light
+  closing in on the mech, sparks climbing its hull, a flash and a ring when
+  the change is done;
+- **thrust**: rising to hover, the jets light the ground and blow the dust
+  out from under it; dropping to its legs, sparks fall from the joints and it
+  lands in a ring of dust;
+- **shock**: a white flash and two rings at the start, the hull pulsing, a
+  second flash with rising embers at the end.
+
+`FX_CLIPS_SCENE=transform bun run verify:fxclips` records them side by side.
+Once the owner has chosen, the other two leave the code and this addendum
+names the one that stayed.

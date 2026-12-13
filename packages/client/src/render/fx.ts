@@ -53,7 +53,7 @@ import { type EffectChain, type EffectListener, makeRaiseAt, type RaiseAt } from
 import { FX_ARENAS } from "../effects/fcopEffects.generated";
 import { ENGINE_HZ, type Fx88, type FxRecord } from "../effects/records";
 import { type FxPoses, FxView, POSE_STRIDE } from "./fx/common";
-import { FxEnhance } from "./fx/enhance";
+import { FxEnhance, type TransformStyle } from "./fx/enhance";
 import { Flashes } from "./fx/flashes";
 import { Nodes } from "./fx/nodes";
 import { PARTICLE_ATLAS_URL, Particles } from "./fx/particles";
@@ -105,6 +105,8 @@ export interface FxOptions {
   readonly launchRecord?: (payload: number) => FxRecord | undefined;
   /** Draw the enhanced layer (render/fx/enhance.ts, ADR-007); off by default here, main.ts turns it on. */
   readonly enhance?: boolean;
+  /** The enhanced layer's transform look (render/fx/enhance.ts). */
+  readonly transformStyle?: TransformStyle;
 }
 
 export interface ShotFx {
@@ -271,6 +273,8 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
   const enhance = new FxEnhance(scene, options.enhance ?? false);
   const view = new FxView();
   const poses = options.poses ?? null;
+  enhance.poses = poses;
+  if (options.transformStyle) enhance.transformStyle = options.transformStyle;
   const shieldRadius = options.shieldRadius ?? (() => 0);
   const launchRecord = options.launchRecord ?? (() => undefined);
   let gunArcFrom: FxRecord | undefined;
