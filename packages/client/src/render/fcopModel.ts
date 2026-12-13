@@ -76,7 +76,7 @@
 import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { sampleAsOriginal } from "./sampling";
+import { modelHd } from "./modelHd";
 
 export type FaceMode = "opaque" | "half" | "add";
 
@@ -119,9 +119,11 @@ function modeOf(material: THREE.Material): { mode: FaceMode; tint: readonly numb
  * with a group per primitive, in the file's order — gen:units writes opaque,
  * half, then add by tint — and disposes the loader's materials (their maps
  * survive). A model with no faces (facers only) still brings the glb's
- * texture 0, the atlas its facers sample.
+ * texture 0, the atlas its facers sample. `url` is the .glb's: its textures
+ * are sampled as the original samples and stand under the HD option by it
+ * (render/modelHd.ts).
  */
-export async function mergeFcopModel(gltf: GLTF): Promise<FcopModel> {
+export async function mergeFcopModel(gltf: GLTF, url: string): Promise<FcopModel> {
   const extras = (gltf.parser.json as { nodes?: { extras?: unknown }[] }).nodes?.[0]?.extras;
   gltf.scene.updateMatrixWorld(true);
   const geometries: THREE.BufferGeometry[] = [];
@@ -138,8 +140,7 @@ export async function mergeFcopModel(gltf: GLTF): Promise<FcopModel> {
     geometry.applyMatrix4(mesh.matrixWorld);
     geometries.push(geometry);
     const std = material as THREE.MeshStandardMaterial;
-    // Every model samples as the original does (render/sampling.ts).
-    if (std.map) sampleAsOriginal(std.map);
+    if (std.map) modelHd.register(std.map, url);
     keys.push({ ...modeOf(material), map: std.map ?? null });
     material.dispose(); // material only — the kept map texture survives
   });
@@ -158,7 +159,8 @@ export async function mergeFcopModel(gltf: GLTF): Promise<FcopModel> {
     // (no colour space): render/facers.ts reads its bytes as they are.
     if (map) {
       map.flipY = false;
-      sampleAsOriginal(map);
+      map.needsUpdate = true;
+      modelHd.register(map, url);
     }
     return { geometry: null, groups: [], map, extras };
   }

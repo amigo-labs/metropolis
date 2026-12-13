@@ -283,7 +283,7 @@ function addPropMesh(
         disposeSubtree(gltf.scene);
         return;
       }
-      const model = await mergeFcopModel(gltf);
+      const model = await mergeFcopModel(gltf, url);
       const merged = model.geometry;
       if (!merged) {
         console.warn(`[props] no faces in ${url}, skipping`);

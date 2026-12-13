@@ -82,7 +82,7 @@ export function loadLifts(map: MapData, group: THREE.Object3D, cancelled?: () =>
         }
         // Every primitive of the pack's model, a material per draw mode
         // (render/fcopModel.ts): some carry two pages, some half faces.
-        const model = await mergeFcopModel(gltf);
+        const model = await mergeFcopModel(gltf, url);
         const geometry = model.geometry;
         if (!geometry) {
           console.warn(`[lifts] empty lift asset at ${url}, skipping`);

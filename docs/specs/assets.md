@@ -63,20 +63,27 @@ greybox stand-ins and the radar.
   `atlas.webp`, an x4 Real-ESRGAN upscale as lossless WebP (HD, Metropolis'
   option). The `.glb` names `atlas.png`; `render/meshMap.ts` reads the chosen
   variant's file in its place, `render/texVariants.ts` swaps them at runtime.
+  The models follow the same option: `models/hd/<key>.webp` holds each
+  distinct model atlas upscaled the same way, `models/hd/index.json` names a
+  model's, and `render/modelHd.ts` gives a model's texture the HD atlas's
+  source while HD is chosen. The `.glb` and its UVs are the same either way.
 - **Sampling** (`render/sampling.ts`, `fcop-fidelity.md` G3): everything the
   original draws is sampled as its accelerated path samples — bilinear, no
   mipmaps, no anisotropy. That is the terrain's Classic atlas, every model,
-  the decals and the effect pages. Only the HD atlas has a sampler of its own:
-  trilinear over its mipmaps with 8x anisotropy. Data textures (the X1's bone
+  the decals and the effect pages. Only the HD variants have a sampler of
+  their own: trilinear over their mipmaps with 8x anisotropy. Data textures (the X1's bone
   table, the morph and instance tables) are never filtered.
 - **Alpha is a code, not a coverage** (`render/fcopModel.ts`): 0 the key, 128
   a bit-15 texel, 255 solid. Nothing may premultiply, resample or recompress a
-  model's page lossily.
+  model's page lossily. An HD atlas keeps the codes exactly (its alpha is the
+  page's, upscaled with nearest neighbour and stored lossless); only its colour
+  is the upscaler's and lossy.
 - **Team colour is a texture offset, never a recolour** (§4, G4).
 - **Affine-texture wobble is not emulated:** it is the PlayStation's, not the
   PC original's.
 - **Tools:** `tools/textures/classicAtlas.py` brings an arena's Classic atlas
   to the original's resolution after the RE pipeline wrote it;
+  `tools/textures/hdModels.py` writes the models' HD atlases and their index;
   `tools/textures/upscaleTextures.py` compares upscalers for the HD variant.
   Both run at authoring time; their output is committed.
 

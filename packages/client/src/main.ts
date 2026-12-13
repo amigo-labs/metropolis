@@ -192,6 +192,7 @@ import {
   toggleMapScreen,
 } from "./render/mapScreen";
 import { loadMapMesh } from "./render/meshMap";
+import { modelHd } from "./render/modelHd";
 import { ATMOSPHERE_HEX } from "./render/palette";
 import { loadPickups, updatePickups } from "./render/pickups";
 import {
@@ -220,6 +221,7 @@ import {
   loadTexPref,
   parseTexPref,
   type TexPref,
+  type VariantName,
   type VariantSwitcher,
   variantOfPref,
 } from "./render/texVariants";
@@ -311,6 +313,8 @@ const showGreyboxStructures = params.get("structures") === "greybox";
 // updates it live via onTexPref. Applied whenever a map mesh loads (see
 // buildArenaGroup's onMaterials) — a no-op on the greybox path.
 let texPref: TexPref = parseTexPref(params.get("tex")) ?? loadTexPref();
+// The models' pages follow the same choice (render/modelHd.ts).
+modelHd.set(texPref === "hd");
 
 // Offline match seed. Net matches ignore it — the room/lobby code seeds them
 // (connectOnline / connectP2pMode derive the same seed on both peers, so no
@@ -1738,9 +1742,10 @@ addEventListener("keydown", (e) => {
 // WASD/JKL, see input/keyboard.ts BUTTON_KEYS) — safe for debug bindings.
 addEventListener("keydown", (e) => {
   if (!texSwitcher) return;
-  if (e.code === "Digit0") texSwitcher.setVariant("hd");
-  else if (e.code === "Digit1") texSwitcher.setVariant("original");
-  else return;
+  if (e.code !== "Digit0" && e.code !== "Digit1") return;
+  const variant: VariantName = e.code === "Digit0" ? "hd" : "original";
+  texSwitcher.setVariant(variant);
+  modelHd.set(variant === "hd");
   refreshDebugLabel();
 });
 
@@ -3135,6 +3140,7 @@ function menuOptions(): Parameters<typeof runMenu>[0] {
     onTexPref: (pref) => {
       texPref = pref;
       texSwitcher?.setVariant(variantOfPref(pref));
+      modelHd.set(pref === "hd");
       refreshDebugLabel();
     },
     // PREFERENCES' Bloom switch: the composer is built or freed at once.
