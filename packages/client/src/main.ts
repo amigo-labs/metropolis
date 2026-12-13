@@ -1511,8 +1511,8 @@ addEventListener("keydown", (e) => {
 
 // --- Debug tooling: texture-variant switcher + fly-cam label -------------------
 // Armed by buildArenaGroup's onMaterials callback (mesh render path only).
-// Hotkeys 0/1/2 swap the map's atlas texture between the shipped default and
-// the original/esrgan variants (render/texVariants.ts, 404-tolerant).
+// Hotkeys 0/1 swap the map's atlas texture between the HD and the Classic
+// variant (render/texVariants.ts, 404-tolerant).
 let texSwitcher: VariantSwitcher | null = null;
 const flyState = createFlyState();
 
@@ -1539,7 +1539,7 @@ function refreshDebugLabel(): void {
   // Title-menu backdrop also arms the switcher (Graphics drawer live preview),
   // but the hotkey legend sits over the console footer — hide it until a match.
   if (debugLegend && texSwitcher && phase !== "menu") {
-    parts.push(`${texSwitcher.status()}  [0]=hd [1]=original [2]=esrgan`);
+    parts.push(`${texSwitcher.status()}  [0]=hd [1]=original`);
   }
   if (flyMode) {
     parts.push("fly: WASD+QE move, Shift fast, click=mouse-look");
@@ -1740,7 +1740,6 @@ addEventListener("keydown", (e) => {
   if (!texSwitcher) return;
   if (e.code === "Digit0") texSwitcher.setVariant("hd");
   else if (e.code === "Digit1") texSwitcher.setVariant("original");
-  else if (e.code === "Digit2") texSwitcher.setVariant("esrgan");
   else return;
   refreshDebugLabel();
 });
@@ -2725,7 +2724,7 @@ function frame(now: number): void {
   if (now - hudLastUpdate > 1000) {
     refreshHud(hudFrames);
     // Debug label piggybacks on the 1 Hz cadence so async texture-load status
-    // ("loading..." -> "esrgan"/"missing") surfaces without a keypress.
+    // ("loading..." -> "hd"/"missing") surfaces without a keypress.
     refreshDebugLabel();
     // Same cadence for the sandbox readout — it is DOM, not frame-loop work,
     // and it writes only when its text actually moved.

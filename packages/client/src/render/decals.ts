@@ -40,6 +40,7 @@ import * as THREE from "three";
 import type { ArenaScenery, SceneryDecal, SceneryQuad } from "./arenaScenery.generated";
 import { cellXOf, cellZOf, type DrawWindow, inDrawWindow } from "./drawWindow";
 import { RECORD_TURN } from "./recordYaw";
+import { sampleAsOriginal } from "./sampling";
 
 /** The arena's quads as drawn: per mesh each instance's cell, drawn state and matrix. */
 interface QuadMesh {
@@ -218,6 +219,7 @@ export function loadDecals(
           return;
         }
         texture.colorSpace = THREE.SRGBColorSpace;
+        sampleAsOriginal(texture);
         const additive = first.blend === 2;
         const material = new THREE.MeshBasicMaterial({
           map: texture,

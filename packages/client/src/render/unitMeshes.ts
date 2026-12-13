@@ -132,13 +132,10 @@ function unitAssetOf(
 ): UnitAsset {
   const geometry = model.geometry;
   if (!geometry) throw new Error(`no faces in unit asset at ${url}`);
-  // PS1-era atlas sampling (assets.md §3): hard pixels, no mips. One atlas
-  // for every group (gen:units).
+  // One atlas for every group (gen:units), sampled as the original samples
+  // (mergeFcopModel, render/sampling.ts).
   const map = model.map;
   if (map) {
-    map.magFilter = THREE.NearestFilter;
-    map.minFilter = THREE.NearestFilter;
-    map.generateMipmaps = false;
     map.colorSpace = THREE.SRGBColorSpace;
     map.needsUpdate = true;
   }

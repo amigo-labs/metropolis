@@ -76,6 +76,7 @@
 import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { sampleAsOriginal } from "./sampling";
 
 export type FaceMode = "opaque" | "half" | "add";
 
@@ -137,6 +138,8 @@ export async function mergeFcopModel(gltf: GLTF): Promise<FcopModel> {
     geometry.applyMatrix4(mesh.matrixWorld);
     geometries.push(geometry);
     const std = material as THREE.MeshStandardMaterial;
+    // Every model samples as the original does (render/sampling.ts).
+    if (std.map) sampleAsOriginal(std.map);
     keys.push({ ...modeOf(material), map: std.map ?? null });
     material.dispose(); // material only — the kept map texture survives
   });
@@ -155,7 +158,7 @@ export async function mergeFcopModel(gltf: GLTF): Promise<FcopModel> {
     // (no colour space): render/facers.ts reads its bytes as they are.
     if (map) {
       map.flipY = false;
-      map.needsUpdate = true;
+      sampleAsOriginal(map);
     }
     return { geometry: null, groups: [], map, extras };
   }

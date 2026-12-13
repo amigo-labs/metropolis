@@ -10,6 +10,13 @@
    Menü (`packages/client/src/menu.ts`) in die Arena-Karten (Fallback: die
    prozedurale Minimap `drawArenaThumbnail`).
 
+Die Arena-`.glb` nennen ihren Atlas `atlas.png`; ausgeliefert wird er als
+`atlas.webp` (HD) und `atlas-original.png` (Classic), der Client liest die
+gewählte Variante an seiner Stelle (`render/meshMap.ts`). Blender braucht die
+Datei unter dem Namen aus der `.glb`: vor dem Rendern eine Variante als
+`atlas.png` daneben legen (nicht committen), z. B.
+`python3 -c "from PIL import Image; Image.open('atlas.webp').save('atlas.png')"`.
+
 Das Skript läuft **in einer Blender-Instanz** und wird über das MCP-Addon
 angesprochen (kein Standalone-CLI). Blender muss also laufen und der MCP-Server
 gestartet sein.

@@ -1,28 +1,27 @@
 // Texture-variant switcher for the textured map render path (?render=mesh): the
 // player's Textures option (Classic / HD) and the debug hotkeys.
 //
-// The atlas pipeline (RE-repo tools/gfx/atlas_repack.py) emits several atlas
-// PNGs per map that share ONE pack layout — identical UVs, interchangeable
-// pixels: atlas-original.png (source texels nearest-x4, the 1998 look), the
-// shipped atlas.png (the HD upscale the .glb names) and, for la-cantina only,
-// atlas-esrgan.png (Real-ESRGAN x4). The arena loads with the preferred one in
-// place (render/meshMap.ts reads atlas-original.png for atlas.png when Classic
-// is chosen); this module swaps material.map between them afterwards, from the
-// Graphics drawer or the hotkeys in main.ts.
+// The atlas pipeline (RE-repo tools/gfx/atlas_repack.py) emits two atlases per
+// map that share ONE pack layout — identical UVs, interchangeable pixels:
+// atlas-original.png, the source texels at the original's own resolution
+// (tools/textures/classicAtlas.py), and atlas.webp, the HD upscale
+// (Real-ESRGAN x4) as lossless WebP. The .glb names `atlas.png`; the arena
+// loads with the preferred variant's file in its place (render/meshMap.ts);
+// this module swaps material.map between them afterwards, from the
+// Graphics drawer or the hotkeys in main.ts. Each variant brings its own
+// sampler (render/sampling.ts): Classic the original's, HD Metropolis'.
 //
-// Variants load LAZILY on first request and missing files are tolerated: every
-// map commits atlas.png and atlas-original.png, only la-cantina its esrgan
-// variant (owner decision) — for other maps that one 404s locally unless copied
-// in, and the switcher just reports "missing". Render-only: no sim imports, no
-// frame-loop work (everything here runs on a keypress or a load callback).
+// Variants load LAZILY on first request and a missing file is tolerated: the
+// switcher just reports "missing". Render-only: no sim imports, no frame-loop
+// work (everything here runs on a keypress or a load callback).
 
 import * as THREE from "three";
+import { sampleAsHd, sampleAsOriginal } from "./sampling";
 
 /** Variant key -> atlas filename in the map's model folder. */
 export const TEX_VARIANTS = {
   original: "atlas-original.png",
-  hd: "atlas.png",
-  esrgan: "atlas-esrgan.png",
+  hd: "atlas.webp",
 } as const;
 
 export type VariantName = keyof typeof TEX_VARIANTS;
@@ -31,7 +30,7 @@ export type VariantName = keyof typeof TEX_VARIANTS;
 // Persisted client-local like the audio settings (audio/engine.ts,
 // "metropolis.audio.v1"): versioned key, pure parser, try/catch around storage
 // (private mode / quota). "original" (Classic) is the source texels, "hd" the
-// shipped upscale (atlas.png).
+// shipped upscale (atlas.webp).
 //
 // Classic is the default (owner's rule of 2026-10-13, PLAN.md Phase 14: only
 // the original counts; HD stays as an option). It used to be HD. Only the
@@ -137,7 +136,7 @@ const loader = new THREE.TextureLoader();
 export interface VariantSwitcher {
   readonly setVariant: (name: VariantName) => void;
   readonly active: () => VariantName;
-  /** Last user-facing status line ("tex: esrgan", "tex: original (missing)"). */
+  /** Last user-facing status line ("tex: hd", "tex: original (missing)"). */
   readonly status: () => string;
   readonly dispose: () => void;
 }
@@ -166,7 +165,7 @@ export function createVariantSwitcher(
   let disposed = false;
   // The variant the user selected LAST. An async load only applies itself when
   // it is still the requested one — otherwise a slow request would override a
-  // newer selection (press 2, press 1, esrgan load finishes -> must not apply).
+  // newer selection (press 0, press 1, the HD load finishes -> must not apply).
   let requested: VariantName = loaded;
 
   const apply = (tex: THREE.Texture | null, name: VariantName) => {
@@ -210,20 +209,14 @@ export function createVariantSwitcher(
           tex.dispose();
           return;
         }
-        // Match the glTF sampler the shipped atlas uses: glTF textures are NOT
-        // v-flipped, sRGB base color, repeat wrap, trilinear + anisotropy.
-        // Classic too, over its nearest-x4 texels — not the original's filter:
-        // its "Filtering" box (THRASH state 7) is on by default, and d3da.dll
-        // makes state 7 bilinear without mipmaps (RE M3-OO), while the software
-        // renderer point-samples (fcop-fidelity.md G3).
+        // As the glTF loader sets the atlas it loaded: glTF textures are NOT
+        // v-flipped, sRGB base color, repeat wrap. The sampler is the
+        // variant's own (render/sampling.ts, fcop-fidelity.md G3).
         tex.flipY = false;
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.anisotropy = 8;
-        tex.needsUpdate = true;
+        (name === "original" ? sampleAsOriginal : sampleAsHd)(tex);
         slot.tex = tex;
         slot.state = "ready";
         // Only take effect if this is still the variant the user wants — a
