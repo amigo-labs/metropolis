@@ -13,12 +13,7 @@ import {
 } from "@metropolis/sim";
 import * as THREE from "three";
 import { type FxPoses, FxView, POSE_STRIDE } from "../src/render/fx/common";
-import {
-  FxEnhance,
-  parseFxEnhance,
-  parseTransformStyle,
-  type TransformStyle,
-} from "../src/render/fx/enhance";
+import { FxEnhance, parseFxEnhance } from "../src/render/fx/enhance";
 
 function resolve(_t: number, _a: number, _b: number, _c: number, out: Float32Array): boolean {
   out[0] = 10;
@@ -93,45 +88,40 @@ function posesWith(entity: number): FxPoses {
   return { table, live };
 }
 
-function transforming(style: TransformStyle, hover: boolean): FxEnhance {
+function transforming(hover: boolean): FxEnhance {
   const fx = new FxEnhance(new THREE.Scene(), true);
   fx.groundAt = () => 0;
   fx.poses = posesWith(3);
-  fx.transformStyle = style;
   fx.pump(one(EV_TRANSFORM, 3, hover ? 1 : 0, 41), resolve);
   return fx;
 }
 
 describe("enhanced transform", () => {
-  test("?fxtransform names the look", () => {
-    expect(parseTransformStyle(new URLSearchParams(""))).toBe("energy");
-    expect(parseTransformStyle(new URLSearchParams("fxtransform=thrust"))).toBe("thrust");
-    expect(parseTransformStyle(new URLSearchParams("fxtransform=shock"))).toBe("shock");
-    expect(parseTransformStyle(new URLSearchParams("fxtransform=all"))).toBe("all");
-    expect(parseTransformStyle(new URLSearchParams("fxtransform=off"))).toBe("off");
-    expect(parseTransformStyle(new URLSearchParams("fxtransform=nonsense"))).toBe("energy");
-  });
-
-  test("every look draws through the change, both ways, and dies out after it", () => {
+  test("the change draws all the way through, both ways, and dies out after it", () => {
     const view = new FxView();
-    for (const style of ["energy", "thrust", "shock", "all"] as const) {
-      for (const hover of [true, false]) {
-        const fx = transforming(style, hover);
-        fx.update(1 / 30, view);
-        const first = fx.count;
-        for (let i = 0; i < 20; i++) fx.update(1 / 30, view);
-        expect([style, hover, fx.count > first]).toEqual([style, hover, true]);
-        for (let i = 0; i < 200; i++) fx.update(1 / 30, view);
-        expect([style, hover, fx.count]).toEqual([style, hover, 0]);
-      }
+    for (const hover of [true, false]) {
+      const fx = transforming(hover);
+      fx.update(1 / 30, view);
+      const first = fx.count;
+      for (let i = 0; i < 20; i++) fx.update(1 / 30, view);
+      expect([hover, fx.count > first]).toEqual([hover, true]);
+      for (let i = 0; i < 200; i++) fx.update(1 / 30, view);
+      expect([hover, fx.count]).toEqual([hover, 0]);
     }
   });
 
-  test("off draws nothing, and neither does the layer switched off", () => {
+  test("rising to hover and dropping to the legs draw differently", () => {
     const view = new FxView();
-    const off = transforming("off", true);
-    for (let i = 0; i < 10; i++) off.update(1 / 30, view);
-    expect(off.count).toBe(0);
+    const counts = [true, false].map((hover) => {
+      const fx = transforming(hover);
+      for (let i = 0; i < 45; i++) fx.update(1 / 30, view);
+      return fx.count;
+    });
+    expect(counts[0]).not.toBe(counts[1]);
+  });
+
+  test("the layer switched off draws nothing", () => {
+    const view = new FxView();
     const disabled = new FxEnhance(new THREE.Scene(), false);
     disabled.poses = posesWith(3);
     disabled.pump(one(EV_TRANSFORM, 3, 1, 41), resolve);
@@ -141,7 +131,7 @@ describe("enhanced transform", () => {
 
   test("a paused sim holds the change, and a mech that is gone ends it", () => {
     const view = new FxView();
-    const fx = transforming("energy", true);
+    const fx = transforming(true);
     fx.update(1 / 30, view);
     const n = fx.count;
     for (let i = 0; i < 10; i++) fx.update(0, view);

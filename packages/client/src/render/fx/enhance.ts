@@ -10,9 +10,10 @@
 //   impact     a flash, puffs of dust, a few sparks
 //   explosion  a flash and a glow on the ground, a ring, a cluster of fire with
 //              two late bursts, sparks, rising embers, a thick column of smoke
-//   transform  the X1-Alpha's change of form, followed for its 41 ticks: three
-//              candidate looks (`?fxtransform=energy|thrust|shock|all|off`), the
-//              owner's choice still open (ADR-007's addendum)
+//   transform  the X1-Alpha's change of form, followed for its 41 ticks: rings
+//              of blue light and climbing sparks, the jets' glow and dust (or
+//              falling sparks and a landing ring), a flash and shock rings at
+//              both ends (ADR-007's addendum, the owner's choice of 2026-12-13)
 //
 // On by default: the Preferences dialog's switch (render/texVariants.ts
 // loadFxPlusPref) turns it off and on live; ?fxplus=off|on decides the boot
@@ -69,18 +70,6 @@ export type EnhanceResolver = (
 export function parseFxEnhance(params: URLSearchParams, pref = true): boolean {
   const raw = params.get("fxplus");
   return raw === "off" ? false : raw === "on" ? true : pref;
-}
-
-/** The transform's look: three candidates for the owner's choice, or none. */
-export type TransformStyle = "off" | "energy" | "thrust" | "shock" | "all";
-
-/**
- * `?fxtransform=energy|thrust|shock|all|off` (`all` draws the three at once);
- * the default while the choice is open: energy.
- */
-export function parseTransformStyle(params: URLSearchParams): TransformStyle {
-  const raw = params.get("fxtransform");
-  return raw === "off" || raw === "thrust" || raw === "shock" || raw === "all" ? raw : "energy";
 }
 
 /** Transforms in flight at most: one a mech, and a match has two. */
@@ -548,7 +537,6 @@ export class FxEnhance {
   private shots = 0;
   /** The entities' drawn poses: a transform's effects ride its mech. */
   poses: FxPoses | null = null;
-  transformStyle: TransformStyle = "energy";
   /** Transforms in flight: the mech, the form it takes, seconds in, seconds in all. */
   private readonly morphEntity = new Int32Array(MORPH_MAX).fill(-1);
   private readonly morphHover = new Uint8Array(MORPH_MAX);
@@ -862,7 +850,7 @@ export class FxEnhance {
 
   /** A mech starts changing form: its effects follow it for `span` seconds. */
   private beginMorph(entity: number, hover: boolean, span: number): void {
-    if (this.transformStyle === "off" || span <= 0) return;
+    if (span <= 0) return;
     let slot = 0;
     for (let k = 0; k < MORPH_MAX; k++) {
       if (this.morphEntity[k] === entity) {
@@ -900,16 +888,15 @@ export class FxEnhance {
       const end = t1 >= span;
       this.morphAge[k] = t1;
       if (end) this.morphEntity[k] = -1;
-      const style = this.transformStyle;
-      const all = style === "all";
-      if (all || style === "energy") this.morphEnergy(x, y, z, gy, t0, t1, span, start, end);
-      if (all || style === "thrust") this.morphThrust(x, y, z, gy, hover, t0, t1, span, start, end);
-      if (all || style === "shock") this.morphShock(x, y, z, gy, t0, t1, start, end);
+      // The three layers of the one look, drawn together.
+      this.morphEnergy(x, y, z, gy, t0, t1, span, start, end);
+      this.morphThrust(x, y, z, gy, hover, t0, t1, span, start, end);
+      this.morphShock(x, y, z, gy, t0, t1, start, end);
     }
   }
 
   /**
-   * "Energy": the mech charges in a column of blue light. Rings close in on it,
+   * The energy layer: the mech charges in a column of blue light. Rings close in on it,
    * sparks climb its hull, and the change ends in a flash and a ring.
    */
   private morphEnergy(
@@ -1020,7 +1007,7 @@ export class FxEnhance {
   }
 
   /**
-   * "Thrust": the machine works. Rising to hover, its jets light the ground
+   * The thrust layer: the machine works. Rising to hover, its jets light the ground
    * and blow the dust out from under it; dropping to its legs, sparks fall
    * from the joints and it lands in a ring of dust.
    */
@@ -1142,7 +1129,7 @@ export class FxEnhance {
   }
 
   /**
-   * "Shock": short and hard. A white flash and two rings at the start, the
+   * The shock layer: short and hard. A white flash and two rings at the start, the
    * hull pulsing while it changes, a second flash with embers at the end.
    */
   private morphShock(

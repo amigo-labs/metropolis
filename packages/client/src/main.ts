@@ -176,7 +176,7 @@ import { drawFacers, initFacers, setFacerClock } from "./render/facers";
 import { materialList } from "./render/fcopModel";
 import { createFlyState, initFlyInput, poseFlyStart, updateFlyCamera } from "./render/flyCamera";
 import { createFx, createFxPoses, POSE_STRIDE } from "./render/fx";
-import { parseFxEnhance, parseTransformStyle } from "./render/fx/enhance";
+import { parseFxEnhance } from "./render/fx/enhance";
 import { bucketFor, createGreyboxMeshes } from "./render/greybox";
 import { type CameraCaption, createCameraCaption } from "./render/hud/caption";
 import { createMatchHud, type MatchHud } from "./render/hud/hud";
@@ -1041,7 +1041,6 @@ const fx = createFx(scene, sounds.effects, {
   poses: fxPoses,
   // The enhanced effects (ADR-007): ?fxplus=off|on over the stored switch.
   enhance: parseFxEnhance(params, loadFxPlusPref()),
-  transformStyle: parseTransformStyle(params),
   launchRecord: (payload) => sounds.launchRecord(payload),
   ground: (x, z) => sampleHeight(map, x, z),
   shatter: (archetype, team) => {
