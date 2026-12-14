@@ -10,6 +10,10 @@
 //   impact     a flash, puffs of dust, a few sparks
 //   explosion  a flash and a glow on the ground, a ring, a cluster of fire with
 //              two late bursts, sparks, rising embers, a thick column of smoke
+//   transform  the X1-Alpha's change of form, followed for its 41 ticks: rings
+//              of blue light and climbing sparks, the jets' glow and dust (or
+//              falling sparks and a landing ring), a flash and shock rings at
+//              both ends (ADR-007's addendum, the owner's choice of 2026-12-13)
 //
 // On by default: the Preferences dialog's switch (render/texVariants.ts
 // loadFxPlusPref) turns it off and on live; ?fxplus=off|on decides the boot
@@ -29,6 +33,7 @@ import {
   EV_HIT,
   EV_ROUND_IMPACT,
   EV_SHOT,
+  EV_TRANSFORM,
   EVENT_STRIDE,
   type EventBuffer,
   MUZZLE_HEIGHT,
@@ -44,9 +49,10 @@ import {
   SHOT_SLOT_GUN,
   SHOT_SLOT_HEAVY,
   SHOT_SLOT_SPECIAL,
+  TICK_HZ,
 } from "@metropolis/sim";
 import * as THREE from "three";
-import { FX_OUTPUT, type FxView, prepareMesh } from "./common";
+import { FX_OUTPUT, type FxPoses, type FxView, POSE_STRIDE, prepareMesh } from "./common";
 
 /** Where an event happened: render/fx.ts's FxPoseResolver. */
 export type EnhanceResolver = (
@@ -65,6 +71,9 @@ export function parseFxEnhance(params: URLSearchParams, pref = true): boolean {
   const raw = params.get("fxplus");
   return raw === "off" ? false : raw === "on" ? true : pref;
 }
+
+/** Transforms in flight at most: one a mech, and a match has two. */
+const MORPH_MAX = 4;
 
 // --- shapes -------------------------------------------------------------------
 
@@ -479,6 +488,14 @@ function colour1(r: number, g: number, b: number): void {
 function rand(lo: number, hi: number): number {
   return lo + Math.random() * (hi - lo);
 }
+/**
+ * How many emissions at `rate` a second fall due between `t0` and `t1`; with
+ * `first`, one more for the instant the span opens.
+ */
+function due(t0: number, t1: number, rate: number, first: boolean): number {
+  return Math.floor(t1 * rate) - Math.floor(t0 * rate) + (first ? 1 : 0);
+}
+
 function reset(shape: number, x: number, y: number, z: number): void {
   E.shape = shape;
   E.x = x;
@@ -518,6 +535,13 @@ export class FxEnhance {
   groundAt: ((x: number, z: number) => number) | null = null;
   /** A shot counter, to thin out a rapid gun's smoke. */
   private shots = 0;
+  /** The entities' drawn poses: a transform's effects ride its mech. */
+  poses: FxPoses | null = null;
+  /** Transforms in flight: the mech, the form it takes, seconds in, seconds in all. */
+  private readonly morphEntity = new Int32Array(MORPH_MAX).fill(-1);
+  private readonly morphHover = new Uint8Array(MORPH_MAX);
+  private readonly morphAge = new Float32Array(MORPH_MAX);
+  private readonly morphSpan = new Float32Array(MORPH_MAX);
 
   constructor(scene: THREE.Scene, enabled: boolean, cap = ENHANCE_MAX) {
     this.on = enabled;
@@ -583,6 +607,8 @@ export class FxEnhance {
               : 0;
         if (big > 0) this.explosion(x, this.ground(x, z, 0), z, big);
         else if (big === 0) this.impact(x, this.ground(x, z, 0) + 0.35, z, 1.2);
+      } else if (type === EV_TRANSFORM) {
+        this.beginMorph(a, b === 1, c / TICK_HZ);
       } else if (type === EV_DEATH) {
         if (c === ARCHETYPE.PROJECTILE || c === ARCHETYPE.CONSOLE) continue;
         if (!resolve(EV_DEATH, a, b, c, pose)) continue;
@@ -820,9 +846,387 @@ export class FxEnhance {
     this.smoke(x, gy, z, s * 1.15, 8, 2.8, 0.8);
   }
 
+  // --- transform ----------------------------------------------------------------
+
+  /** A mech starts changing form: its effects follow it for `span` seconds. */
+  private beginMorph(entity: number, hover: boolean, span: number): void {
+    if (span <= 0) return;
+    let slot = 0;
+    for (let k = 0; k < MORPH_MAX; k++) {
+      if (this.morphEntity[k] === entity) {
+        slot = k;
+        break;
+      }
+      if (this.morphEntity[k] < 0) slot = k;
+    }
+    this.morphEntity[slot] = entity;
+    this.morphHover[slot] = hover ? 1 : 0;
+    this.morphAge[slot] = -1; // its first step is the start
+    this.morphSpan[slot] = span;
+  }
+
+  /** Steps every transform in flight by `dt` seconds at its mech's drawn pose. */
+  private stepMorphs(dt: number): void {
+    const poses = this.poses;
+    for (let k = 0; k < MORPH_MAX; k++) {
+      const entity = this.morphEntity[k];
+      if (entity < 0) continue;
+      if (!poses || !poses.live[entity]) {
+        this.morphEntity[k] = -1;
+        continue;
+      }
+      const o = entity * POSE_STRIDE;
+      const x = poses.table[o];
+      const y = poses.table[o + 1];
+      const z = poses.table[o + 2];
+      const gy = this.ground(x, z, y);
+      const hover = this.morphHover[k] === 1;
+      const span = this.morphSpan[k];
+      const start = this.morphAge[k] < 0;
+      const t0 = start ? 0 : this.morphAge[k];
+      const t1 = Math.min(t0 + dt, span);
+      const end = t1 >= span;
+      this.morphAge[k] = t1;
+      if (end) this.morphEntity[k] = -1;
+      // The three layers of the one look, drawn together.
+      this.morphEnergy(x, y, z, gy, t0, t1, span, start, end);
+      this.morphThrust(x, y, z, gy, hover, t0, t1, span, start, end);
+      this.morphShock(x, y, z, gy, t0, t1, start, end);
+    }
+  }
+
+  /**
+   * The energy layer: the mech charges in a column of blue light. Rings close in on it,
+   * sparks climb its hull, and the change ends in a flash and a ring.
+   */
+  private morphEnergy(
+    x: number,
+    y: number,
+    z: number,
+    gy: number,
+    t0: number,
+    t1: number,
+    span: number,
+    start: boolean,
+    end: boolean,
+  ): void {
+    if (start) {
+      reset(SH_STAR, x, y + 1.1, z);
+      E.life = 0.14;
+      E.size0 = 1.6;
+      E.size1 = 2.4;
+      colour0(0.75, 0.95, 1);
+      colour1(0.2, 0.5, 1);
+      this.emit(LAYER_ADD);
+      reset(SH_GROUND, x, gy, z);
+      E.life = span;
+      E.size0 = 3.2;
+      E.size1 = 5.5;
+      E.alpha = 0.5;
+      E.fade = 2;
+      colour0(0.25, 0.6, 1);
+      colour1(0.4, 0.85, 1);
+      this.emit(LAYER_ADD);
+    }
+    // A ring closing in every 0.3 s.
+    for (let n = due(t0, t1, 1 / 0.3, start); n > 0; n--) {
+      reset(SH_RING, x, gy, z);
+      E.life = 0.34;
+      E.size0 = 5;
+      E.size1 = 1.1;
+      E.alpha = 0.7;
+      E.fade = 0.5;
+      colour0(0.2, 0.5, 1);
+      colour1(0.7, 0.95, 1);
+      this.emit(LAYER_ADD);
+    }
+    const ramp = 0.5 + t1 / span;
+    for (let n = due(t0, t1, 46 * ramp, false); n > 0; n--) {
+      const a = rand(0, Math.PI * 2);
+      const r = rand(0.5, 1.1);
+      reset(SH_STREAK, x + Math.cos(a) * r, y + rand(0.1, 1.2), z + Math.sin(a) * r);
+      E.vx = -Math.cos(a) * rand(0.2, 1.2);
+      E.vz = -Math.sin(a) * rand(0.2, 1.2);
+      E.vy = rand(2.5, 6);
+      E.life = rand(0.22, 0.45);
+      E.size0 = 0.07;
+      E.size1 = 0.03;
+      E.stretch = 0.09;
+      colour0(0.8, 0.97, 1);
+      colour1(0.15, 0.4, 1);
+      this.emit(LAYER_ADD);
+    }
+    for (let n = due(t0, t1, 9, false); n > 0; n--) {
+      reset(SH_GLOW, x + rand(-0.5, 0.5), y + rand(0.5, 1.7), z + rand(-0.5, 0.5));
+      E.life = rand(0.12, 0.2);
+      E.size0 = rand(0.5, 0.9);
+      E.size1 = 0.2;
+      E.alpha = 0.55;
+      colour0(0.6, 0.9, 1);
+      colour1(0.2, 0.45, 1);
+      this.emit(LAYER_ADD);
+    }
+    if (end) {
+      reset(SH_STAR, x, y + 1.1, z);
+      E.life = 0.2;
+      E.size0 = 3.4;
+      E.size1 = 1.6;
+      colour0(0.9, 1, 1);
+      colour1(0.25, 0.55, 1);
+      this.emit(LAYER_ADD);
+      reset(SH_RING, x, gy, z);
+      E.life = 0.4;
+      E.size0 = 1.2;
+      E.size1 = 8;
+      E.fade = 0.6;
+      colour0(0.8, 0.97, 1);
+      colour1(0.15, 0.4, 1);
+      this.emit(LAYER_ADD);
+      reset(SH_GROUND, x, gy, z);
+      E.life = 0.3;
+      E.size0 = 6;
+      E.size1 = 7;
+      E.alpha = 0.7;
+      colour0(0.6, 0.9, 1);
+      colour1(0.15, 0.4, 1);
+      this.emit(LAYER_ADD);
+      for (let n = 0; n < 18; n++) {
+        reset(SH_STREAK, x, y + 1, z);
+        aimVel(0, 0.35, 0, 1, rand(5, 11));
+        E.life = rand(0.3, 0.6);
+        E.size0 = 0.07;
+        E.size1 = 0.03;
+        E.stretch = 0.06;
+        E.gravity = 9;
+        E.bounce = 0.4;
+        colour0(0.85, 0.98, 1);
+        colour1(0.2, 0.45, 1);
+        this.emit(LAYER_ADD);
+      }
+    }
+  }
+
+  /**
+   * The thrust layer: the machine works. Rising to hover, its jets light the ground
+   * and blow the dust out from under it; dropping to its legs, sparks fall
+   * from the joints and it lands in a ring of dust.
+   */
+  private morphThrust(
+    x: number,
+    y: number,
+    z: number,
+    gy: number,
+    hover: boolean,
+    t0: number,
+    t1: number,
+    span: number,
+    start: boolean,
+    end: boolean,
+  ): void {
+    const u = t1 / span;
+    if (hover) {
+      // The jets' light under the hull, flickering, stronger as they spool up.
+      for (let n = due(t0, t1, 24, start); n > 0; n--) {
+        reset(SH_GROUND, x + rand(-0.15, 0.15), gy, z + rand(-0.15, 0.15));
+        E.life = 0.1;
+        E.size0 = 2.2 + 2.2 * u;
+        E.size1 = 2 + 2 * u;
+        E.alpha = 0.3 + 0.35 * u;
+        colour0(1, 0.7, 0.3);
+        colour1(1, 0.4, 0.1);
+        this.emit(LAYER_ADD);
+      }
+      for (let n = due(t0, t1, 14 + 30 * u, false); n > 0; n--) {
+        const a = rand(0, Math.PI * 2);
+        reset(SH_SMOKE, x + Math.cos(a) * 0.5, gy + 0.15, z + Math.sin(a) * 0.5);
+        const v = rand(3, 6.5) * (0.5 + u);
+        E.vx = Math.cos(a) * v;
+        E.vz = Math.sin(a) * v;
+        E.vy = rand(0.1, 0.7);
+        E.drag = 3.2;
+        E.life = rand(0.6, 1.1);
+        E.size0 = 0.3;
+        E.size1 = rand(1.1, 1.9);
+        E.spin = rand(-1.5, 1.5);
+        E.alpha = 0.42;
+        E.fade = 0.5;
+        colour0(0.66, 0.6, 0.5);
+        colour1(0.5, 0.47, 0.43);
+        this.emit(LAYER_ALPHA);
+      }
+      for (let n = due(t0, t1, 16 * u, false); n > 0; n--) {
+        reset(SH_FIRE, x + rand(-0.4, 0.4), y + 0.25, z + rand(-0.4, 0.4));
+        E.vy = -rand(1.5, 3);
+        E.life = 0.14;
+        E.size0 = 0.35;
+        E.size1 = 0.7;
+        colour0(1, 0.7, 0.3);
+        colour1(0.8, 0.2, 0.03);
+        this.emit(LAYER_ADD);
+      }
+    } else {
+      for (let n = due(t0, t1, 30, false); n > 0; n--) {
+        const a = rand(0, Math.PI * 2);
+        reset(SH_STREAK, x + Math.cos(a) * 0.5, y + rand(0.5, 1.3), z + Math.sin(a) * 0.5);
+        aimVel(Math.cos(a), 0.2, Math.sin(a), 0.6, rand(2, 6));
+        E.life = rand(0.3, 0.6);
+        E.size0 = 0.06;
+        E.size1 = 0.03;
+        E.stretch = 0.05;
+        E.gravity = 12;
+        E.bounce = 0.4;
+        colour0(1, 0.88, 0.55);
+        colour1(1, 0.35, 0.05);
+        this.emit(LAYER_ADD);
+      }
+      for (let n = due(t0, t1, 7, start); n > 0; n--) {
+        reset(SH_SMOKE, x + rand(-0.4, 0.4), y + rand(0.4, 1.2), z + rand(-0.4, 0.4));
+        E.vy = rand(0.5, 1.2);
+        E.life = rand(0.6, 1);
+        E.size0 = 0.3;
+        E.size1 = 1.1;
+        E.drag = 1.5;
+        E.spin = rand(-1, 1);
+        E.alpha = 0.3;
+        E.fade = 0.5;
+        colour0(0.5, 0.48, 0.46);
+        colour1(0.36, 0.36, 0.37);
+        this.emit(LAYER_ALPHA);
+      }
+    }
+    if (end) {
+      // Settled: a ring of dust, thrown wider by the landing than by the lift.
+      const s = hover ? 0.8 : 1.25;
+      reset(SH_RING, x, gy, z);
+      E.life = 0.45;
+      E.size0 = 1;
+      E.size1 = 6.5 * s;
+      E.alpha = 0.5;
+      E.fade = 0.6;
+      colour0(0.85, 0.78, 0.65);
+      colour1(0.6, 0.56, 0.5);
+      this.emit(LAYER_ADD);
+      for (let n = 0; n < 14; n++) {
+        const a = (n / 14) * Math.PI * 2 + rand(-0.2, 0.2);
+        reset(SH_SMOKE, x + Math.cos(a) * 0.6, gy + 0.2, z + Math.sin(a) * 0.6);
+        const v = rand(3.5, 6) * s;
+        E.vx = Math.cos(a) * v;
+        E.vz = Math.sin(a) * v;
+        E.vy = rand(0.3, 1);
+        E.drag = 3;
+        E.life = rand(0.8, 1.3);
+        E.size0 = 0.4;
+        E.size1 = rand(1.4, 2.2) * s;
+        E.spin = rand(-1.5, 1.5);
+        E.alpha = 0.5;
+        E.fade = 0.5;
+        colour0(0.66, 0.6, 0.5);
+        colour1(0.5, 0.47, 0.43);
+        this.emit(LAYER_ALPHA);
+      }
+      if (!hover) this.sparks(x, gy, z, 0.8, 10, 7);
+    }
+  }
+
+  /**
+   * The shock layer: short and hard. A white flash and two rings at the start, the
+   * hull pulsing while it changes, a second flash with embers at the end.
+   */
+  private morphShock(
+    x: number,
+    y: number,
+    z: number,
+    gy: number,
+    t0: number,
+    t1: number,
+    start: boolean,
+    end: boolean,
+  ): void {
+    if (start) {
+      reset(SH_STAR, x, y + 1.1, z);
+      E.life = 0.16;
+      E.size0 = 4;
+      E.size1 = 2;
+      colour0(1, 1, 1);
+      colour1(0.5, 0.75, 1);
+      this.emit(LAYER_ADD);
+      for (let k = 0; k < 2; k++) {
+        reset(SH_RING, x, gy, z);
+        E.delay = k * 0.12;
+        E.life = 0.5;
+        E.size0 = 1;
+        E.size1 = 10 - k * 3;
+        E.fade = 0.6;
+        colour0(0.9, 0.97, 1);
+        colour1(0.3, 0.55, 1);
+        this.emit(LAYER_ADD);
+      }
+      reset(SH_GROUND, x, gy, z);
+      E.life = 0.35;
+      E.size0 = 7;
+      E.size1 = 5;
+      E.alpha = 0.8;
+      colour0(0.8, 0.9, 1);
+      colour1(0.3, 0.5, 1);
+      this.emit(LAYER_ADD);
+      this.smoke(x, gy, z, 0.7, 5, 1.2, 0.35);
+    }
+    for (let n = due(t0, t1, 1 / 0.17, false); n > 0; n--) {
+      reset(SH_GLOW, x, y + 1, z);
+      E.life = 0.17;
+      E.size0 = 1.5;
+      E.size1 = 2.6;
+      E.alpha = 0.32;
+      colour0(0.7, 0.85, 1);
+      colour1(0.3, 0.5, 1);
+      this.emit(LAYER_ADD);
+    }
+    for (let n = due(t0, t1, 12, false); n > 0; n--) {
+      reset(SH_GLOW, x + rand(-0.7, 0.7), y + rand(0.2, 1.4), z + rand(-0.7, 0.7));
+      aimVel(0, 1, 0, 0.6, rand(0.8, 2));
+      E.life = rand(0.5, 0.9);
+      E.size0 = 0.12;
+      E.size1 = 0.05;
+      E.gravity = -0.6;
+      colour0(0.85, 0.95, 1);
+      colour1(0.3, 0.5, 1);
+      this.emit(LAYER_ADD);
+    }
+    if (end) {
+      reset(SH_STAR, x, y + 1.1, z);
+      E.life = 0.12;
+      E.size0 = 2.6;
+      E.size1 = 1.4;
+      colour0(1, 1, 1);
+      colour1(0.5, 0.75, 1);
+      this.emit(LAYER_ADD);
+      reset(SH_RING, x, gy, z);
+      E.life = 0.35;
+      E.size0 = 0.8;
+      E.size1 = 5.5;
+      E.fade = 0.6;
+      colour0(0.9, 0.97, 1);
+      colour1(0.3, 0.55, 1);
+      this.emit(LAYER_ADD);
+      for (let n = 0; n < 12; n++) {
+        reset(SH_GLOW, x + rand(-0.5, 0.5), y + rand(0.3, 1.3), z + rand(-0.5, 0.5));
+        aimVel(0, 1, 0, 0.8, rand(1, 3));
+        E.life = rand(0.8, 1.4);
+        E.size0 = 0.13;
+        E.size1 = 0.05;
+        E.drag = 1;
+        E.gravity = -0.8;
+        colour0(0.85, 0.95, 1);
+        colour1(0.3, 0.5, 1);
+        this.emit(LAYER_ADD);
+      }
+    }
+  }
+
   /** Ages every particle by the sim's `dtSec` and writes the buffers (once a frame). */
   update(dtSec: number, view: FxView): void {
     void view;
+    if (this.on) this.stepMorphs(Math.min(dtSec, 0.1));
     if (this.add.count + this.alpha.count === 0) {
       this.add.layer.mesh.visible = false;
       this.alpha.layer.mesh.visible = false;
@@ -847,6 +1251,7 @@ export class FxEnhance {
   }
 
   reset(): void {
+    this.morphEntity.fill(-1);
     this.add.count = 0;
     this.alpha.count = 0;
     this.add.layer.mesh.visible = false;

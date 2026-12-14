@@ -6,12 +6,13 @@ import {
   EV_EXPLOSION,
   EV_HIT,
   EV_SHOT,
+  EV_TRANSFORM,
   PROJ_HEAVY,
   pushEvent,
   SHOT_SLOT_GUN,
 } from "@metropolis/sim";
 import * as THREE from "three";
-import { FxView } from "../src/render/fx/common";
+import { type FxPoses, FxView, POSE_STRIDE } from "../src/render/fx/common";
 import { FxEnhance, parseFxEnhance } from "../src/render/fx/enhance";
 
 function resolve(_t: number, _a: number, _b: number, _c: number, out: Float32Array): boolean {
@@ -73,6 +74,70 @@ describe("enhanced weapon effects (ADR-007)", () => {
     fx.update(0, view);
     expect(fx.count).toBe(n);
     for (let i = 0; i < 100; i++) fx.update(1 / 15, view);
+    expect(fx.count).toBe(0);
+  });
+});
+
+/** A pose table with entity 3 drawn at (10, 0, 20). */
+function posesWith(entity: number): FxPoses {
+  const table = new Float32Array(64 * POSE_STRIDE);
+  const live = new Uint8Array(64);
+  table[entity * POSE_STRIDE] = 10;
+  table[entity * POSE_STRIDE + 2] = 20;
+  live[entity] = 1;
+  return { table, live };
+}
+
+function transforming(hover: boolean): FxEnhance {
+  const fx = new FxEnhance(new THREE.Scene(), true);
+  fx.groundAt = () => 0;
+  fx.poses = posesWith(3);
+  fx.pump(one(EV_TRANSFORM, 3, hover ? 1 : 0, 41), resolve);
+  return fx;
+}
+
+describe("enhanced transform", () => {
+  test("the change draws all the way through, both ways, and dies out after it", () => {
+    const view = new FxView();
+    for (const hover of [true, false]) {
+      const fx = transforming(hover);
+      fx.update(1 / 30, view);
+      const first = fx.count;
+      for (let i = 0; i < 20; i++) fx.update(1 / 30, view);
+      expect([hover, fx.count > first]).toEqual([hover, true]);
+      for (let i = 0; i < 200; i++) fx.update(1 / 30, view);
+      expect([hover, fx.count]).toEqual([hover, 0]);
+    }
+  });
+
+  test("rising to hover and dropping to the legs draw differently", () => {
+    const view = new FxView();
+    const counts = [true, false].map((hover) => {
+      const fx = transforming(hover);
+      for (let i = 0; i < 45; i++) fx.update(1 / 30, view);
+      return fx.count;
+    });
+    expect(counts[0]).not.toBe(counts[1]);
+  });
+
+  test("the layer switched off draws nothing", () => {
+    const view = new FxView();
+    const disabled = new FxEnhance(new THREE.Scene(), false);
+    disabled.poses = posesWith(3);
+    disabled.pump(one(EV_TRANSFORM, 3, 1, 41), resolve);
+    for (let i = 0; i < 10; i++) disabled.update(1 / 30, view);
+    expect(disabled.count).toBe(0);
+  });
+
+  test("a paused sim holds the change, and a mech that is gone ends it", () => {
+    const view = new FxView();
+    const fx = transforming(true);
+    fx.update(1 / 30, view);
+    const n = fx.count;
+    for (let i = 0; i < 10; i++) fx.update(0, view);
+    expect(fx.count).toBe(n);
+    (fx.poses as FxPoses).live[3] = 0;
+    for (let i = 0; i < 200; i++) fx.update(1 / 30, view);
     expect(fx.count).toBe(0);
   });
 });

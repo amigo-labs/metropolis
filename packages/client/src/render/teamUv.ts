@@ -17,6 +17,7 @@
 
 import * as THREE from "three";
 import { chainPatch } from "./fcopModel";
+import { atlasTexels } from "./modelHd";
 
 /** Per-instance offset in atlas UV units. */
 export const TEAM_UV_ATTR = "instanceTeamUv";
@@ -82,11 +83,11 @@ export function atlasOffset(
   out: Float32Array,
   at: number,
 ): void {
-  const image = map?.image as { width?: number; height?: number } | undefined;
-  const w = image?.width ?? 256;
-  const h = image?.height ?? 256;
-  out[at] = du / w;
-  out[at + 1] = dv / h;
+  // In the original's texels, not the image's: the HD variant of a page is
+  // four times as wide for the same offset (render/modelHd.ts).
+  const texels = atlasTexels(map);
+  out[at] = du / (texels?.width ?? 256);
+  out[at + 1] = dv / (texels?.height ?? 256);
 }
 
 /** Writes slot's offset into the mesh's per-instance attribute. */

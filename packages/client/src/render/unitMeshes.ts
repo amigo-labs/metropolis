@@ -120,7 +120,7 @@ export async function loadUnitAsset(
 ): Promise<UnitAsset> {
   const url = `/models/${dir}/${key}.glb`;
   // Init-time, so allocations are fine here.
-  return unitAssetOf(await mergeFcopModel(await loader.loadAsync(url)), url, dir, unlit);
+  return unitAssetOf(await mergeFcopModel(await loader.loadAsync(url), url), url, dir, unlit);
 }
 
 /** A loaded model as a unit asset; throws when it has no faces. */
@@ -132,13 +132,10 @@ function unitAssetOf(
 ): UnitAsset {
   const geometry = model.geometry;
   if (!geometry) throw new Error(`no faces in unit asset at ${url}`);
-  // PS1-era atlas sampling (assets.md §3): hard pixels, no mips. One atlas
-  // for every group (gen:units).
+  // One atlas for every group (gen:units), sampled as the original samples
+  // (mergeFcopModel, render/sampling.ts).
   const map = model.map;
   if (map) {
-    map.magFilter = THREE.NearestFilter;
-    map.minFilter = THREE.NearestFilter;
-    map.generateMipmaps = false;
     map.colorSpace = THREE.SRGBColorSpace;
     map.needsUpdate = true;
   }
@@ -167,7 +164,7 @@ function swapBucketMesh(
   const url = `/models/${dir}/${key}.glb`;
   loader
     .loadAsync(url)
-    .then(mergeFcopModel)
+    .then((gltf) => mergeFcopModel(gltf, url))
     .then((model) => {
       if (!model.geometry) {
         // A model of facers alone (Cobj 46's star): its records ride the

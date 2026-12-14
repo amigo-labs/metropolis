@@ -28,7 +28,7 @@ forever as a debug render mode (`?render=greybox`).
 
 **Stage C — Identity pass (Phase 6+).**
 - Low-poly flat-shaded models in Blender, PS1-era proportions.
-- Textures made in **amigo-pincel** (see §3).
+- Textures: the original's (§3); the amigo-pincel plan ended with Phase 14.
 - Unit designs may recreate the classic archetypes directly, including
   recognizable silhouettes such as the transforming X1-Alpha-style police mech.
 
@@ -47,19 +47,45 @@ forever as a debug render mode (`?render=greybox`).
   "Precinct Assault", X1-Alpha, etc.).
 - Note third-party asset sources in `CREDITS.md` for provenance where known.
 
-## 3. Texture style guide (PS1 era) + Pincel workflow
+## 3. Textures
 
-- Resolutions: 64×64 to 256×256, power of two. One texture atlas per archetype.
-- Palette: one shared game palette (~32 colors), team colors as dedicated
-  swap-able ramp (3 shades per team). The single source of truth is
-  `packages/client/src/render/palette.ts`.
-- Character: hard pixels (`NearestFilter`, no mipmaps or `NearestMipmapNearest`),
-  visible dithering for gradients, painted highlights instead of normal maps,
-  slight grime pass. Affine-texture wobble NOT emulated (readability > nostalgia).
-- Workflow: author atlases in **amigo-pincel** (dogfooding case #1); export PNG;
-  `assets/src/` holds .pincel sources, `packages/client/public/tex/` holds exports.
-  If the Pincel MCP server is available, texture variant generation may be
-  driven through it in Claude Code sessions.
+The textures are the original's (ADR-005: only the original counts), not
+authored ones. Until Phase 14 this section was a PS1-era style guide for
+atlases painted in amigo-pincel against a shared 32-colour palette; no such
+atlas shipped. `render/palette.ts` remains for what is not a texture: the
+greybox stand-ins and the radar.
+
+- **Texels:** the original's 256 x 256 pages, untouched. A model's `.glb`
+  carries the pages its faces sample packed as one atlas (§4). An arena's
+  terrain carries its tiles repacked as one atlas with extruded gutters, in two
+  variants of one pack layout beside its `.glb`: `atlas-original.png`, the
+  source texels at their own resolution (Classic, the default), and
+  `atlas.webp`, an x4 Real-ESRGAN upscale as lossless WebP (HD, Metropolis'
+  option). The `.glb` names `atlas.png`; `render/meshMap.ts` reads the chosen
+  variant's file in its place, `render/texVariants.ts` swaps them at runtime.
+  The models follow the same option: `models/hd/<key>.webp` holds each
+  distinct model atlas upscaled the same way, `models/hd/index.json` names a
+  model's, and `render/modelHd.ts` gives a model's texture the HD atlas's
+  source while HD is chosen. The `.glb` and its UVs are the same either way.
+- **Sampling** (`render/sampling.ts`, `fcop-fidelity.md` G3): everything the
+  original draws is sampled as its accelerated path samples — bilinear, no
+  mipmaps, no anisotropy. That is the terrain's Classic atlas, every model,
+  the decals and the effect pages. Only the HD variants have a sampler of
+  their own: trilinear over their mipmaps with 8x anisotropy. Data textures (the X1's bone
+  table, the morph and instance tables) are never filtered.
+- **Alpha is a code, not a coverage** (`render/fcopModel.ts`): 0 the key, 128
+  a bit-15 texel, 255 solid. Nothing may premultiply, resample or recompress a
+  model's page lossily. An HD atlas keeps the codes exactly (its alpha is the
+  page's, upscaled with nearest neighbour and stored lossless); only its colour
+  is the upscaler's and lossy.
+- **Team colour is a texture offset, never a recolour** (§4, G4).
+- **Affine-texture wobble is not emulated:** it is the PlayStation's, not the
+  PC original's.
+- **Tools:** `tools/textures/classicAtlas.py` brings an arena's Classic atlas
+  to the original's resolution after the RE pipeline wrote it;
+  `tools/textures/hdModels.py` writes the models' HD atlases and their index;
+  `tools/textures/upscaleTextures.py` compares upscalers for the HD variant.
+  Both run at authoring time; their output is committed.
 
 ## 4. glTF conventions (Stage B/C)
 

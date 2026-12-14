@@ -29,8 +29,8 @@ const HEIGHT = Number(process.env.FX_CLIPS_HEIGHT ?? "540");
 /** The tick every clip starts from (past any tick a load runs before the freeze). */
 const START_TICK = 60;
 
-/** The WASD preset's fire keys (input/bindings.ts WASD_PRESET: J, K, L). */
-const KEY = { gun: "KeyJ", heavy: "KeyK", special: "KeyL" };
+/** The WASD preset's fire keys and its transform key (input/bindings.ts WASD_PRESET). */
+const KEY = { gun: "KeyJ", heavy: "KeyK", special: "KeyL", transform: "KeyT" };
 
 /** One beat of the script: hold `key` (or nothing) for `ticks` sim ticks. */
 interface Beat {
@@ -75,6 +75,22 @@ const SCENES: Record<string, Scene> = {
     ],
     eye: [-4.5, 8, -1.8],
     look: [3.6, 0, 0.6],
+  },
+  // The mech alone: to hover and back to its legs (FX_CLIPS_SCENE=transform).
+  transform: {
+    name: "transform",
+    at: [111.968, 155],
+    yaw: -Math.PI / 2,
+    tanks: [],
+    beats: [
+      { key: null, ticks: 8, aim: 0 },
+      { key: KEY.transform, ticks: 2, aim: 0 },
+      { key: null, ticks: 62, aim: 0 },
+      { key: KEY.transform, ticks: 2, aim: 0 },
+      { key: null, ticks: 66, aim: 0 },
+    ],
+    eye: [6.5, 4.2, -3.2],
+    look: [0, 1, 0],
   },
 };
 

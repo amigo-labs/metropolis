@@ -51,6 +51,16 @@ the manifest and the table. A unit whose file is missing or fails to load keeps
 its greybox mesh at runtime. `bun run verify:units` shoots a lineup of all
 archetypes (mesh + greybox pairs) into `docs/verification/stage7-units/`.
 
+## HD pages — `hd/`
+
+The Textures option's HD variant of every model here (units, `fx`, `props`,
+`pa-props`): `hd/<key>.webp` is one distinct model atlas upscaled x4 (the
+colour by Real-ESRGAN, the alpha codes by nearest neighbour), `hd/index.json`
+maps a model's path to its key. Written by `tools/textures/hdModels.py`, read
+by `src/render/modelHd.ts` while HD is chosen; the `.glb` files are the same
+either way. Run the tool again after a generator changed a model's pages
+(`--check` says whether the index still matches).
+
 ## Arena scenery — `props/<map-id>/`
 
 One `.glb` per original `DynamicProp` model, in a folder per arena and named

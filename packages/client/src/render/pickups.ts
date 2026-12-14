@@ -115,7 +115,7 @@ export function loadPickups(map: MapData, group: THREE.Object3D, cancelled?: () 
         }
         // Every primitive of the pack's model, a material per draw mode
         // (render/fcopModel.ts): some carry two pages, some half faces.
-        const model = await mergeFcopModel(gltf);
+        const model = await mergeFcopModel(gltf, url);
         const geometry = model.geometry;
         if (!geometry) {
           console.warn(`[pickups] empty pickup asset at ${url}, skipping`);

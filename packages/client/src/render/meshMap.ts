@@ -7,21 +7,30 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MAP_ALIGN } from "./mapAlign.generated";
 import { chunkMapMesh } from "./mapChunks";
 import { fetchPackedGlb } from "./packedGlb";
+import { sampleAsHd, sampleAsOriginal } from "./sampling";
+import { TEX_VARIANTS } from "./texVariants";
 
-const loader = new GLTFLoader();
+/** The atlas every arena .glb names; the client reads a variant's file for it. */
+const GLB_ATLAS = "atlas.png";
+
+/** A loader that reads `file` wherever the .glb names its atlas. */
+function atlasLoader(file: string): GLTFLoader {
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) =>
+    url.endsWith(`/${GLB_ATLAS}`) ? `${url.slice(0, -GLB_ATLAS.length)}${file}` : url,
+  );
+  return new GLTFLoader(manager);
+}
 
 /**
- * The same loader with the Classic atlas read in place of the HD one each
- * arena .glb names (`atlas.png` -> `atlas-original.png`, one pack layout, so
- * the UVs hold). Classic is the default (texVariants.ts), and reading it here
- * spares the 2-8 MB HD atlas a Classic player would otherwise download and see
- * flash up before the switch.
+ * One loader per atlas variant (texVariants.ts; one pack layout, so the UVs
+ * hold). The HD atlas ships as lossless WebP, the same pixels at about 70 % of
+ * the PNG. Classic is the default, and reading it here spares the 1-6 MB HD
+ * atlas a Classic player would otherwise download and see flash up before the
+ * switch.
  */
-const classicManager = new THREE.LoadingManager();
-classicManager.setURLModifier((url) =>
-  url.endsWith("/atlas.png") ? `${url.slice(0, -"atlas.png".length)}atlas-original.png` : url,
-);
-const classicLoader = new GLTFLoader(classicManager);
+const loader = atlasLoader(TEX_VARIANTS.hd);
+const classicLoader = atlasLoader(TEX_VARIANTS.original);
 
 /**
  * Loads the textured map mesh for `map.id` into `group`. When no asset exists
@@ -74,12 +83,9 @@ export function loadMapMesh(
           if (!mat.isMeshStandardMaterial) continue;
           materials.push(mat);
           const tex = mat.map;
-          if (tex) {
-            // Modern look (assets.md §3 deliberately relaxed): anisotropy on top of
-            // the glTF's linear/mipmap sampler. Filters already come from the sampler.
-            tex.anisotropy = 8;
-            tex.needsUpdate = true;
-          }
+          // Classic samples as the original does, HD with its mipmaps and
+          // anisotropy (render/sampling.ts); the glTF's own sampler is HD's.
+          if (tex) (classic ? sampleAsOriginal : sampleAsHd)(tex);
         }
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();

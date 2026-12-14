@@ -309,7 +309,7 @@ export function loadEmitters(
           disposeSubtree(gltf.scene);
           return;
         }
-        const model = await mergeFcopModel(gltf);
+        const model = await mergeFcopModel(gltf, at);
         const facers = parseFacers(model.extras);
         if (!model.geometry && !facers) {
           console.warn(`[props] nothing to draw in ${at}, skipping`);

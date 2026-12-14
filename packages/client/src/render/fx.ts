@@ -271,6 +271,7 @@ export function createFx(scene: THREE.Scene, chain: EffectChain, options: FxOpti
   const enhance = new FxEnhance(scene, options.enhance ?? false);
   const view = new FxView();
   const poses = options.poses ?? null;
+  enhance.poses = poses;
   const shieldRadius = options.shieldRadius ?? (() => 0);
   const launchRecord = options.launchRecord ?? (() => undefined);
   let gunArcFrom: FxRecord | undefined;

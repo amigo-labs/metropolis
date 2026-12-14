@@ -40,6 +40,7 @@ import {
   WORLD_UNITS_PER_METRE,
   x16ToMetres,
 } from "../../effects/records";
+import { sampleAsOriginal } from "../sampling";
 import { uploadUsed } from "../upload";
 import {
   type Anchors,
@@ -468,12 +469,10 @@ export class Ribbons {
   }
 
   setAtlas(texture: THREE.Texture): void {
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.generateMipmaps = false;
     texture.flipY = false;
     texture.colorSpace = THREE.NoColorSpace;
-    texture.needsUpdate = true;
+    // The original's page under the original's filter (render/sampling.ts).
+    sampleAsOriginal(texture);
     this.uniforms.uMap.value = texture;
     this.uniforms.uReady.value = 1;
   }
