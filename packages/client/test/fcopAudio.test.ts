@@ -35,7 +35,7 @@ describe("the six arenas' banks", () => {
     for (const id of ARENAS) {
       const data = FCOP_ARENA_AUDIO[id];
       expect(data).toBeDefined();
-      expect(data?.music).toBe(`/music/${data?.mission}.flac`);
+      expect(data?.music).toBe(`/music/${data?.mission}.mp3`);
     }
   });
 

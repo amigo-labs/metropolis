@@ -7,10 +7,12 @@
 //                                          -> packages/client/public/sfx/sNNN.wav
 //   extracted/voice/wav/v001..v086.wav     -> packages/client/public/sfx/voice/
 //   extracted/music/<Mission>.wav (the six PA missions)
-//                                          -> packages/client/public/music/*.flac
+//                                          -> packages/client/public/music/*.mp3
 //
-// The music is packed as FLAC, which is lossless: every sample is the one the
-// original feeds its buffer, at two thirds of the size (needs `ffmpeg`).
+// The music is packed as MP3, with loss (the owner's decision): 128 kbit/s for
+// a source that ends at 7 kHz, at 32 kHz because MP3 has no 14260 Hz. LAME
+// notes the padding it adds, so a browser decodes the track to its own length
+// and the loop has no gap (needs `ffmpeg`).
 // Everything else is copied byte for byte: the files are the original's Cwav / speech / music images as
 // the RE extractors wrote them. Nothing is trimmed, normalised, resampled or
 // re-encoded — the original has no per-sound level, so a file's own level IS the
@@ -85,15 +87,13 @@ for (let id = 0; id < VOICE_LINES; id++) {
 
 await mkdir(OUT_MUSIC, { recursive: true });
 for (const f of await readdir(OUT_MUSIC)) {
-  if (/\.(mp3|wav|flac)$/.test(f)) await rm(join(OUT_MUSIC, f));
+  if (/\.(mp3|wav)$/.test(f)) await rm(join(OUT_MUSIC, f));
 }
 for (const mission of MISSIONS) {
   const from = join(RE, "extracted", "music", `${mission}.wav`);
-  const to = join(OUT_MUSIC, `${mission}.flac`);
-  // bitexact and no metadata: the same input gives the same file.
-  const exact = ["-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact"];
-  const flac = ["-c:a", "flac", "-compression_level", "12", "-sample_fmt", "s16"];
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", from, ...exact, ...flac, to]);
+  const to = join(OUT_MUSIC, `${mission}.mp3`);
+  const mp3 = ["-map_metadata", "-1", "-ar", "32000", "-c:a", "libmp3lame", "-b:a", "128k"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", from, ...mp3, to]);
   bytes += Bun.file(to).size;
 }
 
