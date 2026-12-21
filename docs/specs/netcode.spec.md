@@ -207,10 +207,14 @@ an idle room cheap).
 
 ## 8. Reconnect / late-join
 
-- Since the sim is deterministic and the DO holds **seed + config + input log**, a
-  returning client catches up by **fast-forwarding** the input log from the last
-  **checkpoint snapshot** (fast-forward).
-- Periodic checkpoints (state snapshot every K seconds) bound the replay length.
+- Since the sim is deterministic and the DO holds **config + input log**, a
+  returning client is sent every confirmed tick and **fast-forwards** through
+  them from tick 0. There are no checkpoint snapshots: a match's log is small
+  and simulates much faster than real time.
+- A **reload** of a relay match's page is the way back
+  ([online-rejoin.md](online-rejoin.md)): the tab remembers its slot. The relay
+  stores the log in batches, keeps a match nobody is in for 10 minutes and then
+  frees the code. A peer-to-peer match cannot be rejoined.
 - Spectator late-join analogous.
 
 ---

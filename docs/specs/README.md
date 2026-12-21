@@ -47,6 +47,7 @@ The workflow was adopted on 2026-12-08; everything before it was built from
 | ----- | ---- | ------ | ---------- |
 | 1 | [lazy-maps.md](lazy-maps.md) — the client loads an arena's map data on demand | implemented | ADR-006 |
 | 2 | [menu-mode-tabs.md](menu-mode-tabs.md) — Single Player and Multiplayer tabs; the online panel on the page | todo | — |
+| 3 | [online-rejoin.md](online-rejoin.md) — a reload rejoins a relay match; rooms that end | todo | ADR-004 |
 
 ## Backlog: gaps not yet written as specs
 
