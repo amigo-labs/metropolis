@@ -24,11 +24,14 @@ const CONFIG: MatchConfig = {
 
 class FakeSocket extends EventTarget {
   static last: FakeSocket;
+  readonly sent: string[] = [];
   constructor(readonly url: string) {
     super();
     FakeSocket.last = this;
   }
-  send(): void {}
+  send(data: string): void {
+    this.sent.push(data);
+  }
   close(): void {}
   say(msg: unknown): void {
     this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(msg) }));
@@ -97,6 +100,16 @@ describe("a P2P session's lobby", () => {
     FakePeer.last.arrive("control");
     FakePeer.last.arrive("inputs");
     expect(await outcome).toBe("slot 1");
+    // The lobby is told by whoever is first; its closed socket gets nothing.
+    expect(FakeSocket.last.sent).toEqual([]);
+  });
+
+  it("is told that the match started by the side that is ready first", async () => {
+    const outcome = joiner();
+    FakePeer.last.arrive("control");
+    FakePeer.last.arrive("inputs");
+    expect(await outcome).toBe("slot 1");
+    expect(FakeSocket.last.sent).toEqual([JSON.stringify({ t: "matchStarted" })]);
   });
 
   it("closing as matched leaves a failing connection a failure", async () => {

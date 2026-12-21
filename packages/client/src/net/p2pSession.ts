@@ -159,8 +159,9 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
             return;
           }
           done = true;
-          // Tell the lobby the DO's job is done; it closes both sockets.
-          send({ t: "matchStarted" });
+          // Tell the lobby the DO's job is done; it closes both sockets. Once it
+          // has (the other side was first) there is nobody left to tell.
+          if (!matched) send({ t: "matchStarted" });
           resolve({ channels, config: config as MatchConfig, slot: opts.role === "host" ? 0 : 1 });
         })
         .catch((err: unknown) => {
