@@ -124,7 +124,7 @@ Terms used below:
 - [ ] AC-12 (error): If the session fails, then the online panel stops being
       busy, the own-code field is empty, the create button reads "Create
       Game" again, the status line shows the lobby's failure text (or "The
-      other player has disconnected." where the other player left), and a new
+      other player has dissconnected.", the original's own spelling, where the other player left), and a new
       session can be opened.
 - [ ] AC-13 (event): When, while the online panel is busy and the page is
       free, the cancel button is pressed, or the Single Player tab is
@@ -193,14 +193,14 @@ Terms used below:
 | AC-01 | `menuScreens.test.tsx` "AC-01: two tabs, Single Player selected when the menu opens" | built |        |
 | AC-02 | `menuScreens.test.tsx` "AC-02: Single Player is the solo screen, without ONLINE and without the online panel" | built |        |
 | AC-03 | `menuScreens.test.tsx` "AC-03: Multiplayer is the arena, the loadout and the online panel" | built |        |
-| AC-04 | `menuOnline.test.ts` "AC-04: a tab press selects the tab while the page is free, and does nothing otherwise" | built |        |
+| AC-04 | `menuOnline.test.ts` "AC-04: a tab press selects the tab while the page is free, and does nothing otherwise"; `bun run smoke` "online:" (`smokeOnline.ts`) | built |        |
 | AC-05 | `menuOnline.test.ts` "AC-05: without a name neither button works and the status line asks for one", "the name takes 15 characters and the code 5, upper-cased"; `menuScreens.test.tsx` "AC-05: the name field, pre-filled and 15 long; no name, no create and no join" | built |        |
 | AC-06 | `menuOnline.test.ts` "AC-06: create stores the name, hosts a private lobby under a fresh code and shows it"; `menuScreens.test.tsx` "AC-06: a game of one's own shows its code, and create reads Copy Code" | built |        |
 | AC-07 | `menuOnline.test.ts` "AC-07: join with a valid code stores the name and joins that lobby" | built |        |
 | AC-08 | `menuOnline.test.ts` "AC-08: a code that is not valid opens no session and the status line asks for it" | built |        |
-| AC-09 | `menuOnline.test.ts` "AC-09: sold out greys create and says so; join is not affected"; `menuScreens.test.tsx` "AC-09: sold out greys create and says so" | built |        |
-| AC-10 | `menuOnline.test.ts` "AC-10: the status line follows the lobby; linked reads Connecting to opponent"; `menuScreens.test.tsx` "AC-10: busy shows the status and CANCEL, locks the fields and makes the picks inert" | built |        |
-| AC-11 | `menuOnline.test.ts` "AC-11: a started session is handed on, open, and the panel is idle again" | built |        |
+| AC-09 | `menuOnline.test.ts` "AC-09: sold out greys create and says so; join is not affected"; `menuScreens.test.tsx` "AC-09: sold out greys create and says so"; `bun run smoke` "online:" (`smokeOnline.ts`) | built |        |
+| AC-10 | `menuOnline.test.ts` "AC-10: the status line follows the lobby; linked reads Connecting to opponent"; `menuScreens.test.tsx` "AC-10: busy shows the status and CANCEL, locks the fields and makes the picks inert"; `bun run smoke` "online:" (`smokeOnline.ts`) | built |        |
+| AC-11 | `menuOnline.test.ts` "AC-11: a started session is handed on, open, and the panel is idle again"; `bun run smoke` "online:" (`smokeOnline.ts`) | built |        |
 | AC-12 | `menuOnline.test.ts` "AC-12: a failure or the other player leaving frees the panel and says what happened" | built |        |
 | AC-13 | `menuOnline.test.ts` "AC-13: cancel closes the session and leaves an idle panel with an empty status line", "AC-13: Single Player and Escape close a busy session, but not from under a dialog" | built |        |
 | AC-14 | `menuOnline.test.ts` "AC-14: the panel's own lines are in the player's language"; `menuScreens.test.tsx` "AC-14, AC-17: German throughout; typed text is text; whose arena counts"; `i18n.test.tsx` (both tables hold the same keys) | built |        |
@@ -230,6 +230,11 @@ Terms used below:
   waiting; a started one was handed to the match before.
 - 2026-12-11, owner: the menu always opens on Single Player — chosen over
   "remember the last tab" when asked; no reason given.
+- 2026-12-21, build: AC-12 quoted the text without the original's typo, which
+  the client keeps on purpose (`fcop-fidelity.md` F9); the AC now quotes it.
+- 2026-12-21, build: the wiring in `index.ts` named below 2026-12-11 is no
+  longer untested: `bun run smoke` plays two menus against each other over the
+  real `LobbyLogic` and WebRTC (`smokeOnline.ts`).
 - 2026-12-21, build: AC-15 is no longer a manual check — the smoke test has a
   browser, so it measures the page at the four sizes in both languages; the
   wording of what must hold is unchanged.

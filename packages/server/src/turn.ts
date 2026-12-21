@@ -1,4 +1,3 @@
-/// <reference types="@cloudflare/workers-types" />
 // Short-lived TURN credentials (hosting.spec.md §6): issued server-side by the
 // LobbyDO through the Cloudflare Realtime TURN API, never baked into the
 // client. Each peer gets fresh credentials with its created/joined message and
