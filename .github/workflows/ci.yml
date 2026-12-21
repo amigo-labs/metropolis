@@ -40,6 +40,9 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      # Chromium's system packages come from Ubuntu's archive; the runner image
+      # also lists Microsoft's, and apt fails as a whole when that one is down.
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       # The Chromium revision that matches tools/determinism's playwright-core.
       - run: bun run browsers
       - run: bun run replay:verify:browser
@@ -55,6 +58,7 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* # see `determinism`
       - run: bun run browsers
       - run: bun run build
       # Menu, START into a solo match, in-game menu, service worker — with no
