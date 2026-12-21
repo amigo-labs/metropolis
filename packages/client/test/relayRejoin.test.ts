@@ -83,14 +83,15 @@ describe("the rejoin record", () => {
 describe("the record of a match in play", () => {
   function match(rejoined = false) {
     const { store } = memoryStore();
-    const replay = { active: false };
-    const steps: boolean[] = [];
+    const calls: string[] = [];
     const cb = keepingRecord(store, "ABCDE", rejoined, replay, {
       sampleInput: () => ({ buttons: 0 }),
-      onStep: (_tick, _sim, replaying) => void steps.push(replaying),
+      onStep: () => void calls.push("step"),
+      onEvents: () => void calls.push("events"),
+      onStepped: () => void calls.push("stepped"),
     });
     const sim = createSim(getMapById(LA_CANTINA_ID), 1);
-    return { store, replay, steps, cb, sim, kept: () => readRejoin(store, "ABCDE") };
+    return { store, calls, cb, sim, kept: () => readRejoin(store, "ABCDE") };
   }
 
   it("AC-01: a match keeps its record until it is won or desyncs", () => {
@@ -120,28 +121,23 @@ describe("the record of a match in play", () => {
     }
   });
 
-  it("AC-04: a replayed tick is marked, a lived one is not", () => {
-    const { cb, sim, steps } = match(true);
-    const seen: boolean[] = [];
+  it("AC-04: a replayed tick makes no sounds and effects, a lived one does", () => {
+    const { cb, sim, calls } = match(true);
+    let tick = 0;
     const net = {
       ticksBehind: 20,
       tryStep: () => {
         net.ticksBehind--;
-        seen.push(replay.active);
+        cb.onStep?.(tick++, sim);
         return true;
       },
     };
     catchUp(net, () => 0);
-    expect(seen).toEqual(Array(20).fill(true));
-    expect(replay.active).toBe(false);
-    const flag = { active: true };
-    const marked = keepingRecord(memoryStore().store, "ABCDE", true, flag, {
-      sampleInput: () => ({ buttons: 0 }),
-      onStep: (_tick, _sim, replaying) => void steps.push(replaying),
-    });
-    marked.onStep?.(0, sim);
-    cb.onStep?.(1, sim);
-    expect(steps).toEqual([true, false]);
+    expect(tick).toBe(20);
+    expect(calls).toEqual(Array.from({ length: 20 }, () => ["step", "stepped"]).flat());
+    calls.length = 0;
+    cb.onStep?.(tick, sim);
+    expect(calls).toEqual(["step", "events", "stepped"]);
   });
 });
 

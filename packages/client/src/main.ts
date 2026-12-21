@@ -2958,11 +2958,9 @@ function connectOnline(code: string, ui: NetUi, attempt?: RelayAttempt): void {
   const rejoin = trying.as === "rejoin" && record ? record : undefined;
   const callbacks = keepingRecord(tabStore, code, rejoin !== undefined, replay, {
     sampleInput: makeNetSampler(),
-    onStep: (_tick, stepped, replaying) => {
-      animateAvatars(stepped);
-      if (!replaying) pumpCosmetics(stepped.events);
-      rotateSnapshot();
-    },
+    onStep: animateAvatars,
+    onEvents: pumpCosmetics,
+    onStepped: rotateSnapshot,
     onWelcome: (slotIdx) => {
       netSlot = slotIdx;
       if (rejoin) return; // in the match already: onStart follows

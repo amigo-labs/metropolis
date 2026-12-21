@@ -62,8 +62,9 @@ export function readRejoin(store: Store, code: string): RejoinRecord | null {
 /**
  * `inner` with the record kept in step with the match: stored when it starts,
  * dropped when it is won or desyncs, and when the room gave out a fresh lobby.
- * `replaying` is passed on with each step: the client is catching up, and what
- * the tick would sound and look like is minutes old.
+ * A step is `onStep`, then `onEvents` (its sounds and effects), then
+ * `onStepped`; a tick replayed while catching up has no `onEvents`, because
+ * what it would sound and look like is minutes old.
  */
 export function keepingRecord(
   store: Store,
@@ -71,7 +72,9 @@ export function keepingRecord(
   rejoined: boolean,
   replay: { readonly active: boolean },
   inner: Omit<NetCallbacks, "onStep"> & {
-    onStep(tick: number, sim: SimState, replaying: boolean): void;
+    onStep(sim: SimState): void;
+    onEvents(events: SimState["events"]): void;
+    onStepped(): void;
   },
 ): NetCallbacks {
   let slot = 0;
@@ -82,8 +85,10 @@ export function keepingRecord(
   };
   return {
     ...inner,
-    onStep: (tick, sim) => {
-      inner.onStep(tick, sim, replay.active);
+    onStep: (_tick, sim) => {
+      inner.onStep(sim);
+      if (!replay.active) inner.onEvents(sim.events);
+      inner.onStepped();
       if (recorded && sim.winner >= 0) drop();
     },
     onWelcome: (seat, config) => {
