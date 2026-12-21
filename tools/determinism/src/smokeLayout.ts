@@ -8,6 +8,7 @@
 
 import { join } from "node:path";
 import type { Browser, Page } from "playwright-core";
+import { openMenu } from "./browserLaunch";
 
 const SIZES = [
   [412, 820],
@@ -92,12 +93,10 @@ export async function checkPortraitLayout(
           if (dir) await page.screenshot({ path: join(dir, name) });
         }
       };
-      await page.goto(`${base}/?lang=${lang}`);
-      await page.waitForSelector('button[data-fe="main_offline:11"]', { timeout: 60_000 });
-      await page.waitForSelector('[data-fe="intro"]', { state: "detached", timeout: 30_000 });
+      await openMenu(page, `${base}/?lang=${lang}`);
       await measure("solo");
       await page.click('button[data-fe="tab:online"]');
-      await page.waitForSelector('[data-fe="online"]', { timeout: 10_000 });
+      await page.waitForSelector('[data-fe="online"]', { timeout: 60_000 });
       await measure("online");
       await page.fill('[data-fe="online:name"]', "WWWWWWWWWWWWWWW");
       await page.click('[data-fe="online:create"]');

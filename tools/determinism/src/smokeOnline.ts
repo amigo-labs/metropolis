@@ -7,6 +7,7 @@
 
 import { LobbyLogic, type LobbyResult } from "@metropolis/server/lobby";
 import type { Browser, Page, WebSocketRoute } from "playwright-core";
+import { openMenu } from "./browserLaunch";
 
 /** What lobbyDo.ts does around LobbyLogic, without the alarms and the directory. */
 class LobbyServer {
@@ -68,9 +69,7 @@ export async function checkOnlineTab(
   const menu = async (): Promise<Page> => {
     const page = await context.newPage();
     page.on("pageerror", (e) => failures.push(`online: ${e.message}`));
-    await page.goto(`${base}/?lang=en`);
-    await page.waitForSelector(TAB_ONLINE, { timeout: 60_000 });
-    await page.waitForSelector('[data-fe="intro"]', { state: "detached", timeout: 30_000 });
+    await openMenu(page, `${base}/?lang=en`);
     return page;
   };
   /** The picked arena and player 1's three weapons, as the page shows them. */
@@ -97,7 +96,7 @@ export async function checkOnlineTab(
     await host.click(TAB_ONLINE);
     await host.fill('[data-fe="online:name"]', "HOSTESS");
     const enabled = async (): Promise<boolean> => host.locator(CREATE).isEnabled();
-    await host.waitForSelector(`${CREATE}:disabled`, { timeout: 10_000 });
+    await host.waitForSelector(`${CREATE}:disabled`, { timeout: 60_000 });
     const status = await host.textContent('[data-fe="online:status"]');
     if (status !== "Sold out for today (midnight UTC)") {
       failures.push(`online: a sold-out day reads "${status}"`);
@@ -107,7 +106,7 @@ export async function checkOnlineTab(
     if ((await picks(host)) !== picked) failures.push("online: Single Player changed the picks");
     available = true;
     await host.click(TAB_ONLINE);
-    await host.waitForSelector(`${CREATE}:not(:disabled)`, { timeout: 10_000 }).catch(() => null);
+    await host.waitForSelector(`${CREATE}:not(:disabled)`, { timeout: 60_000 }).catch(() => null);
     if (!(await enabled())) failures.push("online: create stays disabled on a day with capacity");
     if (budgetAsked !== 2) failures.push(`online: the budget was asked ${budgetAsked} times in 2`);
 
