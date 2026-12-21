@@ -79,13 +79,21 @@ export default {
       if (!ROOM_CODE.test(code)) return new Response("bad lobby code", { status: 400 });
       return env.LOBBY.get(env.LOBBY.idFromName(code)).fetch(request);
     }
-    if (parts[0] === "api" && parts[1] === "lobbies") {
-      return singleton(env.DIRECTORY, "directory").fetch(request);
+    if (parts[0] === "api") {
+      // The two singletons also answer their internal POSTs (register,
+      // unregister, reserve, reconcile) by path. Those come from the lobby DOs
+      // over their bindings; from the internet only the two reads get through.
+      const read = parts.length === 2 ? parts[1] : "";
+      if (read !== "lobbies" && read !== "budget") {
+        return new Response("unknown api route", { status: 404 });
+      }
+      if (request.method !== "GET") {
+        return new Response("method not allowed", { status: 405, headers: { allow: "GET" } });
+      }
+      return read === "lobbies"
+        ? singleton(env.DIRECTORY, "directory").fetch(request)
+        : singleton(env.GATEKEEPER, "gatekeeper").fetch(request);
     }
-    if (parts[0] === "api" && parts[1] === "budget") {
-      return singleton(env.GATEKEEPER, "gatekeeper").fetch(request);
-    }
-    if (parts[0] === "api") return new Response("unknown api route", { status: 404 });
     // Anything that isn't a relay route is the client app. run_worker_first pins
     // only "/room/*" to the Worker, so this is just a safety net for a codeless
     // relay path like "/room/": hand it to the asset layer, which SPA-falls-back
