@@ -106,7 +106,6 @@ import type { PinEntity } from "./debug/pinTypes";
 import { createSandboxPanel, type SandboxPanel } from "./debug/sandboxPanel";
 import { makeRaiseAt } from "./effects/chain";
 import { initLocale, t } from "./i18n/locale";
-import type { MessageKey } from "./i18n/messages";
 import { loadControls } from "./input/controlsStore";
 import { PlayerOneInput } from "./input/keyboard";
 import { isTextEntryTarget } from "./input/textEntry";
@@ -130,17 +129,18 @@ import type { GameRules } from "./menu/dialogs/OptionsDialog";
 import { entriesOfLoadout, rowOfMap } from "./menu/frontend/model";
 import { type LobbyLink, loadPlayerName, NetLobby } from "./menu/frontend/netLobby";
 import { createDemoSim, demoFeeder, updateFlyoverCamera, zeroPlayerInput } from "./menuWorld";
-import { type NetCallbacks, NetLockstep } from "./net/lockstep";
+import { NetLockstep } from "./net/lockstep";
 import { P2pLockstep } from "./net/p2pLockstep";
 import { openP2pSession, readP2pBootstrap } from "./net/p2pSession";
 import {
   catchUp,
-  clearRejoin,
   firstAttempt,
+  keepingRecord,
+  netErrorText,
   nextAttempt,
   type RelayAttempt,
   readRejoin,
-  storeRejoin,
+  replay,
 } from "./net/relayRejoin";
 import { WsTransport } from "./net/wsTransport";
 import { type ArenaUnitsRenderer, createArenaUnits } from "./render/arenaUnits";
@@ -587,18 +587,9 @@ function wsBase(): string {
   return `${proto}://${location.host}`;
 }
 
-const NET_ERROR_KEY: Record<number, MessageKey> = {
-  1: "net.error.1",
-  2: "net.error.2",
-  3: "net.error.3",
-  4: "net.error.4",
-};
-
 let net: NetLockstep | P2pLockstep | undefined;
 /** Sticky connection status shown over the scene; null once playing normally. */
 let netStatus: string | null = null;
-/** A rejoined client is replaying the ticks it missed: no sounds, no effects. */
-let catchingUp = false;
 /** `performance.now` without a closure per frame. */
 const wallClock = (): number => performance.now();
 
@@ -2626,9 +2617,7 @@ function frame(now: number): void {
   let steps = 0;
   if (phase === "match" && net instanceof NetLockstep) {
     // Back from a reload, minutes behind: the other player waits for this one.
-    catchingUp = true;
     if (catchUp(net, wallClock)) accumulator = 0;
-    catchingUp = false;
   }
   while (accumulator >= TICK_MS && steps < MAX_STEPS_PER_FRAME) {
     // Online matches step only confirmed ticks (net.tryStep); a stall (peer
@@ -2967,33 +2956,23 @@ function connectOnline(code: string, ui: NetUi, attempt?: RelayAttempt): void {
   const record = ui.fromMenu ? null : readRejoin(tabStore, code);
   const trying = attempt ?? firstAttempt(record);
   const rejoin = trying.as === "rejoin" && record ? record : undefined;
-  let recorded = false;
-  const callbacks: NetCallbacks = {
+  const callbacks = keepingRecord(tabStore, code, rejoin !== undefined, replay, {
     sampleInput: makeNetSampler(),
-    onStep: (_tick, stepped) => {
+    onStep: (_tick, stepped, replaying) => {
       animateAvatars(stepped);
-      if (!catchingUp) pumpCosmetics(stepped.events);
+      if (!replaying) pumpCosmetics(stepped.events);
       rotateSnapshot();
-      if (recorded && stepped.winner >= 0) {
-        recorded = false;
-        clearRejoin(tabStore, code);
-      }
     },
     onWelcome: (slotIdx) => {
       netSlot = slotIdx;
       if (rejoin) return; // in the match already: onStart follows
-      clearRejoin(tabStore, code);
       lobby.attach(lobbyLink(relay), slotIdx, config.seed);
       // host_dialog.c / join_dialog.c: "Waiting for someone to join" while
       // hosting, "Waiting for confirmation..." while joining.
       netStatusText(ui, slotIdx === 0 ? t("net.waitingJoin") : t("net.waitingConfirm"));
     },
     onLobby: (m) => lobby.receive(m),
-    onStart: (started, startedConfig) => {
-      recorded = true;
-      storeRejoin(tabStore, code, { slot: netSlot, config: startedConfig });
-      netStarted(ui, startedConfig, started);
-    },
+    onStart: (started, startedConfig) => netStarted(ui, startedConfig, started),
     onPeer: (slot, present) => {
       if (slot === netSlot) return;
       if (!relay.isStarted) {
@@ -3005,8 +2984,6 @@ function connectOnline(code: string, ui: NetUi, attempt?: RelayAttempt): void {
       refreshOverlay();
     },
     onDesync: (tick, replay) => {
-      recorded = false;
-      clearRejoin(tabStore, code); // the match is over
       netStatus = t("net.desync", { tick });
       refreshOverlay();
       downloadReplay(replay, `desync-${code}-t${tick}.mrep`);
@@ -3035,7 +3012,7 @@ function connectOnline(code: string, ui: NetUi, attempt?: RelayAttempt): void {
       netStatus = t("net.lostRoom", { code });
       refreshOverlay();
     },
-  };
+  });
   const relay: NetLockstep = new NetLockstep(new WsTransport(relayUrl(code)), callbacks, rejoin);
   net = relay;
   lobby.preLink(lobbyLink(relay));
@@ -3053,19 +3030,6 @@ function lobbyLink(l: NetLockstep | P2pLockstep): LobbyLink {
       l.close();
     },
   };
-}
-
-/**
- * The original's refusals all read "Connection Denied!" (join_dialog.c,
- * the 0x13 arm): a version mismatch and a second joiner alike.
- */
-function netErrorText(
-  errCode: number,
-  where: "net.cannotJoinRoom" | "net.cannotJoinLobby",
-  code: string,
-): string {
-  if (errCode === 1 || errCode === 2) return t("net.denied");
-  return t(where, { code, reason: t(NET_ERROR_KEY[errCode] ?? "net.error.unknown") });
 }
 
 /**

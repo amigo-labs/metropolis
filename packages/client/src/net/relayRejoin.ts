@@ -5,10 +5,15 @@
 import {
   ERR_BAD_REJOIN,
   ERR_ROOM_FULL,
+  ERR_VERSION_MISMATCH,
   type MatchConfig,
   MAX_PLAYERS,
   SIM_VERSION,
+  type SimState,
 } from "@metropolis/sim";
+import { t } from "../i18n/locale";
+import type { MessageKey } from "../i18n/messages";
+import type { NetCallbacks } from "./lockstep";
 
 /** How long to wait before asking for a slot its old connection still holds. */
 export const REJOIN_RETRY_MS = 2_000;
@@ -54,6 +59,71 @@ export function readRejoin(store: Store, code: string): RejoinRecord | null {
   }
 }
 
+/**
+ * `inner` with the record kept in step with the match: stored when it starts,
+ * dropped when it is won or desyncs, and when the room gave out a fresh lobby.
+ * `replaying` is passed on with each step: the client is catching up, and what
+ * the tick would sound and look like is minutes old.
+ */
+export function keepingRecord(
+  store: Store,
+  code: string,
+  rejoined: boolean,
+  replay: { readonly active: boolean },
+  inner: Omit<NetCallbacks, "onStep"> & {
+    onStep(tick: number, sim: SimState, replaying: boolean): void;
+  },
+): NetCallbacks {
+  let slot = 0;
+  let recorded = false;
+  const drop = (): void => {
+    recorded = false;
+    clearRejoin(store, code);
+  };
+  return {
+    ...inner,
+    onStep: (tick, sim) => {
+      inner.onStep(tick, sim, replay.active);
+      if (recorded && sim.winner >= 0) drop();
+    },
+    onWelcome: (seat, config) => {
+      slot = seat;
+      if (!rejoined) drop();
+      inner.onWelcome?.(seat, config);
+    },
+    onStart: (sim, config) => {
+      recorded = true;
+      storeRejoin(store, code, { slot, config });
+      inner.onStart?.(sim, config);
+    },
+    onDesync: (tick, bytes) => {
+      drop();
+      inner.onDesync?.(tick, bytes);
+    },
+  };
+}
+
+const ERROR_KEY: Record<number, MessageKey> = {
+  1: "net.error.1",
+  2: "net.error.2",
+  3: "net.error.3",
+  4: "net.error.4",
+};
+
+/**
+ * What the player reads when a room or lobby refuses for good. The original's
+ * refusals all read "Connection Denied!" (join_dialog.c, the 0x13 arm): a
+ * version mismatch and a second joiner alike.
+ */
+export function netErrorText(
+  errCode: number,
+  where: "net.cannotJoinRoom" | "net.cannotJoinLobby",
+  code: string,
+): string {
+  if (errCode === ERR_VERSION_MISMATCH || errCode === ERR_ROOM_FULL) return t("net.denied");
+  return t(where, { code, reason: t(ERROR_KEY[errCode] ?? "net.error.unknown") });
+}
+
 /** One attempt to get into a room. */
 export interface RelayAttempt {
   /** Ask for the slot of the record, or join as a newcomer. */
@@ -92,6 +162,9 @@ export interface CatchUpNet {
   tryStep(): boolean;
 }
 
+/** Whether a catch-up is running: its ticks are neither heard nor seen. */
+export const replay = { active: false };
+
 /**
  * Simulates the confirmed ticks a rejoined client is behind, for at most
  * CATCH_UP_BUDGET_MS of this frame. True when it did, so the frame's normal
@@ -100,6 +173,8 @@ export interface CatchUpNet {
 export function catchUp(net: CatchUpNet, now: () => number): boolean {
   if (net.ticksBehind <= CATCH_UP_TICKS) return false;
   const until = now() + CATCH_UP_BUDGET_MS;
+  replay.active = true;
   while (net.ticksBehind > 0 && net.tryStep()) if (now() >= until) break;
+  replay.active = false;
   return true;
 }

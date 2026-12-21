@@ -204,7 +204,9 @@ export class RoomLogic {
 
   private onRejoin(connId: string, msg: NetMessage & { type: typeof MSG_REJOIN }): Outgoing[] {
     if (this.connSlot.has(connId)) return this.err(connId, ERR_PROTOCOL);
-    if (this.config === null) return this.err(connId, ERR_BAD_REJOIN); // nothing to rejoin
+    // Nothing to rejoin: an empty room, or a lobby. The match this client was in
+    // is forgotten, and a WELCOME would put it into one that has not begun.
+    if (this.config === null || !this.started) return this.err(connId, ERR_BAD_REJOIN);
     if (msg.protocol !== PROTOCOL_VERSION || msg.simVersion !== this.config.simVersion) {
       return this.err(connId, ERR_VERSION_MISMATCH);
     }
@@ -294,7 +296,7 @@ export class RoomLogic {
 
   private onInput(connId: string, tick: number, input: PlayerInput): Outgoing[] {
     const slot = this.connSlot.get(connId);
-    if (slot === undefined) return this.err(connId, ERR_PROTOCOL);
+    if (slot === undefined || !this.started) return this.err(connId, ERR_PROTOCOL);
     if (tick < 0 || tick > this.nextBroadcastTick + MAX_INPUT_LEAD_TICKS) {
       return this.err(connId, ERR_PROTOCOL);
     }

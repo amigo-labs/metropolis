@@ -62,7 +62,8 @@ Terms used below:
 - [ ] AC-03 (error): If the relay does not give the slot back, then the client
       joins the code afresh; if that is refused because the match is on (its
       old connection still holds the slot), then it asks for the slot again
-      every 2 seconds, at most 30 times, and then says why it cannot join.
+      every 2 seconds, at most 30 times, and then shows the original's refusal,
+      "Connection Denied!".
 - [ ] AC-04 (event): When a rejoined client is more than 15 confirmed ticks
       behind, then it simulates them faster than real time and without their
       sounds and effects, and reaches the state the other player holds.
@@ -77,20 +78,21 @@ Terms used below:
 - [ ] AC-08 (event): When a HELLO reaches a room the relay has forgotten, or
       one stored in the layout from before this spec, then it opens a fresh
       lobby.
-- [ ] AC-09 (error): If an input lies more than 300 ticks past the confirmed
-      tick, then the relay refuses it as a protocol error and does not keep it.
+- [ ] AC-09 (error): If an input lies more than 300 ticks past the next tick
+      to confirm, or arrives before the match has begun, then the relay refuses it as a protocol error and does not keep it.
 
 ## Edge cases
 
 | Scenario | Expected behavior |
 | -------- | ----------------- |
+| Both come back after the match was forgotten | The first opens a fresh lobby, the second is refused its old slot and joins that lobby |
 | Both players reload | Each rejoins its slot; both simulate what the relay holds and go on from there |
 | The relay crashes between two writes | Both sockets drop; whoever rejoins continues from the last written tick |
 | The match is over and forgotten, the tab reopens the link | The record is gone (or refused): a fresh lobby |
 | The record is from an older version of the game | Ignored, a fresh join |
 | The player quits to the menu while the client is asking for its slot | It stops asking |
 | The tab's storage is blocked | The match plays; a reload joins afresh, as before |
-| The link is opened in another tab or browser | No record: "room is full" while the match is on, as before |
+| The link is opened in another tab or browser | No record: "Connection Denied!" while the match is on, as before |
 
 ## Assumptions
 
@@ -107,15 +109,15 @@ Terms used below:
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `relayRejoin.test.ts` "AC-01: is kept per code, read back whole, and dropped"; `bun run smoke` "rejoin:" (kept over a real reload) | built |        |
-| AC-02 | `relayRejoin.test.ts` "AC-02: a record asks for its slot, no record joins", "AC-02: another sim version's, or a broken one, counts as none"; `netLockstep.test.ts` "reconnects a dropped client and fast-forwards it to the same state"; `bun run smoke` "rejoin:" | built |        |
-| AC-03 | `relayRejoin.test.ts` "AC-03: a refused slot is tried as a fresh join, then again after 2 s, 30 times", "AC-03: a newcomer is refused at once, and so is another version"; `bun run smoke` "rejoin:" (the slot is held at first) | built |        |
-| AC-04 | `relayRejoin.test.ts` "AC-04: more than 15 ticks behind it simulates many a frame, within the budget", "AC-04: a client that keeps up is left to the frame loop"; `netLockstep.test.ts` "reconnects a dropped client and fast-forwards it to the same state" | built |        |
+| AC-01 | `relayRejoin.test.ts` "AC-01: is kept per code, read back whole, and dropped", "AC-01: a match keeps its record until it is won or desyncs"; `bun run smoke` "rejoin:" (kept over a real reload) | built |        |
+| AC-02 | `relayRejoin.test.ts` "AC-02: a record asks for its slot, no record joins", "AC-02: another sim version's, or a broken one, counts as none"; `room.test.ts` "AC-02: a lobby gives no slot back"; `netLockstep.test.ts` "reconnects a dropped client and fast-forwards it to the same state"; `bun run smoke` "rejoin:" | built |        |
+| AC-03 | `relayRejoin.test.ts` "AC-03: a refused slot is tried as a fresh join, then again after 2 s, 30 times", "AC-03: a newcomer is refused at once, and so is another version", "AC-03: a refusal reads as the original's"; `netLockstep.test.ts` "AC-03: a slot of a forgotten match is not a place in the next lobby"; `bun run smoke` "rejoin:" (the slot is held at first) | built |        |
+| AC-04 | `relayRejoin.test.ts` "AC-04: more than 15 ticks behind it simulates many a frame, within the budget", "AC-04: a client that keeps up is left to the frame loop", "AC-04: a replayed tick is marked, a lived one is not"; `netLockstep.test.ts` "reconnects a dropped client and fast-forwards it to the same state" | built |        |
 | AC-05 | `roomDo.test.ts` "AC-05: writes a running match by the timer, not by the tick", "AC-05: the timer itself writes, 2 seconds after an input" | built |        |
 | AC-06 | `roomDo.test.ts` "AC-06: a wake finds every confirmed tick and every waiting input" | built |        |
 | AC-07 | `roomDo.test.ts` "AC-07: an emptied lobby is forgotten at once", "AC-07, AC-08: a match both left is forgotten after ten minutes", "AC-07: somebody seated again keeps the match" | built |        |
 | AC-08 | `roomDo.test.ts` "AC-07, AC-08: a match both left is forgotten after ten minutes", "AC-08: a room stored in the earlier layout opens afresh" | built |        |
-| AC-09 | `roomDo.test.ts` "AC-09: an input far past the confirmed tick is refused and not kept" | built |        |
+| AC-09 | `roomDo.test.ts` "AC-09: an input far past the confirmed tick is refused and not kept"; `room.test.ts` "AC-09: a lobby takes no inputs" | built |        |
 
 ## Decisions
 
@@ -127,5 +129,9 @@ Terms used below:
 - 2026-12-21, build: the browser check plays the relay with the real
   `RoomLogic` and a scripted second player, because `vite preview` has no
   Worker; the Durable Object is tested over stand-ins for the runtime.
-- 2026-12-21, build: the silence during the catch-up (AC-04) is one flag around
-  the frame loop's `catchUp` call in `main.ts`; it has no test of its own.
+- 2026-12-21, build, after the first acceptance: a lobby refuses a rejoin (it
+  had let a player with an old record into a match that had not begun); the
+  record's life and the silence of replayed ticks moved from `main.ts` into
+  `relayRejoin.ts`, where they are tested; AC-03 names the text the client
+  always showed for a refusal instead of promising a reason; AC-09 counts from
+  the next tick to confirm.

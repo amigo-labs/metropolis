@@ -3,23 +3,29 @@
 
 import { describe, expect, it } from "bun:test";
 import {
+  createSim,
   DEFAULT_DIFFICULTIES,
   DEFAULT_LOADOUTS,
   ERR_BAD_REJOIN,
   ERR_ROOM_FULL,
   ERR_VERSION_MISMATCH,
+  getMapById,
   LA_CANTINA_ID,
   type MatchConfig,
   SIM_VERSION,
 } from "@metropolis/sim";
+import { t } from "../src/i18n/locale";
 import {
   CATCH_UP_BUDGET_MS,
   CATCH_UP_TICKS,
   catchUp,
   clearRejoin,
   firstAttempt,
+  keepingRecord,
+  netErrorText,
   nextAttempt,
   readRejoin,
+  replay,
   storeRejoin,
 } from "../src/net/relayRejoin";
 
@@ -74,6 +80,71 @@ describe("the rejoin record", () => {
   });
 });
 
+describe("the record of a match in play", () => {
+  function match(rejoined = false) {
+    const { store } = memoryStore();
+    const replay = { active: false };
+    const steps: boolean[] = [];
+    const cb = keepingRecord(store, "ABCDE", rejoined, replay, {
+      sampleInput: () => ({ buttons: 0 }),
+      onStep: (_tick, _sim, replaying) => void steps.push(replaying),
+    });
+    const sim = createSim(getMapById(LA_CANTINA_ID), 1);
+    return { store, replay, steps, cb, sim, kept: () => readRejoin(store, "ABCDE") };
+  }
+
+  it("AC-01: a match keeps its record until it is won or desyncs", () => {
+    for (const end of ["won", "desync"]) {
+      const { cb, sim, kept } = match();
+      cb.onWelcome?.(1, CONFIG);
+      expect(kept()).toBe(null);
+      cb.onStart?.(sim, CONFIG);
+      cb.onStep?.(0, sim);
+      expect(kept()).toEqual({ slot: 1, config: CONFIG });
+      if (end === "won") {
+        sim.winner = 0;
+        cb.onStep?.(1, sim);
+      } else {
+        cb.onDesync?.(1, new Uint8Array());
+      }
+      expect(kept()).toBe(null);
+    }
+  });
+
+  it("AC-01: a fresh lobby drops an old record, a slot given back keeps it", () => {
+    for (const rejoined of [false, true]) {
+      const { store, cb, kept } = match(rejoined);
+      storeRejoin(store, "ABCDE", { slot: 1, config: CONFIG });
+      cb.onWelcome?.(1, CONFIG);
+      expect(kept() !== null).toBe(rejoined);
+    }
+  });
+
+  it("AC-04: a replayed tick is marked, a lived one is not", () => {
+    const { cb, sim, steps } = match(true);
+    const seen: boolean[] = [];
+    const net = {
+      ticksBehind: 20,
+      tryStep: () => {
+        net.ticksBehind--;
+        seen.push(replay.active);
+        return true;
+      },
+    };
+    catchUp(net, () => 0);
+    expect(seen).toEqual(Array(20).fill(true));
+    expect(replay.active).toBe(false);
+    const flag = { active: true };
+    const marked = keepingRecord(memoryStore().store, "ABCDE", true, flag, {
+      sampleInput: () => ({ buttons: 0 }),
+      onStep: (_tick, _sim, replaying) => void steps.push(replaying),
+    });
+    marked.onStep?.(0, sim);
+    cb.onStep?.(1, sim);
+    expect(steps).toEqual([true, false]);
+  });
+});
+
 describe("the attempts to get into a room", () => {
   const record = { slot: 1, config: CONFIG };
 
@@ -103,6 +174,12 @@ describe("the attempts to get into a room", () => {
   it("AC-03: a newcomer is refused at once, and so is another version", () => {
     expect(nextAttempt(firstAttempt(null), ERR_ROOM_FULL)).toBe(null);
     expect(nextAttempt(firstAttempt(record), ERR_VERSION_MISMATCH)).toBe(null);
+  });
+
+  it("AC-03: a refusal reads as the original's", () => {
+    expect(netErrorText(ERR_ROOM_FULL, "net.cannotJoinRoom", "ABCDE")).toBe(t("net.denied"));
+    expect(netErrorText(ERR_VERSION_MISMATCH, "net.cannotJoinRoom", "ABCDE")).toBe(t("net.denied"));
+    expect(netErrorText(ERR_BAD_REJOIN, "net.cannotJoinRoom", "ABCDE")).toContain("ABCDE");
   });
 });
 

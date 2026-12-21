@@ -337,6 +337,28 @@ describe("RoomLogic reconnect", () => {
     expect(types(room.handleMessage("b2", input(5, 50)))).toContain(MSG_FRAME);
   });
 
+  it("AC-02: a lobby gives no slot back", () => {
+    // online-rejoin.md: the match is forgotten, and a new lobby has its code.
+    const room = new RoomLogic();
+    room.handleMessage("a", hello());
+    const out = room.handleMessage("b", {
+      type: MSG_REJOIN,
+      protocol: PROTOCOL_VERSION,
+      simVersion: SIM_VERSION,
+      slot: 1,
+      fromTick: 0,
+    });
+    expect(out.map((o) => o.msg)).toEqual([{ type: MSG_ERROR, code: ERR_BAD_REJOIN }]);
+    expect(find(room.handleMessage("b", hello()), MSG_WELCOME)).toMatchObject({ slot: 1 });
+  });
+
+  it("AC-09: a lobby takes no inputs", () => {
+    const room = fullLobby();
+    const out = room.handleMessage("a", input(0, 1));
+    expect(out.map((o) => o.msg)).toEqual([{ type: MSG_ERROR, code: ERR_PROTOCOL }]);
+    expect(room.sequencedTicks).toBe(0);
+  });
+
   it("refuses to rejoin an occupied slot", () => {
     const room = startedRoom();
     const out = room.handleMessage("c", {
