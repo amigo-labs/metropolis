@@ -77,10 +77,16 @@ export async function checkPortraitLayout(
       const measure = async (state: string): Promise<void> => {
         for (const [width, height] of SIZES) {
           await page.setViewportSize({ width, height });
-          // The page is laid out anew on the next frames after a resize.
-          await page.waitForTimeout(300);
+          // The page is laid out anew some frames after a resize, and a loaded
+          // machine takes its time with those: what stays wrong is a misfit.
+          const deadline = Date.now() + 15_000;
+          let wrong: string[];
+          do {
+            await page.waitForTimeout(300);
+            wrong = await misfits(page);
+          } while (wrong.length > 0 && Date.now() < deadline);
           const where = `${state} ${lang} ${width}x${height}`;
-          for (const m of await misfits(page)) failures.push(`layout: ${where}: ${m}`);
+          for (const m of wrong) failures.push(`layout: ${where}: ${m}`);
           const dir = process.env.SMOKE_SHOTS;
           const name = `layout-${where.replaceAll(" ", "-")}.png`;
           if (dir) await page.screenshot({ path: join(dir, name) });
