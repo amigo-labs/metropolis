@@ -130,9 +130,18 @@ import type { GameRules } from "./menu/dialogs/OptionsDialog";
 import { entriesOfLoadout, rowOfMap } from "./menu/frontend/model";
 import { type LobbyLink, loadPlayerName, NetLobby } from "./menu/frontend/netLobby";
 import { createDemoSim, demoFeeder, updateFlyoverCamera, zeroPlayerInput } from "./menuWorld";
-import { NetLockstep } from "./net/lockstep";
+import { type NetCallbacks, NetLockstep } from "./net/lockstep";
 import { P2pLockstep } from "./net/p2pLockstep";
 import { openP2pSession, readP2pBootstrap } from "./net/p2pSession";
+import {
+  catchUp,
+  clearRejoin,
+  firstAttempt,
+  nextAttempt,
+  type RelayAttempt,
+  readRejoin,
+  storeRejoin,
+} from "./net/relayRejoin";
 import { WsTransport } from "./net/wsTransport";
 import { type ArenaUnitsRenderer, createArenaUnits } from "./render/arenaUnits";
 import { type AvatarRig, createAvatarRig } from "./render/avatarRig";
@@ -588,6 +597,10 @@ const NET_ERROR_KEY: Record<number, MessageKey> = {
 let net: NetLockstep | P2pLockstep | undefined;
 /** Sticky connection status shown over the scene; null once playing normally. */
 let netStatus: string | null = null;
+/** A rejoined client is replaying the ticks it missed: no sounds, no effects. */
+let catchingUp = false;
+/** `performance.now` without a closure per frame. */
+const wallClock = (): number => performance.now();
 
 // Local-input delay queue (architecture.md §4): even offline, the local
 // player's input is delayed LOCAL_INPUT_DELAY_TICKS so online (3 ticks) feels
@@ -2611,6 +2624,12 @@ function frame(now: number): void {
   accumulator += dtMs * timeScale; // cap catch-up after tab switch
   last = now;
   let steps = 0;
+  if (phase === "match" && net instanceof NetLockstep) {
+    // Back from a reload, minutes behind: the other player waits for this one.
+    catchingUp = true;
+    if (catchUp(net, wallClock)) accumulator = 0;
+    catchingUp = false;
+  }
   while (accumulator >= TICK_MS && steps < MAX_STEPS_PER_FRAME) {
     // Online matches step only confirmed ticks (net.tryStep); a stall (peer
     // input not yet in) breaks out and the overlay explains the pause.
@@ -2842,6 +2861,9 @@ function fadeCover(action: () => void): void {
   }, 320); // slightly past the 0.3 s CSS transition so the cover is fully opaque
 }
 
+/** Where a relay match is remembered across a reload (net/relayRejoin.ts). */
+const tabStore = (): Storage => sessionStorage;
+
 /** Local-device sampler shared by both net modes (relay and P2P). */
 function makeNetSampler(): () => PlayerInput {
   // One reusable input object; the lockstep serializes it immediately on send.
@@ -2937,25 +2959,41 @@ function netStarted(ui: NetUi, config: MatchConfig, matchSim: SimState): void {
  * net.tryStep(). Everything else — render, chase cam, HUD — is unchanged from
  * solo, since only the input source differs.
  */
-function connectOnline(code: string, ui: NetUi): void {
+function connectOnline(code: string, ui: NetUi, attempt?: RelayAttempt): void {
   const config = netConfig(seedFromCode(code));
   const lobby = ui.lobby;
-  const relay: NetLockstep = new NetLockstep(new WsTransport(relayUrl(code)), {
+  // A reload in the middle of a match asks for its slot back
+  // (docs/specs/online-rejoin.md); the menu's lobbies are always new.
+  const record = ui.fromMenu ? null : readRejoin(tabStore, code);
+  const trying = attempt ?? firstAttempt(record);
+  const rejoin = trying.as === "rejoin" && record ? record : undefined;
+  let recorded = false;
+  const callbacks: NetCallbacks = {
     sampleInput: makeNetSampler(),
     onStep: (_tick, stepped) => {
       animateAvatars(stepped);
-      pumpCosmetics(stepped.events);
+      if (!catchingUp) pumpCosmetics(stepped.events);
       rotateSnapshot();
+      if (recorded && stepped.winner >= 0) {
+        recorded = false;
+        clearRejoin(tabStore, code);
+      }
     },
     onWelcome: (slotIdx) => {
       netSlot = slotIdx;
+      if (rejoin) return; // in the match already: onStart follows
+      clearRejoin(tabStore, code);
       lobby.attach(lobbyLink(relay), slotIdx, config.seed);
       // host_dialog.c / join_dialog.c: "Waiting for someone to join" while
       // hosting, "Waiting for confirmation..." while joining.
       netStatusText(ui, slotIdx === 0 ? t("net.waitingJoin") : t("net.waitingConfirm"));
     },
     onLobby: (m) => lobby.receive(m),
-    onStart: (started, startedConfig) => netStarted(ui, startedConfig, started),
+    onStart: (started, startedConfig) => {
+      recorded = true;
+      storeRejoin(tabStore, code, { slot: netSlot, config: startedConfig });
+      netStarted(ui, startedConfig, started);
+    },
     onPeer: (slot, present) => {
       if (slot === netSlot) return;
       if (!relay.isStarted) {
@@ -2967,14 +3005,27 @@ function connectOnline(code: string, ui: NetUi): void {
       refreshOverlay();
     },
     onDesync: (tick, replay) => {
+      recorded = false;
+      clearRejoin(tabStore, code); // the match is over
       netStatus = t("net.desync", { tick });
       refreshOverlay();
       downloadReplay(replay, `desync-${code}-t${tick}.mrep`);
     },
     onError: (errCode) => {
-      netFailed(ui, netErrorText(errCode, "net.cannotJoinRoom", code));
+      if (net !== relay) return;
+      const next = relay.isStarted ? null : nextAttempt(trying, errCode);
+      if (!next) {
+        netFailed(ui, netErrorText(errCode, "net.cannotJoinRoom", code));
+        return;
+      }
+      setTimeout(() => {
+        if (net !== relay) return; // quit to the menu meanwhile
+        connectOnline(code, ui, next);
+        relay.close();
+      }, next.delayMs);
     },
     onClose: () => {
+      if (net !== relay) return; // left, or replaced by the next attempt
       // A desync already sets its own final status; don't overwrite it.
       if (relay.isEnded === "desync") return;
       if (!relay.isStarted) {
@@ -2984,10 +3035,11 @@ function connectOnline(code: string, ui: NetUi): void {
       netStatus = t("net.lostRoom", { code });
       refreshOverlay();
     },
-  });
+  };
+  const relay: NetLockstep = new NetLockstep(new WsTransport(relayUrl(code)), callbacks, rejoin);
   net = relay;
   lobby.preLink(lobbyLink(relay));
-  netStatusText(ui, t("net.roomConnecting", { code }));
+  netStatusText(ui, t(trying.tries > 0 ? "net.roomRejoining" : "net.roomConnecting", { code }));
   relay.start(config);
 }
 

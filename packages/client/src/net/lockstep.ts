@@ -66,7 +66,10 @@ export interface NetCallbacks {
   onWelcome?(slot: number, config: MatchConfig): void;
   /** One of the peer's lobby messages, relayed (protocol 4). */
   onLobby?(msg: LobbyMessage): void;
-  /** START with the agreed config: the sim now exists and the match is live. */
+  /**
+   * START with the agreed config, or a rejoin's WELCOME: the sim now exists and
+   * the match is live.
+   */
   onStart?(sim: SimState, config: MatchConfig): void;
   /** A peer connected (true) or dropped (false) — drives the stall overlay. */
   onPeer?(slot: number, present: boolean): void;
@@ -98,6 +101,8 @@ export class NetLockstep {
   private ended: NetEnded = null;
   /** Highest tick we've sent local input for (−1 = none yet). */
   private sentUpTo = -1;
+  /** Lowest tick whose confirmed frame has not arrived yet. */
+  private confirmedTo = 0;
   /** Confirmed inputs keyed by tick (index = tick), each MAX_PLAYERS entries. */
   private readonly confirmed: (PlayerInput[] | undefined)[] = [];
   private readonly scratch: TickInputs = createTickInputs();
@@ -125,6 +130,10 @@ export class NetLockstep {
   }
   get simTick(): number {
     return this.sim ? this.sim.tick : 0;
+  }
+  /** Confirmed ticks this client holds and has not simulated yet. */
+  get ticksBehind(): number {
+    return this.sim ? this.confirmedTo - this.sim.tick : 0;
   }
   get isWaiting(): boolean {
     return this.waitingForPeer;
@@ -168,8 +177,8 @@ export class NetLockstep {
       // Rebuild the sim from scratch and re-simulate the whole match from the
       // server's full frame history (architecture.md §5 "re-simulating"). We
       // hold no local frames across a reconnect, so ask for everything.
-      this.buildSim(this.rejoin.slot, this.rejoin.config);
-      this.started = true; // the server won't re-send START to a rejoiner
+      // The sim is built when WELCOME gives the slot back; the server won't
+      // re-send START to a rejoiner.
       this.send({
         type: MSG_REJOIN,
         protocol: PROTOCOL_VERSION,
@@ -234,10 +243,15 @@ export class NetLockstep {
     const msg = decodeMessage(bytes);
     switch (msg.type) {
       case MSG_WELCOME:
-        // A rejoin built its sim in start(); a fresh join waits for START.
+        // A rejoin is in the match with its slot; a fresh join waits for START.
         this.slotIdx = msg.slot;
-        if (!this.sim) this.config = msg.config;
+        this.config = msg.config;
         this.cb.onWelcome?.(msg.slot, msg.config);
+        if (this.rejoin && !this.started) {
+          this.buildSim(msg.slot, msg.config);
+          this.started = true;
+          this.cb.onStart?.(this.sim as unknown as SimState, msg.config);
+        }
         break;
       case MSG_LOBBY:
         if (!this.started && !this.ended) this.cb.onLobby?.(msg.lobby);
@@ -250,6 +264,7 @@ export class NetLockstep {
         break;
       case MSG_FRAME:
         this.confirmed[msg.tick] = msg.inputs;
+        while (this.confirmed[this.confirmedTo]) this.confirmedTo++;
         break;
       case MSG_PEER:
         this.cb.onPeer?.(msg.slot, msg.present);

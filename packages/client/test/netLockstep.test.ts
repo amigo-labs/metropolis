@@ -341,6 +341,7 @@ describe("online lockstep (in-memory relay)", () => {
 
     // A fresh client reclaims slot 1 and re-simulates from scratch.
     const h1: number[] = [];
+    let entered = 0;
     const net1b = new NetLockstep(
       hub.newClient("c1b"),
       {
@@ -348,11 +349,19 @@ describe("online lockstep (in-memory relay)", () => {
         onStep: (t, sim) => {
           h1[t] = hash(sim);
         },
+        onStart: () => {
+          entered++;
+        },
       },
       { config: CONFIG, slot: 1 },
     );
+    expect(net1b.isStarted).toBe(false);
     net1b.start(CONFIG);
     expect(net1b.slot).toBe(1);
+    // online-rejoin.md AC-02, AC-04: welcomed is in the match, all of it to do.
+    expect(net1b.isStarted).toBe(true);
+    expect(entered).toBe(1);
+    expect(net1b.ticksBehind).toBe(hub.room.sequencedTicks);
 
     drive(net0, net1b, 100);
 
