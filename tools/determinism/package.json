@@ -9,6 +9,7 @@
     "browsers": "playwright-core install --with-deps chromium"
   },
   "dependencies": {
+    "@metropolis/server": "workspace:*",
     "@metropolis/sim": "workspace:*"
   },
   "devDependencies": {

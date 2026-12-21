@@ -136,7 +136,7 @@ Terms used below:
 - [ ] AC-14 (always): Every text the tabs and the online panel show comes from
       the message table in English and German; the other player's name and
       the typed name and code are rendered as text, never as markup.
-- [ ] AC-15 (state, manual: layout needs a browser): While the viewport is
+- [ ] AC-15 (state): While the viewport is
       portrait, the main screen with either tab selected — the online panel
       idle and busy as a host — fits the page without scrolling, in German
       and English, at 412x820, 390x664, 375x550 and 320x480.
@@ -204,7 +204,7 @@ Terms used below:
 | AC-12 | `menuOnline.test.ts` "AC-12: a failure or the other player leaving frees the panel and says what happened" | built |        |
 | AC-13 | `menuOnline.test.ts` "AC-13: cancel closes the session and leaves an idle panel with an empty status line", "AC-13: Single Player and Escape close a busy session, but not from under a dialog" | built |        |
 | AC-14 | `menuOnline.test.ts` "AC-14: the panel's own lines are in the player's language"; `menuScreens.test.tsx` "AC-14, AC-17: German throughout; typed text is text; whose arena counts"; `i18n.test.tsx` (both tables hold the same keys) | built |        |
-| AC-15 |      | open   |        |
+| AC-15 | `bun run smoke` "layout: both tabs, idle and hosting, fit every portrait size in both languages" (`smokeLayout.ts`) | built |        |
 | AC-16 | `bun run build && bun run budget` | built |        |
 | AC-17 | `menuScreens.test.tsx` "AC-14, AC-17: German throughout; typed text is text; whose arena counts" | built |        |
 
@@ -230,3 +230,6 @@ Terms used below:
   waiting; a started one was handed to the match before.
 - 2026-12-11, owner: the menu always opens on Single Player — chosen over
   "remember the last tab" when asked; no reason given.
+- 2026-12-21, build: AC-15 is no longer a manual check — the smoke test has a
+  browser, so it measures the page at the four sizes in both languages; the
+  wording of what must hold is unchanged.

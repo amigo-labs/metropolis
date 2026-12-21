@@ -42,7 +42,8 @@ Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor 
 - `bun run replay:verify:browser` — the same goldens in Chromium (V8) and Bun
   (JavaScriptCore); CI job `determinism`
 - `bun run build` then `bun run smoke` / `bun run budget` — boot the built
-  client in headless Chromium (menu → solo match) and check its size budget;
+  client in headless Chromium (menu → solo match, the portrait layout, a relay
+  rejoin) and check its size budget;
   CI job `client`
 
 ## Hard rules — determinism (packages/sim)

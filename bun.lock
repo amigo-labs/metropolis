@@ -55,6 +55,7 @@
       "name": "@metropolis/tools-determinism",
       "version": "0.0.1",
       "dependencies": {
+        "@metropolis/server": "workspace:*",
         "@metropolis/sim": "workspace:*",
       },
       "devDependencies": {
