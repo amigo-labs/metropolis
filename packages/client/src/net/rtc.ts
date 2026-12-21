@@ -24,11 +24,18 @@ export interface P2pChannels {
   close(): void;
 }
 
-/** RTCDataChannel as a Transport: binary frames, sends buffered until open. */
+/**
+ * RTCDataChannel as a Transport: binary frames, sends buffered until open. What
+ * arrives before anyone listens is kept too: the peer whose pair opens first
+ * sends its HELLO while the other still waits for its second channel, and
+ * nobody sends a HELLO twice.
+ */
 class RtcTransport implements Transport {
   private msgCb: ((b: Uint8Array) => void) | null = null;
   private closeCb: (() => void) | null = null;
   private readonly outbox: Uint8Array[] = [];
+  private readonly inbox: Uint8Array[] = [];
+  private closed = false;
   private open: boolean;
 
   constructor(private readonly dc: RTCDataChannel) {
@@ -41,10 +48,17 @@ class RtcTransport implements Transport {
       this.outbox.length = 0;
     });
     dc.addEventListener("message", (e: MessageEvent) => {
-      if (e.data instanceof ArrayBuffer) this.msgCb?.(new Uint8Array(e.data));
+      if (!(e.data instanceof ArrayBuffer)) return;
+      const bytes = new Uint8Array(e.data);
+      if (this.msgCb) this.msgCb(bytes);
+      else this.inbox.push(bytes);
     });
-    dc.addEventListener("close", () => this.closeCb?.());
-    dc.addEventListener("error", () => this.closeCb?.());
+    const onEnd = (): void => {
+      this.closed = true;
+      this.closeCb?.();
+    };
+    dc.addEventListener("close", onEnd);
+    dc.addEventListener("error", onEnd);
   }
 
   send(bytes: Uint8Array): void {
@@ -62,9 +76,12 @@ class RtcTransport implements Transport {
   }
   onMessage(cb: (b: Uint8Array) => void): void {
     this.msgCb = cb;
+    for (const b of this.inbox) cb(b);
+    this.inbox.length = 0;
   }
   onClose(cb: () => void): void {
     this.closeCb = cb;
+    if (this.closed) cb();
   }
   close(): void {
     this.dc.close();

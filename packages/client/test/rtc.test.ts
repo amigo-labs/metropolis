@@ -16,6 +16,10 @@ class FakeChannel extends EventTarget {
     this.sent.push(b);
   }
   close(): void {}
+  /** A binary frame from the peer. */
+  receive(bytes: number[]): void {
+    this.dispatchEvent(new MessageEvent("message", { data: new Uint8Array(bytes).buffer }));
+  }
   /** Arrives at the joiner already open, the `open` event following. */
   arriveOpen(pc: FakePeer): void {
     this.readyState = "open";
@@ -67,5 +71,27 @@ describe("the joiner's channel pair", () => {
     // A channel that arrived open sends at once; nothing waits in a buffer.
     channels.inputs.send(new Uint8Array([7]));
     expect(inputs.sent).toHaveLength(1);
+  });
+
+  test("keeps what the peer sent, and that it left, until somebody listens", async () => {
+    (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection = FakePeer;
+    const pair = connectP2p("joiner", { send() {}, onSignal() {} }, [], false);
+    const pc = FakePeer.last;
+    const control = new FakeChannel("control");
+    control.arriveOpen(pc);
+    // The host had its pair open first: its HELLO comes before our second channel.
+    control.receive([1]);
+    control.receive([2]);
+    new FakeChannel("inputs").arriveOpen(pc);
+    const channels = await pair;
+    const got: number[] = [];
+    channels.control.onMessage((b) => got.push(b[0] as number));
+    control.receive([3]);
+    expect(got).toEqual([1, 2, 3]);
+
+    control.dispatchEvent(new Event("close"));
+    let closed = 0;
+    channels.control.onClose(() => closed++);
+    expect(closed).toBe(1);
   });
 });
