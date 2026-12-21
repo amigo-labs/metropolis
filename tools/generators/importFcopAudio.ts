@@ -7,9 +7,11 @@
 //                                          -> packages/client/public/sfx/sNNN.wav
 //   extracted/voice/wav/v001..v086.wav     -> packages/client/public/sfx/voice/
 //   extracted/music/<Mission>.wav (the six PA missions)
-//                                          -> packages/client/public/music/
+//                                          -> packages/client/public/music/*.flac
 //
-// Byte for byte: the files are the original's Cwav / speech / music images as
+// The music is packed as FLAC, which is lossless: every sample is the one the
+// original feeds its buffer, at two thirds of the size (needs `ffmpeg`).
+// Everything else is copied byte for byte: the files are the original's Cwav / speech / music images as
 // the RE extractors wrote them. Nothing is trimmed, normalised, resampled or
 // re-encoded — the original has no per-sound level, so a file's own level IS the
 // level it plays at (fcop-fidelity.md, audio rows). The public copies are the
@@ -18,6 +20,7 @@
 //
 // Usage: bun run tools/generators/importFcopAudio.ts [--re-repo <RE checkout>]
 
+import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { requireReRepo } from "./reRepo";
@@ -82,12 +85,16 @@ for (let id = 0; id < VOICE_LINES; id++) {
 
 await mkdir(OUT_MUSIC, { recursive: true });
 for (const f of await readdir(OUT_MUSIC)) {
-  if (/\.(mp3|wav)$/.test(f)) await rm(join(OUT_MUSIC, f));
+  if (/\.(mp3|wav|flac)$/.test(f)) await rm(join(OUT_MUSIC, f));
 }
 for (const mission of MISSIONS) {
   const from = join(RE, "extracted", "music", `${mission}.wav`);
-  await copyFile(from, join(OUT_MUSIC, `${mission}.wav`));
-  bytes += Bun.file(from).size;
+  const to = join(OUT_MUSIC, `${mission}.flac`);
+  // bitexact and no metadata: the same input gives the same file.
+  const exact = ["-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact"];
+  const flac = ["-c:a", "flac", "-compression_level", "12", "-sample_fmt", "s16"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", from, ...exact, ...flac, to]);
+  bytes += Bun.file(to).size;
 }
 
 console.log(

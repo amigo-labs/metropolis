@@ -2184,7 +2184,7 @@ export const FCOP_ARENA_AUDIO: Readonly<Record<string, ArenaAudio>> = {
         oneViewport: false,
       },
     ],
-    music: "/music/Conft.wav",
+    music: "/music/Conft.flac",
   },
   "proving-ground": {
     mission: "Slim",
@@ -4108,7 +4108,7 @@ export const FCOP_ARENA_AUDIO: Readonly<Record<string, ArenaAudio>> = {
         oneViewport: false,
       },
     ],
-    music: "/music/Slim.wav",
+    music: "/music/Slim.flac",
   },
   "la-cantina": {
     mission: "Mp",
@@ -5978,7 +5978,7 @@ export const FCOP_ARENA_AUDIO: Readonly<Record<string, ArenaAudio>> = {
         oneViewport: false,
       },
     ],
-    music: "/music/Mp.wav",
+    music: "/music/Mp.flac",
   },
   "bug-hunt": {
     mission: "Joke",
@@ -7893,7 +7893,7 @@ export const FCOP_ARENA_AUDIO: Readonly<Record<string, ArenaAudio>> = {
         oneViewport: false,
       },
     ],
-    music: "/music/Joke.wav",
+    music: "/music/Joke.flac",
   },
   "hollywood-keys": {
     mission: "Hk",
@@ -9792,7 +9792,7 @@ export const FCOP_ARENA_AUDIO: Readonly<Record<string, ArenaAudio>> = {
         oneViewport: false,
       },
     ],
-    music: "/music/Hk.wav",
+    music: "/music/Hk.flac",
   },
   "venice-beach": {
     mission: "Ovmp",
@@ -11641,6 +11641,6 @@ export const FCOP_ARENA_AUDIO: Readonly<Record<string, ArenaAudio>> = {
         oneViewport: false,
       },
     ],
-    music: "/music/Ovmp.wav",
+    music: "/music/Ovmp.flac",
   },
 };

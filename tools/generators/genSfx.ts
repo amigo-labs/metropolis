@@ -267,10 +267,10 @@ for (const arena of FCOP_ARENAS) {
         })),
     )},
     voice: ${ts(voice)},
-    music: ${ts(`/music/${arena.mission}.wav`)},
+    music: ${ts(`/music/${arena.mission}.flac`)},
   },`);
-  if (!existsSync(join(PUBLIC, "music", `${arena.mission}.wav`))) {
-    throw new Error(`public/music/${arena.mission}.wav is missing — run importFcopAudio.ts`);
+  if (!existsSync(join(PUBLIC, "music", `${arena.mission}.flac`))) {
+    throw new Error(`public/music/${arena.mission}.flac is missing — run importFcopAudio.ts`);
   }
   if (!weapons) {
     // The type-99 table is identical in every mission container

@@ -369,7 +369,7 @@ plays only the original's sound:
   scripts (`pa-voice.json`), generated into `audio/fcopAudio.generated.ts` by
   `bun run gen:sfx`. Mixed by a WebAudio model of the original's 24-channel module
   (`audio/mixer.ts`, `audio/engine.ts`; no audio library dependency).
-- Music: each arena's own track (`public/music/<Mission>.wav`, 8-bit stereo 14260 Hz).
+- Music: each arena's own track (`public/music/<Mission>.flac`, the original's 8-bit stereo 14260 Hz samples packed losslessly).
 - All audio is driven from the sim's event ring and the snapshot interface, never from
   sim internals, and nothing the audio does reaches the sim.
 - The front end's UI sounds: the exe's nine WAVE slots (`public/sfx/ui/`), played as
