@@ -73,15 +73,21 @@ faces of the original's models: every unit, the scenery, lifts and pickups.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
+| AC-01 | starts with a muzzle flash and an explosion, at its place, the explosion's reaching further — packages/client/test/fxLights.test.ts | built |        |
+| AC-02 | checkEffectLight — tools/determinism/src/smokeGraphics.ts (`bun run smoke`); the surfaces that read it — fxLights.test.ts | built |        |
+| AC-03 | fades and is out within 0.15 s for a muzzle flash, 0.6 s for an explosion — fxLights.test.ts | built |        |
+| AC-04 | the six lit at once (2 tests) — fxLights.test.ts | built |        |
+| AC-05 | is not lit with the effects off, and goes out when they are switched off — fxLights.test.ts; checkEffectLight | built |        |
+| AC-06 | neither fades nor ends while the sim is paused — fxLights.test.ts; checkEffectLight | built |        |
+| AC-07 | goes out with the match — fxLights.test.ts | built |        |
+| AC-08 | starting, fading and handing over keep the same arrays — fxLights.test.ts | built |        |
 
 ## Decisions
 
 - 2026-12-22 (owner): part of the "Enhanced weapon effects" switch.
+- 2026-12-22: not three's point lights but one patch on the materials
+  (`render/fx/lights.ts`), because the units are drawn unlit by three and a
+  changing number of lights recompiles every program.
+- 2026-12-22: the smoke test measures on the arena's grey floor 1 m under the
+  blast, not on a wall, because every surface runs the same patch and the floor
+  is at hand wherever the match starts.

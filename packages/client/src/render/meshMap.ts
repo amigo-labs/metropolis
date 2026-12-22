@@ -4,6 +4,7 @@
 import type { MapData } from "@metropolis/sim";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { flashLit } from "./fx/lights";
 import { MAP_ALIGN } from "./mapAlign.generated";
 import { chunkMapMesh } from "./mapChunks";
 import { fetchPackedGlb } from "./packedGlb";
@@ -82,6 +83,7 @@ export function loadMapMesh(
           const mat = m as THREE.MeshStandardMaterial;
           if (!mat.isMeshStandardMaterial) continue;
           materials.push(mat);
+          flashLit(mat);
           const tex = mat.map;
           // Classic samples as the original does, HD with its mipmaps and
           // anisotropy (render/sampling.ts); the glTF's own sampler is HD's.

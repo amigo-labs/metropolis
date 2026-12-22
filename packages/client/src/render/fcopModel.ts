@@ -76,7 +76,9 @@
 import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { flashLit } from "./fx/lights";
 import { modelHd } from "./modelHd";
+import { chainPatch } from "./shaderPatch";
 
 export type FaceMode = "opaque" | "half" | "add";
 
@@ -421,11 +423,14 @@ export function faceMaterials(
   const lit = geometry.hasAttribute(LIGHT_ATTRIBUTE);
   const vertexColors = !lit && geometry.hasAttribute("color");
   const hit = options.hit === true;
+  const unlit = options.unlit === true;
   const solid = (map: THREE.Texture | null): THREE.Material => {
-    if (!lit) return solidMaterial(map, vertexColors, options.unlit === true);
-    const m = new THREE.MeshBasicMaterial({ map, toneMapped: options.unlit !== true });
-    if (hit) defineHit(m);
-    fcopLightPatch(m);
+    const m = lit
+      ? new THREE.MeshBasicMaterial({ map, toneMapped: !unlit })
+      : solidMaterial(map, vertexColors, unlit);
+    if (lit && hit) defineHit(m);
+    if (lit) fcopLightPatch(m);
+    if (!unlit) flashLit(m);
     return m;
   };
   const materials: THREE.Material[] = [];
@@ -472,26 +477,6 @@ function solidMaterial(
   return unlit
     ? new THREE.MeshBasicMaterial({ map, vertexColors, toneMapped: false })
     : new THREE.MeshStandardMaterial({ map, vertexColors, flatShading: true });
-}
-
-/**
- * Chains a shader patch onto whatever patch `material` already has (the
- * team offset, the X1's pose), and keys the program by both.
- */
-export function chainPatch(
-  material: THREE.Material,
-  key: string,
-  patch: (shader: THREE.WebGLProgramParametersWithUniforms) => void,
-): void {
-  const before = material.onBeforeCompile;
-  const keys = [...((material.userData.patchKeys as string[] | undefined) ?? []), key];
-  material.userData.patchKeys = keys;
-  material.onBeforeCompile = (shader, renderer) => {
-    before.call(material, shader, renderer);
-    patch(shader);
-  };
-  const programKey = keys.join("+");
-  material.customProgramCacheKey = () => programKey;
 }
 
 /**

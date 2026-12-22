@@ -179,9 +179,9 @@ describe("the X1's rig", () => {
     const { core } = await loadRig();
     const materials = materialList(core.mesh.material);
     expect(materials.map((m) => m.customProgramCacheKey())).toEqual([
-      "fcopLight+teamUv+x1",
-      "fcopLight+teamUv+x1",
-      "fcopLight+fcopHalf+teamUv+x1",
+      "fcopLight+fxLight+teamUv+x1",
+      "fcopLight+fxLight+teamUv+x1",
+      "fcopLight+fxLight+fcopHalf+teamUv+x1",
     ]);
     for (const material of materials) {
       const shader = patched(material);

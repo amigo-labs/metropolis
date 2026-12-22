@@ -13,11 +13,13 @@ const PREFERENCES = 'button[data-fe="main_offline:5"]';
 interface Switches {
   readonly bloom?: boolean;
   readonly shadows?: boolean;
+  readonly effects?: boolean;
 }
 interface Hooks {
   metropolisPause(paused: boolean): void;
   metropolisSnap(): void;
   metropolisGfx(on: Switches): void;
+  metropolisBlast(x: number, z: number): void;
   metropolisSetCamera(px: number, py: number, pz: number, x: number, y: number, z: number): boolean;
   readonly metropolisSim: {
     readonly avatarId: Int32Array;
@@ -92,6 +94,44 @@ function compareShadow(off: Buffer, on: Buffer, failures: string[]): void {
   if (lighter > 0) failures.push(`graphics: shadows lighten ${lighter} pixels`);
 }
 
+/**
+ * effect-light.md AC-02, AC-05, AC-06 on a paused match: a blast's particles are
+ * born invisible and the pause keeps them so, which leaves its light alone. It
+ * burns 1 m over the floor.
+ */
+async function checkEffectLight(page: Page, off: Buffer, failures: string[]): Promise<void> {
+  await gfx(page, { effects: true });
+  await page.evaluate(() => {
+    const g = globalThis as unknown as Hooks;
+    const { avatarId, ent } = g.metropolisSim;
+    g.metropolisBlast(ent.posX[avatarId[0]] - 1.5, ent.posY[avatarId[0]] - 1.5);
+  });
+  const lit = await grab(page);
+  let gain = 0;
+  let bright = 0;
+  let darker = 0;
+  for (let i = 0; i < off.length; i += 4) {
+    const red = lit[i] - off[i];
+    if (red < -3) darker++;
+    // Mid-grey: neither channel far from the others, around half.
+    const [lo, hi] = [
+      Math.min(off[i], off[i + 1], off[i + 2]),
+      Math.max(off[i], off[i + 1], off[i + 2]),
+    ];
+    if (lo < 70 || hi > 150 || hi - lo > 20) continue;
+    if (red >= 20) bright++;
+    gain = Math.max(gain, red);
+  }
+  console.log(
+    `graphics: a blast adds up to ${gain}/255 red to grey, 20 or more on ${bright} pixels`,
+  );
+  if (bright < 500) failures.push("graphics: an explosion does not light the arena about it");
+  if (darker > 0) failures.push(`graphics: an explosion darkens ${darker} pixels`);
+  if (!(await grab(page)).equals(lit)) failures.push("graphics: a paused flash changes");
+  await gfx(page, { effects: false });
+  if (!(await grab(page)).equals(off)) failures.push("graphics: a flash outlives its switch");
+}
+
 /** Preferences: Cancel leaves the switch, Ok stores it beside the others. */
 async function checkSwitches(page: Page, base: string, failures: string[]): Promise<void> {
   await page.goto(`${base}/`);
@@ -154,7 +194,9 @@ export async function checkGraphics(
   await gfx(page, { shadows: false });
   const off = await grab(page);
   await gfx(page, { shadows: true });
-  compareShadow(off, await grab(page), failures);
+  const on = await grab(page);
+  compareShadow(off, on, failures);
+  await checkEffectLight(page, on, failures);
   await checkSwitches(page, base, failures);
   await context.close();
 }

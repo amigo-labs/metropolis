@@ -26,6 +26,7 @@ import {
   AVATAR_SNAP_SHIELD_RADIUS,
   AVATAR_SNAP_STRIDE,
   AVATAR_SNAPSHOT_LEN,
+  createEventBuffer,
   createSim,
   createTickInputs,
   DEFAULT_DIFFICULTIES,
@@ -58,6 +59,8 @@ import {
   MAX_ENTITIES,
   MAX_PLAYERS,
   type MatchConfig,
+  PROJ_HEAVY,
+  pushEvent,
   matchSlotOffset,
   type PlayerInput,
   RESULTS_SNAPSHOT_LEN,
@@ -407,7 +410,9 @@ if (params.has("debug") && !netMode) {
     metropolisPause?: (paused: boolean) => void;
     metropolisSnap?: () => void;
     /** Flips graphics switches as PREFERENCES does, without storing them. */
-    metropolisGfx?: (on: { bloom?: boolean; shadows?: boolean }) => void;
+    metropolisGfx?: (on: { bloom?: boolean; shadows?: boolean; effects?: boolean }) => void;
+    /** Pumps a heavy blast's event at (x, z) to the effects. Presentation only. */
+    metropolisBlast?: (x: number, z: number) => void;
     metropolisFly?: (x: number, y: number, z: number, yaw: number, pitch: number) => boolean;
     metropolisStep?: (ticks: number) => number;
     metropolisState?: (cx: number, cz: number, radius?: number) => PinEntity[];
@@ -459,6 +464,12 @@ if (params.has("debug") && !netMode) {
   dbg.metropolisGfx = (on) => {
     if (on.bloom !== undefined) setBloom(on.bloom);
     if (on.shadows !== undefined) unitShadows.enabled = on.shadows;
+    if (on.effects !== undefined) fx.setEnhanced(on.effects);
+  };
+  dbg.metropolisBlast = (x, z) => {
+    const events = createEventBuffer();
+    pushEvent(events, EV_EXPLOSION, Math.round(x * 16), Math.round(z * 16), PROJ_HEAVY);
+    fx.pump(events, resolveEventPosition);
   };
   // Twice: both interpolation buffers get the posed state, so the render is
   // still at any alpha.

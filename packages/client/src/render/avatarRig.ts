@@ -49,8 +49,9 @@
 import * as THREE from "three";
 import { teamSide, writeX1Uv, x1Uv } from "./arenaUnits";
 import { createHitAttribute } from "./damaged";
-import { chainPatch, HIT_ATTRIBUTE, materialList } from "./fcopModel";
+import { HIT_ATTRIBUTE, materialList } from "./fcopModel";
 import type { ShatterSkeleton } from "./fx/skeletonShatter";
+import { chainPatch } from "./shaderPatch";
 import { createTeamUvAttribute, TEAM_UV_ATTR, TEAM_UV_MASK } from "./teamUv";
 import { loadUnitAsset } from "./unitMeshes";
 import { uploadUsed } from "./upload";
