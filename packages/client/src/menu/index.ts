@@ -119,6 +119,8 @@ export interface MenuOptions {
   onTexPref(pref: TexPref): void;
   /** PREFERENCES changed the Bloom switch (persisted already). */
   onBloom(enabled: boolean): void;
+  /** PREFERENCES changed the shadows switch (persisted already). */
+  onShadows?(enabled: boolean): void;
   /** PREFERENCES changed the enhanced-effects switch (persisted already). */
   onFxPlus?(enabled: boolean): void;
   /** The controls screen saved; player 1's table applies at once. */
@@ -651,6 +653,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
           onClose: close,
           onTexPref: opts.onTexPref,
           onBloom: opts.onBloom,
+          onShadows: opts.onShadows,
           onFxPlus: opts.onFxPlus,
           onControls: (tables: Binding[][]) => opts.onControls(tables[0]),
           // In the networked lobby the rules are the host's, the joiner's greyed.

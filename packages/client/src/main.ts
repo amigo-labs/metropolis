@@ -226,6 +226,8 @@ import {
 import {
   createVariantSwitcher,
   loadBloomPref,
+  loadShadowsPref,
+  shadowsAtBoot,
   loadFxPlusPref,
   loadTexPref,
   parseTexPref,
@@ -236,6 +238,7 @@ import {
 } from "./render/texVariants";
 import { tiltQuat } from "./render/tilt";
 import { loadUnitMeshes } from "./render/unitMeshes";
+import { UnitShadows } from "./render/unitShadows";
 import { uploadUsed } from "./render/upload";
 import {
   aimPitchModel,
@@ -403,6 +406,8 @@ if (params.has("debug") && !netMode) {
     metropolisSpawn?: (archetype: number, team: number, x: number, y: number) => number;
     metropolisPause?: (paused: boolean) => void;
     metropolisSnap?: () => void;
+    /** Flips graphics switches as PREFERENCES does, without storing them. */
+    metropolisGfx?: (on: { bloom?: boolean; shadows?: boolean }) => void;
     metropolisFly?: (x: number, y: number, z: number, yaw: number, pitch: number) => boolean;
     metropolisStep?: (ticks: number) => number;
     metropolisState?: (cx: number, cz: number, radius?: number) => PinEntity[];
@@ -450,6 +455,10 @@ if (params.has("debug") && !netMode) {
   dbg.metropolisSpawn = (archetype, team, x, y) => spawnUnit(sim, archetype, team, x, y);
   dbg.metropolisPause = (paused) => {
     debugPaused = paused;
+  };
+  dbg.metropolisGfx = (on) => {
+    if (on.bloom !== undefined) setBloom(on.bloom);
+    if (on.shadows !== undefined) unitShadows.enabled = on.shadows;
   };
   // Twice: both interpolation buffers get the posed state, so the render is
   // still at any alpha.
@@ -884,6 +893,8 @@ function setBloom(enabled: boolean): void {
  */
 function renderScene(camera: THREE.Camera): void {
   skipEmptyDraws(scene);
+  camera.updateMatrixWorld();
+  unitShadows.aim(camera, views.length > 0 ? avatarPoses[views[0].slot][2] : 0);
   if (bloomOn && post !== null && views.length <= 1) post.render(camera);
   else renderer.render(scene, camera);
 }
@@ -936,6 +947,13 @@ keyLight.position.set(120, 180, 60);
 keyLight.matrixAutoUpdate = false;
 keyLight.updateMatrix();
 scene.add(keyLight);
+// The units' shadows by that light (render/unitShadows.ts, ADR-008):
+// ?shadows=on|off over the stored switch. No light that casts, no shadow pass.
+renderer.shadowMap.enabled = true;
+const unitShadows = new UnitShadows(
+  keyLight,
+  shadowsAtBoot(params, loadShadowsPref(), isSoftwareRenderer(renderer)),
+);
 const fillLight = new THREE.DirectionalLight(ATMOSPHERE_HEX.lightFill, 0.7);
 fillLight.position.set(-110, 90, -80);
 fillLight.matrixAutoUpdate = false;
@@ -3159,6 +3177,10 @@ function menuOptions(): Parameters<typeof runMenu>[0] {
     },
     // PREFERENCES' Bloom switch: the composer is built or freed at once.
     onBloom: setBloom,
+    // PREFERENCES' shadows switch, at once.
+    onShadows: (enabled) => {
+      unitShadows.enabled = enabled;
+    },
     // PREFERENCES' enhanced-effects switch: on or off at once.
     onFxPlus: (enabled) => fx.setEnhanced(enabled),
     // The controls screen saves the bindings; they apply at once.

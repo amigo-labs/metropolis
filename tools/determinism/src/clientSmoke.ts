@@ -14,6 +14,7 @@
 //   7. the front end fits a portrait screen (smokeLayout.ts), and two of them
 //      start a match from the Multiplayer tab (smokeOnline.ts),
 //   8. a reload rejoins a relay match (smokeRejoin.ts),
+//   9. the units throw shadows on the arena, and their switch stores (smokeGraphics.ts),
 // and that none of it logs a console error, throws, requests a missing file or
 // violates the build's Content-Security-Policy.
 //
@@ -29,6 +30,7 @@ import {
   startPreviewServer,
   webglRenderer,
 } from "./browserLaunch";
+import { checkGraphics } from "./smokeGraphics";
 import { checkPortraitLayout } from "./smokeLayout";
 import { checkLazyMaps } from "./smokeMaps";
 import { checkOnlineTab } from "./smokeOnline";
@@ -296,6 +298,9 @@ try {
 
   // 8. A reload rejoins a relay match (docs/specs/online-rejoin.md).
   await checkRejoin(browser, server.base, failures);
+
+  // 9. The units' shadows on real pixels (docs/specs/unit-shadows.md).
+  await checkGraphics(browser, server.base, failures);
 } catch (err) {
   failures.push(String(err));
 } finally {

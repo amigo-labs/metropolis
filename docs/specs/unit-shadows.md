@@ -77,15 +77,20 @@ axis that does not go down, the point 40 m ahead.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
+| AC-01 | every unit's meshes throw one, projectiles and consoles do not — packages/client/test/unitShadows.test.ts | built |        |
+| AC-02 | compareShadow — tools/determinism/src/smokeGraphics.ts (`bun run smoke`) | built |        |
+| AC-03 | the area holds 24 m around the view's ground point, wherever it looks — unitShadows.test.ts | built |        |
+| AC-04 | on by default, a stored choice kept, the others left alone; ?shadows=on\|off over the choice and the software renderer — unitShadows.test.ts | built |        |
+| AC-05 | ?shadows=on\|off over the choice and the software renderer — unitShadows.test.ts | built |        |
+| AC-06 | checkSwitches (stores on Ok only), compareShadow (applied live) — smokeGraphics.ts | built |        |
+| AC-07 | off: the light throws nothing and its map is freed — unitShadows.test.ts | built |        |
 | AC-08 |      | open   |        |
 
 ## Decisions
 
 - 2026-12-22 (owner): on by default, with a switch.
+- 2026-12-22: the arenas' triangles are turned to their normals when they load,
+  because no light the shadows could take away reached a floor before.
+- 2026-12-22: the Preferences dialog's Display group is two columns wide with
+  the two sub-dialogs' buttons under it, because a fifth switch did not fit
+  beside them.

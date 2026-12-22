@@ -334,6 +334,11 @@ export function buildX1Rig(
   for (const m of materialList(material)) patchX1(m, anim);
   const mesh = new THREE.InstancedMesh(geometry, material, RIG_CAPACITY);
   mesh.count = 0;
+  // Its shadow (render/unitShadows.ts) is posed as it is.
+  mesh.castShadow = true;
+  const depth = new THREE.MeshDepthMaterial();
+  patchX1(depth, anim);
+  mesh.customDepthMaterial = depth;
   // The shader moves every vertex; the bind pose's bounds say nothing.
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;

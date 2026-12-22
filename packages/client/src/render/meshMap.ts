@@ -87,6 +87,7 @@ export function loadMapMesh(
           // anisotropy (render/sampling.ts); the glTF's own sampler is HD's.
           if (tex) (classic ? sampleAsOriginal : sampleAsHd)(tex);
         }
+        mesh.receiveShadow = true; // the units' (render/unitShadows.ts)
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
       });
