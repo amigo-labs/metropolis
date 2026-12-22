@@ -281,7 +281,8 @@ Install (the PWA, once the browser offers it) and, on localhost only, Fly and
 Sandbox. The options dialog holds only what means something in a browser
 (owner's decision 2026-12-06; the template's Display Mode, Texture Coloring,
 Processor Select and 3DFX rows are gone rather than greyed): a Display group
-with FullScreen, HD textures and Bloom, the Controller Configuration and Audio
+with FullScreen, HD textures, Bloom, the enhanced weapon effects (ADR-007) and
+the unit shadows (`unit-shadows.md`), the Controller Configuration and Audio
 buttons, and the "Game rules: extra weapons" group: the owner's five
 extra-weapon switches (`fcop-fidelity.md` F23) -- Riot Shield, K-9 Drone,
 Grenade Launcher, Fusion Torpedo, Plasma Flare -- all off by default, the

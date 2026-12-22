@@ -101,8 +101,34 @@ export function saveFxPlusPref(enabled: boolean): void {
   writeGfxPref("fxplus", enabled);
 }
 
+// --- Player preference: "Unit shadows" (docs/specs/unit-shadows.md) ------------
+// Metropolis' own (ADR-008). Same record; default ON, the owner's choice of
+// 2026-12-22.
+
+export function loadShadowsPref(): boolean {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}");
+    return (parsed as { shadows?: unknown } | null)?.shadows !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function saveShadowsPref(enabled: boolean): void {
+  writeGfxPref("shadows", enabled);
+}
+
+/**
+ * Whether the shadows are on at boot: ?shadows=on|off over everything, else the
+ * stored choice `pref`, but off on a software renderer.
+ */
+export function shadowsAtBoot(params: URLSearchParams, pref: boolean, software: boolean): boolean {
+  const raw = params.get("shadows");
+  return raw === "on" ? true : raw === "off" ? false : pref && !software;
+}
+
 /** Read-merge-write so every gfx pref shares one record without clobbering. */
-function writeGfxPref(key: "textures" | "bloom" | "fxplus", value: unknown): void {
+function writeGfxPref(key: "textures" | "bloom" | "fxplus" | "shadows", value: unknown): void {
   try {
     let current: Record<string, unknown> = {};
     try {

@@ -16,8 +16,8 @@
 // only when the slot's side changes; nothing here allocates per frame.
 
 import * as THREE from "three";
-import { chainPatch } from "./fcopModel";
 import { atlasTexels } from "./modelHd";
+import { chainPatch } from "./shaderPatch";
 
 /** Per-instance offset in atlas UV units. */
 export const TEAM_UV_ATTR = "instanceTeamUv";

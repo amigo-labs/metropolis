@@ -464,6 +464,7 @@ function partBucket(scene: THREE.Scene, capacity: number): Bucket {
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
+  mesh.castShadow = true; // part of a unit (render/unitShadows.ts)
   scene.add(mesh);
   return { mesh, tintCache: new Int8Array(capacity).fill(-2), count: 0 };
 }

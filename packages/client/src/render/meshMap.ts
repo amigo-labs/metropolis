@@ -4,6 +4,7 @@
 import type { MapData } from "@metropolis/sim";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { flashLit } from "./fx/lights";
 import { MAP_ALIGN } from "./mapAlign.generated";
 import { chunkMapMesh } from "./mapChunks";
 import { fetchPackedGlb } from "./packedGlb";
@@ -82,11 +83,13 @@ export function loadMapMesh(
           const mat = m as THREE.MeshStandardMaterial;
           if (!mat.isMeshStandardMaterial) continue;
           materials.push(mat);
+          flashLit(mat);
           const tex = mat.map;
           // Classic samples as the original does, HD with its mipmaps and
           // anisotropy (render/sampling.ts); the glTF's own sampler is HD's.
           if (tex) (classic ? sampleAsOriginal : sampleAsHd)(tex);
         }
+        mesh.receiveShadow = true; // the units' (render/unitShadows.ts)
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
       });
@@ -136,7 +139,10 @@ export function loadMapMesh(
       gltf.scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) whole.push(obj as THREE.Mesh);
       });
-      for (const mesh of whole) chunkMapMesh(mesh);
+      for (const mesh of whole) {
+        windWithNormals(mesh.geometry);
+        chunkMapMesh(mesh);
+      }
       gltf.scene.updateMatrixWorld(true);
       group.add(gltf.scene);
       if (materials.length > 0) onMaterials?.(materials);
@@ -147,6 +153,34 @@ export function loadMapMesh(
       onMissing?.();
     },
   );
+}
+
+/**
+ * Turns every triangle wound against its own normals. The extractor's arenas
+ * are, all of them: their materials are double-sided, so a triangle seen from
+ * its normals' side counted as seen from behind, the renderer turned the normal
+ * away, and neither directional light nor a shadow reached a single floor.
+ */
+export function windWithNormals(geometry: THREE.BufferGeometry): void {
+  const index = geometry.index;
+  const p = geometry.getAttribute("position");
+  const n = geometry.getAttribute("normal");
+  if (!index || !p || !n) return;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const [ia, ib, ic] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    a.fromBufferAttribute(p, ia);
+    b.fromBufferAttribute(p, ib).sub(a);
+    c.fromBufferAttribute(p, ic).sub(a);
+    normal.fromBufferAttribute(n, ia);
+    if (b.cross(c).dot(normal) >= 0) continue;
+    index.setX(i + 1, ic);
+    index.setX(i + 2, ib);
+  }
+  index.needsUpdate = true;
 }
 
 /**

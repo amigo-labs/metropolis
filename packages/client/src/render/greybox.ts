@@ -106,6 +106,9 @@ function bucket(
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
+  // The lit archetypes are the units (render/unitShadows.ts); the console, the
+  // one that is not, takes it back below.
+  mesh.castShadow = !unlit;
   scene.add(mesh);
   return { mesh, tintCache: new Int8Array(capacity).fill(-2), count: 0 };
 }
@@ -429,6 +432,7 @@ export function createGreyboxMeshes(scene: THREE.Scene): GreyboxMeshes {
   // A round whose row the client did not see launch, and the shockwave pulse.
   const projectile = bucket(scene, projectileGeometry, 192, true);
   const consoleBucket = bucket(scene, consoleGeometry, CONSOLE_CAPACITY);
+  consoleBucket.mesh.castShadow = false;
   const warden = bucket(scene, wardenGeometry, 2);
   return {
     avatarWalker,

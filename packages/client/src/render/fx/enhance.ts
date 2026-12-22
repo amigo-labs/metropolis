@@ -15,6 +15,9 @@
 //              falling sparks and a landing ring), a flash and shock rings at
 //              both ends (ADR-007's addendum, the owner's choice of 2026-12-13)
 //
+// A muzzle flash and an explosion also light the walls and units about them
+// (render/fx/lights.ts, ADR-008).
+//
 // On by default: the Preferences dialog's switch (render/texVariants.ts
 // loadFxPlusPref) turns it off and on live; ?fxplus=off|on decides the boot
 // state over the stored choice.
@@ -53,6 +56,7 @@ import {
 } from "@metropolis/sim";
 import * as THREE from "three";
 import { FX_OUTPUT, type FxPoses, type FxView, POSE_STRIDE, prepareMesh } from "./common";
+import { FlashLights } from "./lights";
 
 /** Where an event happened: render/fx.ts's FxPoseResolver. */
 export type EnhanceResolver = (
@@ -531,6 +535,8 @@ function aimVel(dx: number, dy: number, dz: number, spread: number, speed: numbe
 export class FxEnhance {
   private readonly add: Pool;
   private readonly alpha: Pool;
+  /** The light the flashes throw on the arena and its units. */
+  private readonly lights = new FlashLights();
   private on: boolean;
   groundAt: ((x: number, z: number) => number) | null = null;
   /** A shot counter, to thin out a rapid gun's smoke. */
@@ -623,6 +629,7 @@ export class FxEnhance {
 
   private muzzle(x: number, y: number, z: number, fx: number, fz: number, s: number): void {
     this.shots++;
+    this.lights.start(x, y, z, 3.5 * s, 0.9, 0.12);
     // Heavy: a big flash that lights the ground, lingering smoke, sparks.
     reset(SH_STAR, x, y, z);
     E.life = 0.08;
@@ -804,6 +811,7 @@ export class FxEnhance {
   private explosion(x: number, gy: number, z: number, s: number): void {
     // Cinematic: flash, a cluster of fire, two late bursts, sparks, rising
     // embers, a ring, and a thick column of smoke.
+    this.lights.start(x, gy + s, z, 7 * s, 2.2, 0.55);
     this.flash(x, gy, z, s * 1.2, 0.12);
     this.groundGlow(x, gy, z, s, 0.6);
     reset(SH_RING, x, gy, z);
@@ -1227,6 +1235,7 @@ export class FxEnhance {
   update(dtSec: number, view: FxView): void {
     void view;
     if (this.on) this.stepMorphs(Math.min(dtSec, 0.1));
+    this.lights.update(Math.min(dtSec, 0.1));
     if (this.add.count + this.alpha.count === 0) {
       this.add.layer.mesh.visible = false;
       this.alpha.layer.mesh.visible = false;
@@ -1252,6 +1261,7 @@ export class FxEnhance {
 
   reset(): void {
     this.morphEntity.fill(-1);
+    this.lights.clear();
     this.add.count = 0;
     this.alpha.count = 0;
     this.add.layer.mesh.visible = false;

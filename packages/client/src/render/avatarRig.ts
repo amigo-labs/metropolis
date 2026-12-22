@@ -49,8 +49,9 @@
 import * as THREE from "three";
 import { teamSide, writeX1Uv, x1Uv } from "./arenaUnits";
 import { createHitAttribute } from "./damaged";
-import { chainPatch, HIT_ATTRIBUTE, materialList } from "./fcopModel";
+import { HIT_ATTRIBUTE, materialList } from "./fcopModel";
 import type { ShatterSkeleton } from "./fx/skeletonShatter";
+import { chainPatch } from "./shaderPatch";
 import { createTeamUvAttribute, TEAM_UV_ATTR, TEAM_UV_MASK } from "./teamUv";
 import { loadUnitAsset } from "./unitMeshes";
 import { uploadUsed } from "./upload";
@@ -334,6 +335,11 @@ export function buildX1Rig(
   for (const m of materialList(material)) patchX1(m, anim);
   const mesh = new THREE.InstancedMesh(geometry, material, RIG_CAPACITY);
   mesh.count = 0;
+  // Its shadow (render/unitShadows.ts) is posed as it is.
+  mesh.castShadow = true;
+  const depth = new THREE.MeshDepthMaterial();
+  patchX1(depth, anim);
+  mesh.customDepthMaterial = depth;
   // The shader moves every vertex; the bind pose's bounds say nothing.
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;

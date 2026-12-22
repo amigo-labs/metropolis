@@ -42,6 +42,13 @@ const BLOOM_STRENGTH = 0.55;
 const BLOOM_RADIUS = 0.4;
 const BLOOM_THRESHOLD = 0.85;
 
+/**
+ * Samples a pixel of the composer's targets. The renderer's `antialias` covers
+ * the canvas only; without samples of its own the bloom frame has hard edges.
+ * The driver caps it at what it supports.
+ */
+const SAMPLES = 4;
+
 export interface PostPipeline {
   /** Renders the scene through the composer with `camera`. */
   render(camera: THREE.Camera): void;
@@ -55,8 +62,8 @@ export interface PostPipeline {
  * it as into the canvas -- each material's tone mapping, the fragment encoded
  * to `target.texture.colorSpace` (sRGB), so every blend runs on the encoded
  * values (WebGLPrograms / WebGLRenderer read `isXRRenderTarget` for exactly
- * those two choices, three r185; its only other reader is a multisampled
- * renderbuffer's format, and these targets take no samples).
+ * those two choices, three r185; its only other reader picks a multisampled
+ * renderbuffer's format, which is RGBA16F for a half-float target either way).
  */
 export function displayTarget(target: WebGLRenderTarget): WebGLRenderTarget {
   target.texture.colorSpace = SRGBColorSpace;
@@ -69,7 +76,10 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene): P
   renderer.getSize(size);
   const pixelRatio = renderer.getPixelRatio();
   const target = displayTarget(
-    new WebGLRenderTarget(size.x * pixelRatio, size.y * pixelRatio, { type: HalfFloatType }),
+    new WebGLRenderTarget(size.x * pixelRatio, size.y * pixelRatio, {
+      type: HalfFloatType,
+      samples: SAMPLES,
+    }),
   );
   const composer = new EffectComposer(renderer, target);
   // The clone does not carry the mark.
