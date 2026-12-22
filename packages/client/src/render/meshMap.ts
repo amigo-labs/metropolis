@@ -136,7 +136,10 @@ export function loadMapMesh(
       gltf.scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) whole.push(obj as THREE.Mesh);
       });
-      for (const mesh of whole) chunkMapMesh(mesh);
+      for (const mesh of whole) {
+        windWithNormals(mesh.geometry);
+        chunkMapMesh(mesh);
+      }
       gltf.scene.updateMatrixWorld(true);
       group.add(gltf.scene);
       if (materials.length > 0) onMaterials?.(materials);
@@ -147,6 +150,34 @@ export function loadMapMesh(
       onMissing?.();
     },
   );
+}
+
+/**
+ * Turns every triangle wound against its own normals. The extractor's arenas
+ * are, all of them: their materials are double-sided, so a triangle seen from
+ * its normals' side counted as seen from behind, the renderer turned the normal
+ * away, and neither directional light nor a shadow reached a single floor.
+ */
+export function windWithNormals(geometry: THREE.BufferGeometry): void {
+  const index = geometry.index;
+  const p = geometry.getAttribute("position");
+  const n = geometry.getAttribute("normal");
+  if (!index || !p || !n) return;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const [ia, ib, ic] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    a.fromBufferAttribute(p, ia);
+    b.fromBufferAttribute(p, ib).sub(a);
+    c.fromBufferAttribute(p, ic).sub(a);
+    normal.fromBufferAttribute(n, ia);
+    if (b.cross(c).dot(normal) >= 0) continue;
+    index.setX(i + 1, ic);
+    index.setX(i + 2, ib);
+  }
+  index.needsUpdate = true;
 }
 
 /**
