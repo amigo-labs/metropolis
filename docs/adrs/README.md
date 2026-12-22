@@ -26,6 +26,7 @@ and the ADR is wrong.
 | [005](005-only-the-original-counts.md) | Only the original counts, with named platform exceptions | accepted |
 | [006](006-maps-are-registered-not-bundled.md) | The sim holds a map registry that its host fills; it imports no map data | accepted |
 | [007](007-enhanced-weapon-effects.md) | Enhanced muzzle flashes, impacts and explosions drawn on top of the original's records | accepted |
+| [008](008-unit-shadows-effect-light.md) | Unit shadows and effect light on top of the original | accepted |
 
 ## Writing a new one
 
