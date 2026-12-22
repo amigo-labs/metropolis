@@ -28,6 +28,7 @@ import {
   DIFFICULTY_HARD,
   decodeMessage,
   decodeReplay,
+  ERR_BAD_REJOIN,
   encodeMessage,
   getMapById,
   hash,
@@ -341,6 +342,7 @@ describe("online lockstep (in-memory relay)", () => {
 
     // A fresh client reclaims slot 1 and re-simulates from scratch.
     const h1: number[] = [];
+    let entered = 0;
     const net1b = new NetLockstep(
       hub.newClient("c1b"),
       {
@@ -348,11 +350,19 @@ describe("online lockstep (in-memory relay)", () => {
         onStep: (t, sim) => {
           h1[t] = hash(sim);
         },
+        onStart: () => {
+          entered++;
+        },
       },
       { config: CONFIG, slot: 1 },
     );
+    expect(net1b.isStarted).toBe(false);
     net1b.start(CONFIG);
     expect(net1b.slot).toBe(1);
+    // online-rejoin.md AC-02, AC-04: welcomed is in the match, all of it to do.
+    expect(net1b.isStarted).toBe(true);
+    expect(entered).toBe(1);
+    expect(net1b.ticksBehind).toBe(hub.room.sequencedTicks);
 
     drive(net0, net1b, 100);
 
@@ -360,6 +370,28 @@ describe("online lockstep (in-memory relay)", () => {
     expect(net0.simTick).toBe(100);
     // The reconnected client re-derived every tick it missed, bit-for-bit.
     expect(h1.slice(0, 100)).toEqual(h0.slice(0, 100));
+  });
+
+  it("AC-03: a slot of a forgotten match is not a place in the next lobby", () => {
+    // online-rejoin.md: both come back after the relay forgot their match. The
+    // first opened a fresh lobby; the second still holds its record.
+    const hub = new TestHub();
+    const host = new NetLockstep(hub.newClient("c0"), { sampleInput: sampler(0) });
+    host.start(CONFIG);
+    const errors: number[] = [];
+    const back = new NetLockstep(
+      hub.newClient("c1"),
+      { sampleInput: sampler(1), onError: (code) => void errors.push(code) },
+      { config: CONFIG, slot: 1 },
+    );
+    back.start(CONFIG);
+    expect(errors).toEqual([ERR_BAD_REJOIN]);
+    expect(back.isStarted).toBe(false);
+    const joiner = new NetLockstep(hub.newClient("c1b"), { sampleInput: sampler(1) });
+    joiner.start(CONFIG);
+    host.begin(CONFIG);
+    drive(host, joiner, 10);
+    expect(joiner.simTick).toBe(10);
   });
 
   it("surfaces a transport drop as a distinct 'closed' end state", () => {

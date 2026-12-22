@@ -237,8 +237,8 @@ the screen to grey -- an exception to "only the original counts", alongside
 the boot's `ea_logo` and `intro`, which are not played.
 PREFERENCES → options (0x65), Controller Configuration → the controls screen
 (0x71, both players), Select Default Profile → 0xa5, Audio → 0x98 (applied on
-Ok), LOAD / SAVE GAME → 0xa3, ONLINE → Metropolis' one online dialog in the
-host dialog's frame (0xa8; "Online" above).
+Ok), LOAD / SAVE GAME → 0xa3. The host and join dialogs (0xa8) have no counterpart:
+the Multiplayer tab's online panel took their place ("Online" above).
 
 ### The pickers and the buttons (Metropolis' own)
 
@@ -289,9 +289,7 @@ original's Precinct Assault. Each on lets the loadout arrows land on its
 entry, the original's skip rule otherwise. Solo they are kept with the front
 end's config; in the networked lobby they are the host's, sent to the joiner,
 whose boxes show them greyed.
-The host and join dialogs open with the Internet lobby already chosen (the
-only provider there is), with the lobby's password and listing and the room
-code. The profile dialog has a fourth preset, "Keyboard (WASD)"
+The profile dialog has a fourth preset, "Keyboard (WASD)"
 (`input/bindings.ts`), beside the original's three, and it is the
 default. Interface text is English or German (§6).
 

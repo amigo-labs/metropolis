@@ -46,6 +46,16 @@ export interface Outgoing {
   readonly msg: NetMessage;
 }
 
+/**
+ * How far past the confirmed tick an input may lie. A client sends its input a
+ * few ticks ahead (ONLINE_INPUT_DELAY_TICKS) and steps confirmed ticks only,
+ * so an honest one never gets near this; it bounds what a room has to hold.
+ */
+export const MAX_INPUT_LEAD_TICKS = 300;
+
+/** One slot's inputs past the confirmed tick: [tick, buttons] pairs. */
+export type PendingInputs = readonly (readonly [number, number])[];
+
 const IDLE_INPUT: PlayerInput = { buttons: 0 };
 
 function cloneInput(i: PlayerInput): PlayerInput {
@@ -83,6 +93,52 @@ export class RoomLogic {
   /** Highest confirmed tick + 1 (how far the relay has sequenced). */
   get sequencedTicks(): number {
     return this.nextBroadcastTick;
+  }
+
+  /** No slot is occupied. */
+  get isEmpty(): boolean {
+    return this.slotConn.every((c) => c === null);
+  }
+
+  /** The host's config, or the agreed one once started; null for a fresh room. */
+  get matchConfig(): MatchConfig | null {
+    return this.config;
+  }
+
+  /** The confirmed ticks from `from` on: each tick's buttons, by slot. */
+  confirmedFrom(from: number): number[][] {
+    const out: number[][] = [];
+    for (let t = from; t < this.nextBroadcastTick; t++) {
+      out.push(this.slotInputs.map((inputs) => (inputs[t] ?? IDLE_INPUT).buttons));
+    }
+    return out;
+  }
+
+  /**
+   * Each slot's inputs that still wait for the other's. A client sends every
+   * input once, so a room that forgets these can never confirm their ticks.
+   */
+  pendingInputs(): PendingInputs[] {
+    return this.slotInputs.map((inputs) => {
+      const out: [number, number][] = [];
+      for (let t = this.nextBroadcastTick; t < inputs.length; t++) {
+        const input = inputs[t];
+        if (input) out.push([t, input.buttons]);
+      }
+      return out;
+    });
+  }
+
+  /** Forgets the match: the next HELLO opens the room afresh. */
+  reset(): void {
+    this.config = null;
+    this.started = false;
+    this.desynced = false;
+    this.nextBroadcastTick = 0;
+    this.hashAt.clear();
+    this.slotConn.fill(null);
+    this.connSlot.clear();
+    for (const inputs of this.slotInputs) inputs.length = 0;
   }
 
   private firstFreeSlot(): number {
@@ -148,7 +204,9 @@ export class RoomLogic {
 
   private onRejoin(connId: string, msg: NetMessage & { type: typeof MSG_REJOIN }): Outgoing[] {
     if (this.connSlot.has(connId)) return this.err(connId, ERR_PROTOCOL);
-    if (this.config === null) return this.err(connId, ERR_BAD_REJOIN); // nothing to rejoin
+    // Nothing to rejoin: an empty room, or a lobby. The match this client was in
+    // is forgotten, and a WELCOME would put it into one that has not begun.
+    if (this.config === null || !this.started) return this.err(connId, ERR_BAD_REJOIN);
     if (msg.protocol !== PROTOCOL_VERSION || msg.simVersion !== this.config.simVersion) {
       return this.err(connId, ERR_VERSION_MISMATCH);
     }
@@ -238,8 +296,10 @@ export class RoomLogic {
 
   private onInput(connId: string, tick: number, input: PlayerInput): Outgoing[] {
     const slot = this.connSlot.get(connId);
-    if (slot === undefined) return this.err(connId, ERR_PROTOCOL);
-    if (tick < 0) return this.err(connId, ERR_PROTOCOL);
+    if (slot === undefined || !this.started) return this.err(connId, ERR_PROTOCOL);
+    if (tick < 0 || tick > this.nextBroadcastTick + MAX_INPUT_LEAD_TICKS) {
+      return this.err(connId, ERR_PROTOCOL);
+    }
     // Idempotent: a duplicate for an already-recorded tick is dropped.
     if (this.slotInputs[slot][tick] === undefined) {
       this.slotInputs[slot][tick] = cloneInput(input);
@@ -302,8 +362,14 @@ export class RoomLogic {
    * CONTIGUOUS prefix from tick 0 is trusted: if persisted storage is sparse
    * (a missing/corrupt tick), we stop at the gap rather than claim to have
    * sequenced through it — the room then resumes from the last solid tick.
+   * `pending` are the inputs that were waiting for the other slot's.
    */
-  hydrate(config: MatchConfig, started: boolean, frames: PlayerInput[][]): void {
+  hydrate(
+    config: MatchConfig,
+    started: boolean,
+    frames: PlayerInput[][],
+    pending: readonly PendingInputs[] = [],
+  ): void {
     // A config persisted before protocol 3 carries no difficulties: its match
     // played both players NORMAL, the original's default. One persisted before
     // protocol 4 carries no loadouts and no rules: its match played the
@@ -322,6 +388,11 @@ export class RoomLogic {
       next++;
     }
     this.nextBroadcastTick = next;
+    for (let s = 0; s < Math.min(pending.length, MAX_PLAYERS); s++) {
+      for (const [tick, buttons] of pending[s]) {
+        if (tick >= next) this.slotInputs[s][tick] = { buttons };
+      }
+    }
   }
 
   /** Re-associates a surviving socket with its slot (no output). */

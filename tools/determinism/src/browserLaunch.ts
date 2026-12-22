@@ -229,3 +229,44 @@ export async function waitFor(pred: () => boolean, timeoutMs: number): Promise<b
   }
   return pred();
 }
+
+/**
+ * The built client's front end on `page`, ready for a press, for a check that
+ * is not about the boot: without the intro, which the smoke test's first part
+ * waits out. When it does not come up the error says which page it was and how
+ * long that page's main thread was held, which a bare timeout leaves open.
+ */
+export async function openMenu(page: Page, url: string): Promise<void> {
+  await page.addInitScript(() => {
+    interface Entries {
+      getEntries(): readonly { readonly startTime: number; readonly duration: number }[];
+    }
+    const g = globalThis as unknown as {
+      longTasks: string[];
+      PerformanceObserver: new (cb: (list: Entries) => void) => {
+        observe(o: { entryTypes: string[] }): void;
+      };
+    };
+    g.longTasks = [];
+    new g.PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.duration < 1000) continue;
+        g.longTasks.push(`${Math.round(e.duration)} ms at ${Math.round(e.startTime)}`);
+      }
+    }).observe({ entryTypes: ["longtask"] });
+  });
+  const from = Date.now();
+  try {
+    await page.goto(`${url}&intro=0`, { timeout: 60_000 });
+    await page.waitForSelector('button[data-fe="main_offline:11"]', { timeout: 60_000 });
+  } catch (err) {
+    const held = await Promise.race([
+      page
+        .evaluate(() => (globalThis as unknown as { longTasks: string[] }).longTasks.join(", "))
+        .catch(() => "unknown"),
+      Bun.sleep(10_000).then(() => "still held"),
+    ]);
+    const took = Math.round((Date.now() - from) / 1000);
+    throw new Error(`${url}: no front end after ${took} s (main thread: ${held}): ${String(err)}`);
+  }
+}

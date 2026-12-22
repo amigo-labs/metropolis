@@ -272,12 +272,22 @@ export function runMenu(opts: MenuOptions): MenuHandle {
 
   const config = () => state.screen.config;
 
+  /** Closes a networked session the menu was handed, if there is one. */
+  const leaveNet = (): void => {
+    state.lobby?.close();
+    state.lobby = null;
+    state.netChoice = null;
+    state.netStart = null;
+  };
+
   /** The arena could not be loaded: the loading screen comes down, a box says so. */
   const loadFailed = (): void => {
     if (gone || !state.loading) return;
     state.loading = null;
     loadingStart = -1;
     going = false;
+    // A networked start is over with it: the next START is a solo one.
+    leaveNet();
     open({
       kind: "box",
       text: t("arena.loadFailed"),
@@ -380,9 +390,7 @@ export function runMenu(opts: MenuOptions): MenuHandle {
 
   /** CANCEL, or the peer gone: frontend_begin(1), back to the offline set. */
   const leaveLobby = (): void => {
-    state.lobby?.close();
-    state.lobby = null;
-    state.netChoice = null;
+    leaveNet();
     enterSet(state.screen, "pa_1p", null);
   };
 

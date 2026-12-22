@@ -11,6 +11,9 @@
 //   4. `?lang=de` shows the front end in German,
 //   5. the service worker installs,
 //   6. an arena's map data is loaded when it is needed (smokeMaps.ts),
+//   7. the front end fits a portrait screen (smokeLayout.ts), and two of them
+//      start a match from the Multiplayer tab (smokeOnline.ts),
+//   8. a reload rejoins a relay match (smokeRejoin.ts),
 // and that none of it logs a console error, throws, requests a missing file or
 // violates the build's Content-Security-Policy.
 //
@@ -26,7 +29,10 @@ import {
   startPreviewServer,
   webglRenderer,
 } from "./browserLaunch";
+import { checkPortraitLayout } from "./smokeLayout";
 import { checkLazyMaps } from "./smokeMaps";
+import { checkOnlineTab } from "./smokeOnline";
+import { checkRejoin } from "./smokeRejoin";
 
 const PORT = Number(process.env.SMOKE_PORT ?? 4173);
 /** START on the offline main group (frontendData: main_offline, panel 11). */
@@ -172,6 +178,20 @@ try {
   if (!inGame) failures.push("match: Escape does not open the in-game menu");
   else console.log("match: in-game menu opens");
 
+  // 3a. The service worker (production builds only): offline solo depends on it.
+  const sw = await page.evaluate(async () => {
+    const g = globalThis as unknown as PageGlobals;
+    const ready = g.navigator.serviceWorker?.ready;
+    if (!ready) return false;
+    const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 20_000));
+    return await Promise.race([ready.then(() => true as const), timeout]);
+  });
+  if (!sw) failures.push("service worker did not become ready");
+  else console.log("service worker: ready");
+  // Every page here renders in software: a match left running behind the next
+  // checks takes the processor they need.
+  await page.close();
+
   // 3b. `?touch=1`: the on-screen controls are up over a live match, a tap on
   // their Menu opens the in-game menu and takes them down.
   const touch = await context.newPage();
@@ -185,9 +205,9 @@ try {
   await touch.waitForSelector('[data-fe="loading:go"]:not(:disabled)', { timeout: 60_000 });
   await touch.click('[data-fe="loading:go"]');
   await touch.waitForSelector(".mhud", { timeout: 60_000 });
-  await touch.waitForSelector('.tc [data-touch="gun"]', { state: "visible", timeout: 10_000 });
+  await touch.waitForSelector('.tc [data-touch="gun"]', { state: "visible", timeout: 60_000 });
   await touch.locator('[data-touch="menu"]').dispatchEvent("pointerdown");
-  const viaTouch = await touch.waitForSelector(".ig-host", { timeout: 10_000 }).catch(() => null);
+  const viaTouch = await touch.waitForSelector(".ig-host", { timeout: 60_000 }).catch(() => null);
   if (!viaTouch) failures.push("touch: Menu does not open the in-game menu");
   else if (await shown()) failures.push("touch: the controls stay up under the in-game menu");
   else console.log("touch: controls up in a match, Menu opens the in-game menu");
@@ -265,19 +285,17 @@ try {
   }
   await keys.close();
 
-  // 5. The service worker (production builds only): offline solo depends on it.
-  const sw = await page.evaluate(async () => {
-    const g = globalThis as unknown as PageGlobals;
-    const ready = g.navigator.serviceWorker?.ready;
-    if (!ready) return false;
-    const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 20_000));
-    return await Promise.race([ready.then(() => true as const), timeout]);
-  });
-  if (!sw) failures.push("service worker did not become ready");
-  else console.log("service worker: ready");
-
   // 6. The arenas' map data is loaded on demand (docs/specs/lazy-maps.md).
   await checkLazyMaps(browser, server.base, failures);
+
+  // 7. The portrait page fits, whichever tab (docs/specs/menu-mode-tabs.md).
+  await checkPortraitLayout(browser, server.base, failures);
+
+  // 7b. Two menus meet in the Multiplayer tab (the same spec).
+  await checkOnlineTab(browser, server.base, failures);
+
+  // 8. A reload rejoins a relay match (docs/specs/online-rejoin.md).
+  await checkRejoin(browser, server.base, failures);
 } catch (err) {
   failures.push(String(err));
 } finally {

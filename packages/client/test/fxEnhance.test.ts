@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import {
   ARCHETYPE,
   createEventBuffer,
@@ -112,12 +112,25 @@ describe("enhanced transform", () => {
 
   test("rising to hover and dropping to the legs draw differently", () => {
     const view = new FxView();
-    const counts = [true, false].map((hover) => {
-      const fx = transforming(hover);
-      for (let i = 0; i < 45; i++) fx.update(1 / 30, view);
-      return fx.count;
-    });
-    expect(counts[0]).not.toBe(counts[1]);
+    // Both get the same dice: what differs is the direction, not the scatter.
+    const run = (hover: boolean): number[] => {
+      let seed = 1;
+      const dice = spyOn(Math, "random").mockImplementation(() => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      });
+      try {
+        const fx = transforming(hover);
+        return Array.from({ length: 45 }, () => {
+          fx.update(1 / 30, view);
+          return fx.count;
+        });
+      } finally {
+        dice.mockRestore();
+      }
+    };
+    expect(run(true)).toEqual(run(true));
+    expect(run(true)).not.toEqual(run(false));
   });
 
   test("the layer switched off draws nothing", () => {

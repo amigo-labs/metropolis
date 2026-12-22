@@ -113,6 +113,8 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
     const signalInbox: unknown[] = [];
     let rtcStarted = false;
     let done = false;
+    /** The other side is connected and the lobby has done its job. */
+    let matched = false;
 
     const fail = (message: string): void => {
       if (done) return;
@@ -157,8 +159,9 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
             return;
           }
           done = true;
-          // Tell the lobby the DO's job is done; it closes both sockets.
-          send({ t: "matchStarted" });
+          // Tell the lobby the DO's job is done; it closes both sockets. Once it
+          // has (the other side was first) there is nobody left to tell.
+          if (!matched) send({ t: "matchStarted" });
           resolve({ channels, config: config as MatchConfig, slot: opts.role === "host" ? 0 : 1 });
         })
         .catch((err: unknown) => {
@@ -216,7 +219,8 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
           break;
         case "closed": {
           const reason = String(msg.reason);
-          if (reason !== "matched") fail(t(CLOSE_KEY[reason] ?? "p2p.close.unknown"));
+          if (reason === "matched") matched = true;
+          else fail(t(CLOSE_KEY[reason] ?? "p2p.close.unknown"));
           break;
         }
         case "error":
@@ -228,8 +232,11 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
     });
 
     ws.addEventListener("close", () => {
-      // Normal once the match started; fatal while still signaling.
-      if (!done) fail(t("p2p.lobbyLost"));
+      // Normal once the match started, on either side: the lobby closes both
+      // sockets when the first has its channels open, and the slower one's are
+      // still opening then. From there the peer connection says how it ends.
+      // Fatal while still signaling.
+      if (!done && !matched) fail(t("p2p.lobbyLost"));
     });
     ws.addEventListener("error", () => {
       if (!done) fail(t("p2p.lobbyFailed"));

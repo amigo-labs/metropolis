@@ -7,9 +7,13 @@
 //                                          -> packages/client/public/sfx/sNNN.wav
 //   extracted/voice/wav/v001..v086.wav     -> packages/client/public/sfx/voice/
 //   extracted/music/<Mission>.wav (the six PA missions)
-//                                          -> packages/client/public/music/
+//                                          -> packages/client/public/music/*.mp3
 //
-// Byte for byte: the files are the original's Cwav / speech / music images as
+// The music is packed as MP3, with loss (the owner's decision): 128 kbit/s for
+// a source that ends at 7 kHz, at 32 kHz because MP3 has no 14260 Hz. LAME
+// notes the padding it adds, so a browser decodes the track to its own length
+// and the loop has no gap (needs `ffmpeg`).
+// Everything else is copied byte for byte: the files are the original's Cwav / speech / music images as
 // the RE extractors wrote them. Nothing is trimmed, normalised, resampled or
 // re-encoded — the original has no per-sound level, so a file's own level IS the
 // level it plays at (fcop-fidelity.md, audio rows). The public copies are the
@@ -18,6 +22,7 @@
 //
 // Usage: bun run tools/generators/importFcopAudio.ts [--re-repo <RE checkout>]
 
+import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { requireReRepo } from "./reRepo";
@@ -86,8 +91,10 @@ for (const f of await readdir(OUT_MUSIC)) {
 }
 for (const mission of MISSIONS) {
   const from = join(RE, "extracted", "music", `${mission}.wav`);
-  await copyFile(from, join(OUT_MUSIC, `${mission}.wav`));
-  bytes += Bun.file(from).size;
+  const to = join(OUT_MUSIC, `${mission}.mp3`);
+  const mp3 = ["-map_metadata", "-1", "-ar", "32000", "-c:a", "libmp3lame", "-b:a", "128k"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", from, ...mp3, to]);
+  bytes += Bun.file(to).size;
 }
 
 console.log(
