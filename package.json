@@ -58,10 +58,10 @@
     "balance:pa": "bun run tools/balance/src/paResolve.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "typescript": "^7.0.2",
-    "wrangler": "^4.173.1"
+    "@types/bun": "^1.5.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
   }
 }
