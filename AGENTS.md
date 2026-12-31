@@ -1,22 +1,17 @@
 # amigo-metropolis
 
 Browser-based arena strategy-action game. Spiritual successor to the *Precinct Assault*
-mode of Future Cop: L.A.P.D. (1998).
-Codename: **Metropolis**. Display title: **Metropolis**.
+mode of Future Cop: L.A.P.D. (1998). Display title: **Metropolis**.
 
 Solo vs. AI and online 1v1 — all driven by one deterministic lockstep
-simulation. (Couch splitscreen shipped in Phase 5 and was later removed by
-owner decision; the multi-view renderer infrastructure remains for post-v1 2v2.)
-
+simulation. There is no couch splitscreen (removed, ADR-003); the multi-view
+renderer code that is left is kept on purpose, for a later 2v2.
 
 ## Agent skills
 
 Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor and other agents — and are mirrored to `.claude/skills/` (Claude Code) and `.grok/skills/` (Grok). Claude Code reads this file through `CLAUDE.md`, which only imports it.
 
-- **This repository's own:** `verify-pin`. Edit it in `.agents/skills/` only, then run `node .agents/sync.mjs --mirror`.
-- **Shared, vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills):** the spec workflow (`spec`, `spec-build`, `spec-check`, `spec-extract`, `spec-fix`) and `qa`. Never edit the copies here: change them there and run `node .agents/sync.mjs`. How they are used is in "Spec-driven workflow" below; what they need to know about this repository is in "Spec workflow profile".
-
-`node .agents/sync.mjs --check` fails when a mirror is stale or a vendored file was edited (`.agents/skills.json` lists the skills, `.agents/skills.lock.json` their hashes). The gate commands are in `.agents/gates.json`; the Claude Code hooks in `.claude/hooks/` (`.claude/settings.json`) run them — the `stop` list after a turn that changed code, the `fast` list before a commit — and refuse new suppressions.
+`verify-pin` is this repository's own: edit it in `.agents/skills/` only, then run `node .agents/sync.mjs --mirror`. The others are vendored ("Spec-driven workflow" below); `node .agents/sync.mjs --check` fails when a mirror is stale or a vendored file was edited.
 
 ## Stack
 
@@ -25,20 +20,22 @@ Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor 
 - `packages/sim` — pure deterministic simulation. No DOM, no Three, no I/O.
 - `packages/client` — Three.js (WebGL2) renderer, input, interpolation, PWA shell.
 - `packages/server` — Cloudflare Worker + Durable Object lockstep relay.
-- Specs live in `docs/specs/`. Read them before implementing. They are the source
-  of truth; if code and spec disagree, raise it — don't silently pick one.
+- Specs live in `docs/specs/`. Read the ones that own the area you change (the
+  profile's **Design spec** entry says which owns what). They are the source of
+  truth; if code and spec disagree, raise it — don't silently pick one.
 
 ## Commands
 
 - `bun install` — install workspace deps
-- `bun test` — run all tests (sim tests must pass before any commit)
+- `bun test` — run all tests (sim tests must pass before any commit); from the
+  repository root, also for a single file (Gotchas)
 - `bun run lint` — oxlint + `oxfmt --check`
 - `bun run format` — oxfmt (write)
 - `bun run dev` — client dev server
 - `node .agents/skills/qa/scripts/gates.mjs fast` — the gates before a commit
   (lint, typecheck, tests, golden replays); `… full` mirrors CI, browser jobs
   included (`.agents/gates.json`)
-- `bun run replay:verify` — run golden replays against current sim (Phase 0+)
+- `bun run replay:verify` — run golden replays against current sim
 - `bun run replay:verify:browser` — the same goldens in Chromium (V8) and Bun
   (JavaScriptCore); CI job `determinism`
 - `bun run build` then `bun run smoke` / `bun run budget` — boot the built
@@ -51,8 +48,7 @@ Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor 
 Violating any of these causes multiplayer desyncs. They are non-negotiable.
 
 1. **No transcendental `Math.*` in sim code.** Banned: `sin, cos, tan, atan2, asin,
-   acos, pow, exp, log, sqrt` variants that are engine-dependent — of these, plain
-   `Math.sqrt` IS allowed (IEEE-exact), the rest are NOT. Use `simMath.ts`
+   acos, pow, exp, log` and their variants, which differ between engines. Use `simMath.ts`
    (lookup-table sin/cos, polynomial atan2). Prefer direction vectors + normalize
    over angles wherever possible.
 2. **Allowed arithmetic:** `+ - * /`, `Math.sqrt`, `Math.floor/ceil/abs/min/max/sign`,
@@ -179,7 +175,7 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
 - **Build check** — `bun run typecheck`; for a client change also `bun run build`.
 - **Conventions** — the "Hard rules" sections above (determinism, renderer, FCOP maps) and "Workflow". Forbidden beyond them: a suppression or a skipped test (`.agents/gates.json` lists the patterns), a hand edit of generated output, a golden regenerated to make a test green. Done means: the `fast` gates green, and for a sim change the goldens handled as determinism rule 6 says.
 - **Stopping points** — a new runtime dependency; a golden hash that moves when the spec said it would not; a change to the wire protocol or the replay format; code and a design spec disagreeing; a deviation from the original that is not a listed platform exception; a wider Content-Security-Policy or a raised size-budget limit; a test that would have to be disabled; a decision that needs an ADR; an AC that turns out to be wrong.
-- **Sizing** — one session builds about one M task (~400 changed lines); anything larger is split into several specs.
+- **Sizing** — one spec and its pull request stay reviewable: about one M task (~400 changed lines); anything larger is split into several specs.
 - **Commits** — plain imperative English subject, no Conventional-Commits prefix, one logical change each (`Sound the Riot Shield's block on every call`); AC ids go at the end of the subject, `… (AC-02, AC-03)`. A sim change that moves hashes regenerates the goldens in the same commit and says why in the message.
 - **Language** — English: specs, commit messages, code comments.
 - **Branches** — changes reach `main` through PRs; feature branch `feat/<spec-name>` (a cloud session uses the branch it was given).
@@ -237,6 +233,8 @@ Project knowledge goes into the repository, not into an agent's private memory, 
   resolves an arena by id (`getMapById`, `simulateReplayHashes`) imports
   `@metropolis/sim/all-maps` first; `bun test` does it through the preload in
   `bunfig.toml`, which a process started from a test does not inherit (ADR-006).
+  Nor does `bun test` find it from a package folder: `map "…" is not loaded` in
+  a red run means the command was not started at the repository root.
 - **`packages/client/src/main.ts` awaits the boot arena at its top.** Anything
   below that line runs after the page's `load` event may have fired: do not
   hang set-up on `load` or `DOMContentLoaded` there without checking

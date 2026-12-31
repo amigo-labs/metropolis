@@ -1,7 +1,6 @@
 # PLAN.md — amigo-metropolis
 
-Read `AGENTS.md` and all of `docs/specs/` first. Work strictly phase by phase;
-each phase ends with its Definition of Done (DoD) verified and committed.
+`AGENTS.md` says how work is done here and which spec owns what.
 Balance numbers come from `packages/sim/src/balance.ts`, seeded from rules.md.
 
 ## Where things are
