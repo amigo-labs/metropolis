@@ -92,13 +92,15 @@ class RtcTransport implements Transport {
  * Opens the P2P channel pair over a signaling port. The lobby host authors the
  * offer (it created both channels); the joiner answers. Resolves once BOTH
  * channels are open — the moment to tell the lobby "matchStarted". Rejects if
- * the peer connection fails; overall timeout is the lobby's signaling TTL.
+ * the peer connection fails or `abandon` aborts, which also closes it; overall
+ * timeout is the lobby's signaling TTL.
  */
 export function connectP2p(
   role: "host" | "joiner",
   signal: SignalPort,
   iceServers: RTCIceServer[],
   relayOnly: boolean,
+  abandon?: AbortSignal,
 ): Promise<P2pChannels> {
   return new Promise((resolve, reject) => {
     const pc = new RTCPeerConnection({
@@ -125,6 +127,13 @@ export function connectP2p(
         pc.close();
       },
     };
+
+    abandon?.addEventListener("abort", () => {
+      if (settled) return;
+      settled = true;
+      pc.close();
+      reject(new Error("connection abandoned"));
+    });
 
     const onChannelOpen = (dc: RTCDataChannel): void => {
       opened.add(dc);

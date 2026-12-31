@@ -34,6 +34,8 @@ export interface P2pSessionOptions {
   readonly joinPasswordHash?: string;
   /** Progress line for the connection overlay. */
   readonly onStatus?: (text: string) => void;
+  /** Aborted when the player cancels: the lobby is left and the promise rejects. */
+  readonly abandon?: AbortSignal;
 }
 
 export interface P2pSession {
@@ -111,7 +113,8 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
     let ice: P2pIceConfig = { iceServers: [], relayOnly: false };
     let signalCb: ((data: unknown) => void) | null = null;
     const signalInbox: unknown[] = [];
-    let rtcStarted = false;
+    /** The connection being built; aborted when the other side leaves. */
+    let rtc: AbortController | null = null;
     let done = false;
     /** The other side is connected and the lobby has done its job. */
     let matched = false;
@@ -119,6 +122,7 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
     const fail = (message: string): void => {
       if (done) return;
       done = true;
+      rtc?.abort();
       try {
         ws.close();
       } catch {
@@ -126,6 +130,8 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
       }
       reject(new Error(message));
     };
+
+    opts.abandon?.addEventListener("abort", () => fail(t("p2p.connectionFailed")));
 
     const send = (msg: unknown): void => ws.send(JSON.stringify(msg));
 
@@ -137,8 +143,9 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
     };
 
     const startRtc = (): void => {
-      if (rtcStarted) return;
-      rtcStarted = true;
+      if (rtc) return;
+      const attempt = new AbortController();
+      rtc = attempt;
       opts.onStatus?.(t("net.connectingOpponent"));
       connectP2p(
         opts.role === "host" ? "host" : "joiner",
@@ -152,6 +159,7 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
         },
         ice.iceServers,
         ice.relayOnly,
+        attempt.signal,
       )
         .then((channels) => {
           if (done) {
@@ -165,6 +173,7 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
           resolve({ channels, config: config as MatchConfig, slot: opts.role === "host" ? 0 : 1 });
         })
         .catch((err: unknown) => {
+          if (attempt.signal.aborted) return;
           fail(err instanceof Error ? err.message : t("p2p.connectionFailed"));
         });
     };
@@ -215,6 +224,11 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
           deliverSignal(msg.data);
           break;
         case "peerLeft":
+          // The lobby is open again: the next joiner gets a connection of its own.
+          rtc?.abort();
+          rtc = null;
+          signalCb = null;
+          signalInbox.length = 0;
           opts.onStatus?.(t("net.opponentLeft"));
           break;
         case "closed": {
@@ -224,6 +238,8 @@ export function openP2pSession(opts: P2pSessionOptions): Promise<P2pSession> {
           break;
         }
         case "error":
+          // Signals that crossed with the joiner's leaving; peerLeft handles it.
+          if (msg.code === "noPeer") break;
           fail(t(LOBBY_ERROR_KEY[String(msg.code)] ?? "p2p.error.unknown"));
           break;
         default:
