@@ -1,22 +1,17 @@
 # amigo-metropolis
 
 Browser-based arena strategy-action game. Spiritual successor to the *Precinct Assault*
-mode of Future Cop: L.A.P.D. (1998).
-Codename: **Metropolis**. Display title: **Metropolis**.
+mode of Future Cop: L.A.P.D. (1998). Display title: **Metropolis**.
 
 Solo vs. AI and online 1v1 — all driven by one deterministic lockstep
-simulation. (Couch splitscreen shipped in Phase 5 and was later removed by
-owner decision; the multi-view renderer infrastructure remains for post-v1 2v2.)
-
+simulation. There is no couch splitscreen (removed, ADR-003); the multi-view
+renderer code that is left is kept on purpose, for a later 2v2.
 
 ## Agent skills
 
 Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor and other agents — and are mirrored to `.claude/skills/` (Claude Code) and `.grok/skills/` (Grok). Claude Code reads this file through `CLAUDE.md`, which only imports it.
 
-- **This repository's own:** `verify-pin`. Edit it in `.agents/skills/` only, then run `node .agents/sync.mjs --mirror`.
-- **Shared, vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills):** the spec workflow (`spec`, `spec-build`, `spec-check`, `spec-extract`, `spec-fix`) and `qa`. Never edit the copies here: change them there and run `node .agents/sync.mjs`. How they are used is in "Spec-driven workflow" below; what they need to know about this repository is in "Spec workflow profile".
-
-`node .agents/sync.mjs --check` fails when a mirror is stale or a vendored file was edited (`.agents/skills.json` lists the skills, `.agents/skills.lock.json` their hashes). The gate commands are in `.agents/gates.json`; the Claude Code hooks in `.claude/hooks/` (`.claude/settings.json`) run them — the `stop` list after a turn that changed code, the `fast` list before a commit — and refuse new suppressions.
+`verify-pin` is this repository's own: edit it in `.agents/skills/` only, then run `node .agents/sync.mjs --mirror`. The others are vendored ("Spec-driven workflow" below); `node .agents/sync.mjs --check` fails when a mirror is stale or a vendored file was edited.
 
 ## Stack
 
@@ -25,20 +20,22 @@ Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor 
 - `packages/sim` — pure deterministic simulation. No DOM, no Three, no I/O.
 - `packages/client` — Three.js (WebGL2) renderer, input, interpolation, PWA shell.
 - `packages/server` — Cloudflare Worker + Durable Object lockstep relay.
-- Specs live in `docs/specs/`. Read them before implementing. They are the source
-  of truth; if code and spec disagree, raise it — don't silently pick one.
+- Specs live in `docs/specs/`. Read the ones that own the area you change (the
+  profile's **Design spec** entry says which owns what). They are the source of
+  truth; if code and spec disagree, raise it — don't silently pick one.
 
 ## Commands
 
 - `bun install` — install workspace deps
-- `bun test` — run all tests (sim tests must pass before any commit)
+- `bun test` — run all tests (sim tests must pass before any commit); from the
+  repository root, also for a single file (Gotchas)
 - `bun run lint` — oxlint + `oxfmt --check`
 - `bun run format` — oxfmt (write)
 - `bun run dev` — client dev server
 - `node .agents/skills/qa/scripts/gates.mjs fast` — the gates before a commit
   (lint, typecheck, tests, golden replays); `… full` mirrors CI, browser jobs
   included (`.agents/gates.json`)
-- `bun run replay:verify` — run golden replays against current sim (Phase 0+)
+- `bun run replay:verify` — run golden replays against current sim
 - `bun run replay:verify:browser` — the same goldens in Chromium (V8) and Bun
   (JavaScriptCore); CI job `determinism`
 - `bun run build` then `bun run smoke` / `bun run budget` — boot the built
@@ -51,8 +48,7 @@ Skills live in `.agents/skills/` — read by Codex, Gemini CLI, Copilot, Cursor 
 Violating any of these causes multiplayer desyncs. They are non-negotiable.
 
 1. **No transcendental `Math.*` in sim code.** Banned: `sin, cos, tan, atan2, asin,
-   acos, pow, exp, log, sqrt` variants that are engine-dependent — of these, plain
-   `Math.sqrt` IS allowed (IEEE-exact), the rest are NOT. Use `simMath.ts`
+   acos, pow, exp, log` and their variants, which differ between engines. Use `simMath.ts`
    (lookup-table sin/cos, polynomial atan2). Prefer direction vectors + normalize
    over angles wherever possible.
 2. **Allowed arithmetic:** `+ - * /`, `Math.sqrt`, `Math.floor/ceil/abs/min/max/sign`,
@@ -179,7 +175,7 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
 - **Build check** — `bun run typecheck`; for a client change also `bun run build`.
 - **Conventions** — the "Hard rules" sections above (determinism, renderer, FCOP maps) and "Workflow". Forbidden beyond them: a suppression or a skipped test (`.agents/gates.json` lists the patterns), a hand edit of generated output, a golden regenerated to make a test green. Done means: the `fast` gates green, and for a sim change the goldens handled as determinism rule 6 says.
 - **Stopping points** — a new runtime dependency; a golden hash that moves when the spec said it would not; a change to the wire protocol or the replay format; code and a design spec disagreeing; a deviation from the original that is not a listed platform exception; a wider Content-Security-Policy or a raised size-budget limit; a test that would have to be disabled; a decision that needs an ADR; an AC that turns out to be wrong.
-- **Sizing** — one session builds about one M task (~400 changed lines); anything larger is split into several specs.
+- **Sizing** — one spec and its pull request stay reviewable: about one M task (~400 changed lines); anything larger is split into several specs.
 - **Commits** — plain imperative English subject, no Conventional-Commits prefix, one logical change each (`Sound the Riot Shield's block on every call`); AC ids go at the end of the subject, `… (AC-02, AC-03)`. A sim change that moves hashes regenerates the goldens in the same commit and says why in the message.
 - **Language** — English: specs, commit messages, code comments.
 - **Branches** — changes reach `main` through PRs; feature branch `feat/<spec-name>` (a cloud session uses the branch it was given).
@@ -189,64 +185,45 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
 
 ## Spec-driven workflow
 
-Features are built spec-driven: first a feature spec `docs/specs/<name>.md` with testable acceptance criteria, then the implementation with tests, then an independent acceptance check. The project specifics (design spec, where decisions go, code map, tests, commits) are in the **spec workflow profile** of this file; the skills read it.
+A feature starts as a feature spec `docs/specs/<name>.md` with testable acceptance criteria, is implemented with tests, and is then accepted independently. The skills for this read the **spec workflow profile** of this file for everything specific to this repository.
 
-The skills live in `.agents/skills/` (read by Codex, Gemini CLI, Copilot, Cursor, OpenCode and others) and are mirrored to `.claude/skills/` for Claude Code. They are vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills): change them there and run `node .agents/sync.mjs`, never edit the copies here. Skills only this repository has live in `.agents/skills/` too and are mirrored the same way.
+The skills are in `.agents/skills/`, mirrored to `.claude/skills/` for Claude Code. The shared ones and this section are vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills): change them there and run `node .agents/sync.mjs`, not here. An agent that cannot invoke skills by name reads `.agents/skills/<name>/SKILL.md`; one without a session-start hook lists the open specs with `node .agents/skills/qa/scripts/open-specs.mjs`.
 
-| Skill | Purpose |
-| ----- | ------- |
-| `spec <name>` | Write or revise a feature spec with acceptance criteria and a clarification pass |
-| `spec-build <name>` | Implement a feature spec test-first, one commit series per AC block, independent verifier loop |
-| `spec-check <name>` | Independent acceptance against a full gate run; only it sets `status: implemented` |
-| `spec-extract` | Spec from existing code, or current-state analysis of an open spec |
-| `spec-fix <bug>` | Bug fix: root cause, regression test that is red first, minimal fix |
-| `qa` | Full gate run (`.agents/gates.json`, mirrors CI) |
-
-An agent that cannot invoke skills by name reads `.agents/skills/<name>/SKILL.md` and follows it. At the start of a task, an agent without a session-start hook runs `node .agents/skills/qa/scripts/open-specs.mjs` to see the open feature specs.
-
-Two kinds of spec live in `docs/specs/`:
-
-| Kind | Status | Owns |
+| Kind of spec | Status | Owns |
 | ---- | ------ | ---- |
 | Design spec (named in the profile) | `status: draft`, no acceptance criteria | Architecture, data model, the decisions |
 | Feature spec `docs/specs/<name>.md` | `status: todo` / `implemented`, `## Acceptance criteria` | One feature: what it does, how we prove it |
 
-A feature spec references the design-spec sections it builds on and never contradicts them. A feature that needs an architectural decision (cross-crate or cross-package boundary, file format, new dependency, public API shape) gets a decision where the profile says, in the same commit as the spec. The spec index (profile **Spec index**, default `docs/specs/README.md`) lists the feature specs: order, dependencies, done, and the backlog of gaps not yet written as specs.
+A feature spec builds on the design spec and never contradicts it. An architectural decision it needs (crate or package boundary, file format, new dependency, public API shape) is recorded where the profile's **Decisions** says, in the same commit as the spec. The spec index (**Spec index**, default `docs/specs/README.md`) holds order, dependencies, done and the backlog.
 
 ### Triage
 
-Classify every new input before touching code:
-
 | Input | Approach |
 | ----- | -------- |
-| New feature or changed behavior ("I want …", "it should …") | Start `spec`, no code before the spec. If the user says "just do it", implement directly. |
-| Request touches an existing feature spec | Revise that spec in `spec`'s revision mode, never create a second one |
-| Unclear whether small change or feature | Exactly one question: "Capture as spec" / "Implement directly" |
-| Bug fix | `spec-fix`: directly, always with a regression test that is red before the fix. If the fix changes specified behavior, revise the spec too. |
+| New feature or changed behavior | `spec` before any code. If the user says "just do it", implement directly. |
+| Request touches an existing feature spec | `spec` in revision mode, never a second spec |
+| Unclear whether small change or feature | One question: "Capture as spec" / "Implement directly" |
+| Bug fix | `spec-fix`: regression test that is red before the fix; revise the spec if specified behavior changes |
 | Refactoring, tooling, docs, questions | Directly, no spec |
 | "Carry on", "build X", "implement the spec" | `spec-build <name>` |
-| "Is X done?", acceptance after manual implementation | `spec-check <name>` |
+| "Is X done?", acceptance after manual implementation | `spec-check <name>`; only it sets `status: implemented` |
 | Document existing behavior | `spec-extract <area>` |
-
-Only `spec-check` sets a spec to `status: implemented` — never by hand.
 
 ### Keeping knowledge
 
-Project knowledge belongs in the repository, not on one machine:
+Project knowledge goes into the repository, not into an agent's private memory, which stays on one machine:
 
-- **Pitfalls and non-obvious knowledge** → `## Gotchas` in this file. Only what cannot be read from code or git history; no noise.
-- **Architecture decisions** → where the profile's **Decisions** entry says.
-- **Feature-local decisions** → `## Decisions` of the feature spec, with the reason.
-- **Progress of a feature** → `## Evidence` of the feature spec (there is no separate status file).
-- **Never** into an agent's private memory (e.g. Claude Code auto memory): it stays on one machine.
+- **Pitfalls** that neither code nor git history shows → `## Gotchas` in this file, or in an `AGENTS.md` in the folder they are about (with a `CLAUDE.md` containing `@AGENTS.md` next to it), which agents load only when they work there.
+- **Architecture decisions** → where the profile's **Decisions** says; feature-local ones with their reason → `## Decisions` of the feature spec.
+- **Progress of a feature** → `## Evidence` of the feature spec; there is no separate status file.
 
 ### Quality gates
 
-- **Run the `qa` skill before finishing any coding task** and report the result. The gate commands are in `.agents/gates.json`: `stop` (seconds: formatting, clippy on the changed crates — the Claude Code Stop hook runs it after every turn that changed code), `fast` (before every commit — the Claude Code commit gate refuses a commit while one is red; other agents run `node .agents/skills/qa/scripts/gates.mjs fast` before committing) and `full` (mirrors CI, `node .agents/skills/qa/scripts/gates.mjs full`).
-- **Fix the cause, never lower the gates.** No suppressions (the list is `suppressions` in `.agents/gates.json`), no weakened, skipped or ignored tests. The Claude Code guard hook refuses new suppressions; a justified one is added by the user.
-- **Don't loosen the gate configuration**: `.agents/gates.json`, `.agents/skills/qa/scripts/`, `.claude/settings.json` and `.claude/hooks/` change only on the user's explicit request.
-- Where a gate names a `fix` command (formatting, lint autofix), that fix is allowed; everything else is fixed in the code. Where a gate has a `note`, follow it.
-- `STOP_GATE=off` / `COMMIT_GATE=off` in the environment switch the Claude Code Stop hook / commit gate off, e.g. for a bulk migration — only on the user's request.
+`.agents/gates.json` lists the commands: `stop` (seconds, after a turn that changed code), `fast` (before every commit) and `full` (mirrors CI). Claude Code hooks run the first two; other agents run `node .agents/skills/qa/scripts/gates.mjs fast` before committing.
+
+- Finish a coding task with the `qa` skill (`full`) and report its result.
+- Fix the cause of a red gate. No new suppressions (`suppressions` in `.agents/gates.json`) and no weakened, skipped or ignored tests, because either hides the defect from every later run; a justified suppression is added by the user.
+- `.agents/gates.json`, `.agents/skills/qa/scripts/`, `.claude/settings.json` and `.claude/hooks/` change only on the user's explicit request; so do `STOP_GATE=off` and `COMMIT_GATE=off`, which switch the hooks off.
 
 <!-- amigo-skills:end spec-workflow -->
 
@@ -256,6 +233,8 @@ Project knowledge belongs in the repository, not on one machine:
   resolves an arena by id (`getMapById`, `simulateReplayHashes`) imports
   `@metropolis/sim/all-maps` first; `bun test` does it through the preload in
   `bunfig.toml`, which a process started from a test does not inherit (ADR-006).
+  Nor does `bun test` find it from a package folder: `map "…" is not loaded` in
+  a red run means the command was not started at the repository root.
 - **`packages/client/src/main.ts` awaits the boot arena at its top.** Anything
   below that line runs after the page's `load` event may have fired: do not
   hang set-up on `load` or `DOMContentLoaded` there without checking

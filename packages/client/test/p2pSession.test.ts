@@ -25,6 +25,7 @@ const CONFIG: MatchConfig = {
 class FakeSocket extends EventTarget {
   static last: FakeSocket;
   readonly sent: string[] = [];
+  closed = false;
   constructor(readonly url: string) {
     super();
     FakeSocket.last = this;
@@ -32,7 +33,9 @@ class FakeSocket extends EventTarget {
   send(data: string): void {
     this.sent.push(data);
   }
-  close(): void {}
+  close(): void {
+    this.closed = true;
+  }
   say(msg: unknown): void {
     this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(msg) }));
   }
@@ -50,11 +53,25 @@ class FakeChannel extends EventTarget {
 class FakePeer extends EventTarget {
   static last: FakePeer;
   connectionState = "new";
+  closed = false;
+  readonly channels: FakeChannel[] = [];
+  readonly localDescription = { toJSON: () => ({ type: "offer", sdp: "" }) };
   constructor() {
     super();
     FakePeer.last = this;
   }
-  close(): void {}
+  close(): void {
+    this.closed = true;
+  }
+  createDataChannel(label: string): FakeChannel {
+    const channel = new FakeChannel(label);
+    this.channels.push(channel);
+    return channel;
+  }
+  async createOffer(): Promise<object> {
+    return {};
+  }
+  async setLocalDescription(): Promise<void> {}
   /** The host's channel arrives, open, on the joiner's side. */
   arrive(label: string): void {
     const channel = new FakeChannel(label);
@@ -93,7 +110,59 @@ function matched(): void {
   FakeSocket.last.dispatchEvent(new Event("close"));
 }
 
+/** A host whose lobby is open, nobody there yet. */
+function host(abandon?: AbortSignal): Promise<string> {
+  const outcome = openP2pSession({
+    url: "ws://lobby/lobby/ABCDE",
+    role: "host",
+    config: CONFIG,
+    abandon,
+  }).then(
+    (s) => `slot ${s.slot}`,
+    (e: Error) => `failed: ${e.message}`,
+  );
+  FakeSocket.last.say({ t: "created", lobbyId: "ABCDE" });
+  return outcome;
+}
+
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
 describe("a P2P session's lobby", () => {
+  it("takes the next joiner when one leaves while connecting", async () => {
+    const outcome = host();
+    FakeSocket.last.say({ t: "peerJoined" });
+    await settle();
+    const first = FakePeer.last;
+    FakeSocket.last.say({ t: "peerLeft" });
+    // What was still on its way to the one who left comes back as "no peer".
+    FakeSocket.last.say({ t: "error", code: "noPeer" });
+    FakeSocket.last.say({ t: "peerJoined" });
+    await settle();
+    expect(FakePeer.last).not.toBe(first);
+    expect(first.closed).toBe(true);
+    const offers = FakeSocket.last.sent.filter((m) => m.includes("offer"));
+    expect(offers).toHaveLength(2);
+    for (const c of FakePeer.last.channels) c.dispatchEvent(new Event("open"));
+    expect(await outcome).toBe("slot 0");
+  });
+
+  it("is left when the player cancels", async () => {
+    const abandon = new AbortController();
+    const outcome = host(abandon.signal);
+    abandon.abort();
+    expect(FakeSocket.last.closed).toBe(true);
+    expect(await outcome).toStartWith("failed");
+  });
+
+  it("is left with the half-built connection when the player cancels", async () => {
+    const abandon = new AbortController();
+    const outcome = host(abandon.signal);
+    FakeSocket.last.say({ t: "peerJoined" });
+    abandon.abort();
+    expect(FakePeer.last.closed).toBe(true);
+    expect(await outcome).toStartWith("failed");
+  });
+
   it("may close as matched before this side's channels are open", async () => {
     const outcome = joiner();
     matched();

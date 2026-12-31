@@ -3072,15 +3072,19 @@ function connectP2pMode(code: string, ui: NetUi): void {
   const config = netConfig(seedFromCode(code));
   netStatusText(ui, t("net.lobbyConnecting", { code }));
   let dropped = false;
-  // The dialog's Cancel before the channels open: nothing to attach to yet.
+  const abandon = new AbortController();
+  // The dialog's Cancel before the channels open: nothing to attach to yet, but
+  // the lobby is left, or it would stay listed with nobody in it.
   lobby.preLink({
     send: () => {},
     begin: () => {},
     close: () => {
       dropped = true;
+      abandon.abort();
     },
   });
   openP2pSession({
+    abandon: abandon.signal,
     url: lobbyUrl(code),
     role: boot.role,
     config,

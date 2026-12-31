@@ -267,7 +267,7 @@ export class NetLockstep {
         while (this.confirmed[this.confirmedTo]) this.confirmedTo++;
         break;
       case MSG_PEER:
-        this.cb.onPeer?.(msg.slot, msg.present);
+        if (!this.ended) this.cb.onPeer?.(msg.slot, msg.present);
         break;
       case MSG_DESYNC:
         this.ended = "desync";
