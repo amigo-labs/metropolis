@@ -288,7 +288,14 @@ describe("online lockstep (in-memory relay)", () => {
     let sim1: SimState | null = null;
     const dumps: { tick: number; bytes: Uint8Array }[] = [];
     const onDesync = (tick: number, bytes: Uint8Array) => dumps.push({ tick, bytes });
-    const net0 = new NetLockstep(hub.newClient("c0"), { sampleInput: sampler(0), onDesync });
+    const gone: number[] = [];
+    const net0 = new NetLockstep(hub.newClient("c0"), {
+      sampleInput: sampler(0),
+      onDesync,
+      onPeer: (slot, present) => {
+        if (!present) gone.push(slot);
+      },
+    });
     const net1 = new NetLockstep(hub.newClient("c1"), {
       sampleInput: sampler(1),
       onStart: (sim) => {
@@ -317,6 +324,11 @@ describe("online lockstep (in-memory relay)", () => {
       expect(replay.mapId).toBe(CONFIG.mapId);
       expect(replay.tickCount).toBeGreaterThan(0);
     }
+
+    // The peer leaving afterwards is no news: "waiting for the opponent" would
+    // stand where the desync is explained.
+    net1.close();
+    expect(gone).toEqual([]);
   });
 
   it("reconnects a dropped client and fast-forwards it to the same state", () => {
