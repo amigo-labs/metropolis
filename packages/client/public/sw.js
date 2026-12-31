@@ -5,7 +5,9 @@
 //
 // Strategy:
 //   - navigations: network-first, falling back to the cached app shell offline
-//     (so any ?warden=… / ?online=… deep link still opens the game offline);
+//     (so any ?warden=… / ?online=… deep link still opens the game offline).
+//     Each page loaded online replaces the shell: it names the hashed files of
+//     its build, and only a visited build's files are in the cache;
 //   - same-origin GETs (JS, icons, manifest): stale-while-revalidate;
 //   - /movies/: untouched (the network only, never cached);
 //   - everything else (cross-origin, the relay WebSocket): untouched.
@@ -53,10 +55,19 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(async () => {
-        const cache = await caches.open(CACHE);
-        return (await cache.match(req)) || (await cache.match("/")) || Response.error();
-      }),
+      fetch(req).then(
+        (res) => {
+          if (res.ok && res.type === "basic" && !res.redirected) {
+            const shell = res.clone();
+            event.waitUntil(caches.open(CACHE).then((cache) => cache.put("/", shell)));
+          }
+          return res;
+        },
+        async () => {
+          const cache = await caches.open(CACHE);
+          return (await cache.match("/")) || Response.error();
+        },
+      ),
     );
     return;
   }
